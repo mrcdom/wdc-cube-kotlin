@@ -7,10 +7,11 @@ import br.com.wdc.framework.api.ActionCall
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.HttpActionRunner
-import br.com.wdc.framework.api.server.ApiContext
 import br.com.wdc.framework.api.server.ApiCall
+import br.com.wdc.framework.api.server.ApiContext
 import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.ApiRegistry
+import br.com.wdc.framework.api.server.DirectTransactions
 import br.com.wdc.framework.commons.concurrent.ProgressSink
 import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor
 import br.com.wdc.framework.rest.RestApi

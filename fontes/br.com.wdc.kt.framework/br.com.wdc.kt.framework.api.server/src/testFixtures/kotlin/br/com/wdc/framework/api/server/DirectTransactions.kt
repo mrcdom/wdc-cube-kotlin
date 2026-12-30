@@ -1,10 +1,10 @@
-package br.com.wdc.framework.rest.action
+package br.com.wdc.framework.api.server
 
 import br.com.wdc.framework.domain.transaction.TransactionContext
 import br.com.wdc.framework.domain.transaction.TransactionService
 
 /** A transaction service with no store behind it: the work runs as it is. */
-internal object DirectTransactions : TransactionService {
+object DirectTransactions : TransactionService {
 
     private val context = object : TransactionContext {
         override fun setRollbackOnly() {}

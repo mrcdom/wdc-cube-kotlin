@@ -1,5 +1,13 @@
 package br.com.wdc.framework.cube
 
+import br.com.wdc.framework.cube.life.BrokenComputingStep
+import br.com.wdc.framework.cube.life.BrokenReleaseStep
+import br.com.wdc.framework.cube.life.FailingStep
+import br.com.wdc.framework.cube.life.LifeApp
+import br.com.wdc.framework.cube.life.LifeApp.Companion.INNER
+import br.com.wdc.framework.cube.life.LifeApp.Companion.OTHER
+import br.com.wdc.framework.cube.life.LifeApp.Companion.OUTER
+import br.com.wdc.framework.cube.life.StepTrail
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -19,99 +27,38 @@ import kotlin.test.assertTrue
  */
 class PresenterLifeTest {
 
-    private class App : CubeApplication(listOf(ROOT, OUTER, INNER, OTHER)) {
-        val log = mutableListOf<String>()
-
-        /** The presenters whose `applyParameters` fails. */
-        var failing: Set<String> = emptySet()
-
-        /** The presenter whose derived fields cannot be computed, and the one that fails when released. */
-        var brokenComputing: String? = null
-        var brokenRelease: String? = null
-
-        /** A presenter with a gate waits for it in `applyParameters`, as one that loads its data does. */
-        val gates = mutableMapOf<String, CompletableDeferred<Unit>>()
-
-        /** The places each presenter found alive in the application while it was being released. */
-        val seenAtRelease = mutableMapOf<String, List<String>>()
-    }
-
-    private class Step(app: App, private val name: String) : AbstractCubePresenter<App, EmptyScope>(app, EmptyScope()) {
-
-        override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
-            app.log += "$name applied: place=${intent.place?.name} deepest=$deepest"
-            app.gates[name]?.await()
-            if (name in app.failing) throw IllegalStateException("$name failed")
-            return true
-        }
-
-        override fun commitComputedState() {
-            app.log += "$name computes"
-            if (app.brokenComputing == name) throw IllegalStateException("$name cannot compute")
-            app.log += "$name computed"
-        }
-
-        override fun release() {
-            app.log += "$name released"
-            app.seenAtRelease[name] = listOf(OUTER, INNER, OTHER).filter { app.getPresenter(it.id) != null }.map { it.name }
-            if (app.brokenRelease == name) throw IllegalStateException("$name cannot be released")
-        }
-    }
-
-    private companion object {
-        val ROOT = CubeTreePlace.root("life") { app: App -> TestRoot(app) }
-        val OUTER = ROOT.child("life-outer") { app: App ->
-            Step(
-                app = app,
-                name = "outer",
-            )
-        }
-        val INNER = OUTER.child("life-inner") { app: App ->
-            Step(
-                app = app,
-                name = "inner",
-            )
-        }
-        val OTHER = ROOT.child("life-other") { app: App ->
-            Step(
-                app = app,
-                name = "other",
-            )
-        }
-    }
-
     @Test
     fun theDerivedFields_areAskedOfEveryLivePresenter_evenWhenOneOfThemFails() = runTest {
-        val app = App()
+        val trail = StepTrail()
+        val app = LifeApp(trail, faulty = mapOf("outer" to ::BrokenComputingStep))
         assertTrue(app.flip(INNER))
-        app.log.clear()
-        app.brokenComputing = "outer"
+        trail.log.clear()
 
         app.commitComputedState()
 
-        assertEquals(setOf("outer computes", "inner computes", "inner computed"), app.log.toSet())
+        assertEquals(setOf("outer computes", "inner computes", "inner computed"), trail.log.toSet())
     }
 
     @Test
     fun releasingTheApplication_releasesItsPresenters_leavesFirst_evenWhenOneOfThemFails() = runTest {
-        val app = App()
+        val trail = StepTrail()
+        val app = LifeApp(trail, faulty = mapOf("inner" to ::BrokenReleaseStep))
         assertTrue(app.flip(INNER))
-        app.log.clear()
-        app.brokenRelease = "inner"
+        trail.log.clear()
 
         app.release()
 
-        assertEquals(listOf("inner released", "outer released"), app.log)
+        assertEquals(listOf("inner released", "outer released"), trail.log)
         assertNull(app.getPresenter(INNER.id))
         assertNull(app.getPresenter(OUTER.id))
     }
 
     @Test
     fun aNavigationThatFails_keepsThePresentersThatWereThere_withoutApplyingThemAgain() = runTest {
-        val app = App()
+        val trail = StepTrail()
+        val app = LifeApp(trail, faulty = mapOf("other" to ::FailingStep))
         assertTrue(app.flip(INNER))
-        app.log.clear()
-        app.failing = setOf("other")
+        trail.log.clear()
 
         val failure = assertFailsWith<IllegalStateException> { app.flip(OTHER) }
 
@@ -123,7 +70,7 @@ class PresenterLifeTest {
                 // on the way back no presenter is applied again: only what the navigation created is released
                 "other released",
             ),
-            app.log,
+            trail.log,
         )
         assertNotNull(app.getPresenter(OUTER.id))
         assertNotNull(app.getPresenter(INNER.id))
@@ -132,28 +79,29 @@ class PresenterLifeTest {
 
     @Test
     fun aRequestThatWaitedItsTurn_isTheNavigationInProgress_soTheNextOneWaitsForIt() = runTest {
-        val app = App()
+        val trail = StepTrail()
+        val app = LifeApp(trail)
         val outerGate = CompletableDeferred<Unit>()
         val otherGate = CompletableDeferred<Unit>()
-        app.gates["outer"] = outerGate
-        app.gates["other"] = otherGate
+        trail.gates["outer"] = outerGate
+        trail.gates["other"] = otherGate
 
         // the first stops in its presenter; the second waits for it
         launch { app.flip(OUTER) }
         runCurrent()
         launch { app.flip(OTHER) }
         runCurrent()
-        assertEquals(listOf("outer applied: place=life-outer deepest=true"), app.log)
+        assertEquals(listOf("outer applied: place=life-outer deepest=true"), trail.log)
 
         // the first ends: the second takes its turn, and stops in its presenter
         outerGate.complete(Unit)
         runCurrent()
-        assertEquals("other applied: place=life-other deepest=true", app.log.last())
-        app.log.clear()
+        assertEquals("other applied: place=life-other deepest=true", trail.log.last())
+        trail.log.clear()
 
         val third = async { app.flip(INNER) }
         runCurrent()
-        assertEquals(emptyList(), app.log, "the third does not run alongside the second")
+        assertEquals(emptyList(), trail.log, "the third does not run alongside the second")
 
         otherGate.complete(Unit)
         runCurrent()
@@ -164,7 +112,7 @@ class PresenterLifeTest {
 
     @Test
     fun aPresenterLetGo_isReleased_whetherByANavigation_aFailedOne_orTheApplication() = runTest {
-        val app = App()
+        val app = LifeApp(StepTrail(), faulty = mapOf("other" to ::FailingStep))
         assertTrue(app.flip(INNER))
         val outer = app.getPresenter(OUTER.id) as AbstractPresenter<*, *>
         val inner = app.getPresenter(INNER.id) as AbstractPresenter<*, *>
@@ -177,7 +125,6 @@ class PresenterLifeTest {
         assertTrue(inner.isReleased)
 
         // made by a navigation that fails
-        app.failing = setOf("other")
         var made: AbstractPresenter<*, *>? = null
         app.whenPresenterReleased { made = it as AbstractPresenter<*, *> }
         assertFailsWith<IllegalStateException> { app.flip(OTHER) }
@@ -191,15 +138,16 @@ class PresenterLifeTest {
 
     @Test
     fun aPresenterBeingReleased_findsTheNewCompositionWhole_inTheApplication() = runTest {
-        val app = App()
+        val trail = StepTrail()
+        val app = LifeApp(trail)
         assertTrue(app.flip(INNER))
 
         // the parent stays: while the child is released, the application already has the new map, parent included
         assertTrue(app.flip(OUTER))
-        assertEquals(listOf("life-outer"), app.seenAtRelease["inner"])
+        assertEquals(listOf("life-outer"), trail.seenAtRelease["inner"])
 
         // another branch: the one released finds only the new composition, not its sibling left out with it
         assertTrue(app.flip(OTHER))
-        assertEquals(listOf("life-other"), app.seenAtRelease["outer"])
+        assertEquals(listOf("life-other"), trail.seenAtRelease["outer"])
     }
 }

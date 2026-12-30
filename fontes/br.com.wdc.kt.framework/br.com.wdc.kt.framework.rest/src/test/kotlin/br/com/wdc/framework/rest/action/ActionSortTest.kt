@@ -8,10 +8,11 @@ import br.com.wdc.framework.api.ApiTiming
 import br.com.wdc.framework.api.Codecs
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.answer
-import br.com.wdc.framework.api.server.ApiContext
 import br.com.wdc.framework.api.server.ApiCall
+import br.com.wdc.framework.api.server.ApiContext
 import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.ApiRegistry
+import br.com.wdc.framework.api.server.DirectTransactions
 import br.com.wdc.framework.commons.lang.SortTerm
 import br.com.wdc.framework.rest.RestApi
 import br.com.wdc.framework.rest.testing.RestTestServer
@@ -85,7 +86,9 @@ class ActionSortTest {
 
     @Test
     fun anOrderTheFieldsCannotSay_isTheClients_400() {
-        val refused = listOf("sort=PRICE", "sort=name", "sort=NAME:up", "sort=", "sort=NAME%3Adesc%3Ax", "sort=%00", "sort=%20NAME")
+        val refused = listOf(
+            "sort=PRICE", "sort=name", "sort=NAME:up", "sort=", "sort=NAME%3Adesc%3Ax", "sort=%00", "sort=%20NAME",
+        )
         for (query in refused + "sort=NAME&sort=ID&sort=NAME") {
             val answer = server.client().get("/api/items?$query")
             assertEquals(400, answer.status, "$query: ${answer.body}")

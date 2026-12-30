@@ -1,13 +1,29 @@
 package br.com.wdc.framework.rest.action
 
-import br.com.wdc.framework.api.server.ApiContext
 import br.com.wdc.framework.api.server.ApiCallFactory
+import br.com.wdc.framework.api.server.ApiContext
 import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.ApiRegistry
+import br.com.wdc.framework.api.server.CatalogQuery
+import br.com.wdc.framework.api.server.CatalogQueryImpl
+import br.com.wdc.framework.api.server.DirectTransactions
+import br.com.wdc.framework.api.server.LogoQuery
+import br.com.wdc.framework.api.server.LogoQueryImpl
+import br.com.wdc.framework.api.server.ORDER_CONTRACTS
+import br.com.wdc.framework.api.server.OrderForget
+import br.com.wdc.framework.api.server.OrderForgetImpl
+import br.com.wdc.framework.api.server.OrderQuery
+import br.com.wdc.framework.api.server.OrderQueryImpl
+import br.com.wdc.framework.api.server.OrderStore
+import br.com.wdc.framework.api.server.OrdersQuery
+import br.com.wdc.framework.api.server.OrdersQueryImpl
+import br.com.wdc.framework.api.server.PlaceOrder
+import br.com.wdc.framework.api.server.PlaceOrderImpl
 
 /**
- * The shop of the tests put together: its orders, an implementation for each of its actions, and the invoker that
- * runs them. A test that needs [PlaceOrder] to fail in some way gives an implementation of its own ([placeOrder]).
+ * The shop of the tests put together from the shared pieces, its orders and an implementation for each of its
+ * actions, with the invoker that runs them. It also counts the calls of [PlaceOrder] and keeps the last context. A
+ * test that needs [PlaceOrder] to fail in some way gives an implementation of its own ([placeOrder]).
  */
 class Shop(placeOrder: ApiCallFactory<String, PlaceOrder, Long>? = null) {
 

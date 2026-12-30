@@ -1,12 +1,22 @@
 package br.com.wdc.framework.api.server
 
-import br.com.wdc.framework.api.*
-
+import br.com.wdc.framework.api.ActionAnswer
+import br.com.wdc.framework.api.ActionContract
+import br.com.wdc.framework.api.ActionRequest
+import br.com.wdc.framework.api.ApiAction
+import br.com.wdc.framework.api.ApiError
+import br.com.wdc.framework.api.ApiReply
+import br.com.wdc.framework.api.ApiTiming
+import br.com.wdc.framework.api.Codecs
+import br.com.wdc.framework.api.HttpMethod
+import br.com.wdc.framework.api.JsonCodec
+import br.com.wdc.framework.api.ParamType
+import br.com.wdc.framework.api.answer
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import kotlin.reflect.typeOf
 
-/** A small contract for the tests: a shop's orders. */
+/** A small contract for the tests of the actions' server and of its REST routes: a shop's orders. */
 object OrderStructs {
     enum class Error(override val status: Int, override val message: String) : ApiError {
         EMPTY_ORDER(400, "An order needs an item"),
@@ -41,7 +51,10 @@ object OrderStructs {
                     }
                 }
                 input.endObject()
-                return Order(customer ?: throw IllegalArgumentException("customer"), list ?: throw IllegalArgumentException("items"))
+                return Order(
+                    customer = customer ?: throw IllegalArgumentException("customer"),
+                    items = list ?: throw IllegalArgumentException("items"),
+                )
             }
         }
     }
@@ -79,7 +92,10 @@ data class OrderQuery(val orderId: Long) : ApiAction<OrderQuery.Outcome> {
     }
 }
 
-data class OrdersQuery(val item: String? = null, val ids: List<Long> = emptyList()) : ApiAction<OrdersQuery.Outcome> {
+data class OrdersQuery(
+    val item: String? = null,
+    val ids: List<Long> = emptyList(),
+) : ApiAction<OrdersQuery.Outcome> {
     override val contract get() = Contract
 
     data class Outcome(val orders: List<OrderStructs.Order>, val timing: ApiTiming)
@@ -105,7 +121,8 @@ data class OrderForget(val orderId: Long) : ApiAction<OrderForget.Outcome> {
     data class Outcome(val timing: ApiTiming)
 
     companion object Contract : ActionContract<OrderForget, Unit, Outcome>(
-        HttpMethod.DELETE, "/orders/{orderId}", "order", "Forgets one of the caller's orders", answer = ActionAnswer.none(),
+        HttpMethod.DELETE, "/orders/{orderId}", "order", "Forgets one of the caller's orders",
+        answer = ActionAnswer.none(),
     ) {
         private val orderId = path("orderId", ParamType.LONG, "The order")
         override fun write(request: ActionRequest, action: OrderForget) { request[orderId] = action.orderId }
@@ -120,7 +137,8 @@ class CatalogQuery : ApiAction<CatalogQuery.Outcome> {
     data class Outcome(val items: List<String>, val timing: ApiTiming)
 
     companion object Contract : ActionContract<CatalogQuery, List<String>, Outcome>(
-        HttpMethod.GET, "/catalog", "catalog", "What the shop sells", answer = answer(Codecs.listOf(Codecs.STRING)), public = true,
+        HttpMethod.GET, "/catalog", "catalog", "What the shop sells",
+        answer = answer(Codecs.listOf(Codecs.STRING)), public = true,
     ) {
         override fun write(request: ActionRequest, action: CatalogQuery) {}
         override fun read(request: ActionRequest) = CatalogQuery()
@@ -143,4 +161,11 @@ class LogoQuery : ApiAction<LogoQuery.Outcome> {
 }
 
 val ORDER_CONTRACTS: List<ActionContract<*, *, *>> =
-    listOf(PlaceOrder.Contract, OrderQuery.Contract, OrdersQuery.Contract, OrderForget.Contract, CatalogQuery.Contract, LogoQuery.Contract)
+    listOf(
+        PlaceOrder.Contract,
+        OrderQuery.Contract,
+        OrdersQuery.Contract,
+        OrderForget.Contract,
+        CatalogQuery.Contract,
+        LogoQuery.Contract,
+    )
