@@ -46,7 +46,7 @@ class SessionApplicationTest {
         val host = TestHost(this)
         val hooks = ArrayList<String>()
 
-        override val actions: ActionRunner = server
+        override val runner: ActionRunner = server
 
         init {
             useHost(host)

@@ -9,6 +9,9 @@ import br.com.wdc.store.persistence.scheme.tables.references.EN_AUTH_NONCE
 import br.com.wdc.store.persistence.scheme.tables.references.EN_LOGIN_FAILURE
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
 import br.com.wdc.framework.auth.AccessContextCache
+import br.com.wdc.framework.auth.AuthSettings
+import br.com.wdc.framework.auth.AuthUser
+import br.com.wdc.framework.auth.AuthUsers
 import br.com.wdc.framework.auth.AuthenticationServiceImpl
 import br.com.wdc.framework.auth.LoginThrottle
 import br.com.wdc.framework.auth.NonceStore
@@ -70,6 +73,16 @@ class SignInCleanupTest {
         }
     }
 
+    /** The Store's users, whose read by key breaks once [broken]: as a database that goes away during a sign-in. */
+    private class BreakingUsers(private val users: StoreAuthUsers = StoreAuthUsers()) : AuthUsers by users {
+        var broken = false
+
+        override fun byId(userId: Long): AuthUser? {
+            check(!broken) { "the users' table went away" }
+            return users.byId(userId)
+        }
+    }
+
     private fun dsl() = StoreDSLContext.BEAN.get()
 
     private fun service() = AuthenticationServiceImpl(authSettings(SECRET, NeverScheduled))
@@ -114,6 +127,20 @@ class SignInCleanupTest {
         assertNull(NonceStore(STORE_DSL).expiresAt(nonce), "a challenge handed out before the reset cannot be answered after it")
         // the demo user is new again: nobody waits for what was typed wrong before the reset
         LoginThrottle(STORE_DSL).attempt("jdoe")
+    }
+
+    @Test
+    fun aSessionWhoseMakingFails_isNotLeftOpen() {
+        val users = BreakingUsers()
+        val cache = AccessContextCache(AuthSettings(users, SECRET, STORE_DSL, NeverScheduled))
+        val user = users.byId(DBReset.JOHN_DOE_ID)!!
+        val before = dsl().fetchCount(EN_USER_SESSION)
+
+        // the session is stored, and then the user is read again to see it still stands: that read fails
+        users.broken = true
+        assertFailsWith<IllegalStateException> { cache.createSession(user) }
+
+        assertEquals(before, dsl().fetchCount(EN_USER_SESSION), "the session that was stored is gone")
     }
 
     @Test

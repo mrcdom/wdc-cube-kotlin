@@ -145,18 +145,35 @@ class AuthenticationServiceImpl(settings: AuthSettings) : AuthenticationService,
             return null
         }
         val session = opened.session
+        val result = closingOnFailure(session) {
+            val accessToken = JwtUtil.create(session.sessionId, user.id, user.login, session.expiresAt, cache.jwtSecret)
+            val serverSignature = Base64.getEncoder()
+                .encodeToString(scram.serverSignature(verifier.serverKey, authMessage))
+            // for the user as the proof was checked against — the row read above, not the one there is now: a password
+            // changed since must not get a persistent sign-in proved with the old one
+            val persistentToken = if (!persistent) null else persistentLogins.create(user.id, user.stamp)
+            AuthResult(
+                user.id, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(),
+                serverSignature, persistentToken,
+            )
+        }
         meters.signedIn()
-        val accessToken = JwtUtil.create(session.sessionId, user.id, user.login, session.expiresAt, cache.jwtSecret)
-        val serverSignature = Base64.getEncoder().encodeToString(scram.serverSignature(verifier.serverKey, authMessage))
-        // for the user as the proof was checked against — the row read above, not the one there is now: a password
-        // changed since must not get a persistent sign-in proved with the old one
-        val persistentToken = if (!persistent) null else persistentLogins.create(user.id, user.stamp)
-
-        val result = AuthResult(
-            user.id, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(),
-            serverSignature, persistentToken,
-        )
         return Started(result, opened.user)
+    }
+
+    /**
+     * What [block] makes of [session], just opened; a failure ends the session before it goes on. Nobody holds the
+     * session yet: left open, it would stay until it expires.
+     */
+    private inline fun <T> closingOnFailure(session: AccessContext, block: () -> T): T = try {
+        block()
+    } catch (e: Throwable) {
+        try {
+            cache.removeBySessionId(session.sessionId)
+        } catch (also: Throwable) {
+            e.addSuppressed(also)
+        }
+        throw e
     }
 
     override suspend fun refresh(refreshToken: String): AuthResult? = renew(refreshToken)?.result
@@ -193,10 +210,12 @@ class AuthenticationServiceImpl(settings: AuthSettings) : AuthenticationService,
         // one
         val opened = cache.open(user) ?: return null
         val session = opened.session
+        val result = closingOnFailure(session) {
+            val accessToken = JwtUtil.create(session.sessionId, user.id, user.login, session.expiresAt, cache.jwtSecret)
+            // nothing about the password was proved: no server signature
+            AuthResult(user.id, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(), "")
+        }
         meters.signedIn()
-        val accessToken = JwtUtil.create(session.sessionId, user.id, user.login, session.expiresAt, cache.jwtSecret)
-        // nothing about the password was proved: no server signature
-        val result = AuthResult(user.id, accessToken, session.refreshToken, session.expiresAt.toKotlinInstant(), "")
         return Started(result, opened.user)
     }
 

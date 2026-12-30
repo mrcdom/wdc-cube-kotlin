@@ -200,9 +200,9 @@ class CheckoutTransactionTest {
     @Test
     fun aCheckoutWhoseAnswerIsLost_isBoughtOnceWhenTriedAgain() = runBlocking {
         val app = jdoe()
-        val real = app.actions
+        val real = app.runner
         var lose = true
-        app.actions = object : ActionRunner {
+        app.runner = object : ActionRunner {
             override suspend fun <O> run(action: ApiAction<O>): O {
                 val answer = real.run(action)
                 if (lose) {
@@ -229,9 +229,9 @@ class CheckoutTransactionTest {
     @Test
     fun aCartChangedAfterAFailedAttempt_isAnotherPurchase() = runBlocking {
         val app = jdoe()
-        val real = app.actions
+        val real = app.runner
         var lose = true
-        app.actions = object : ActionRunner {
+        app.runner = object : ActionRunner {
             override suspend fun <O> run(action: ApiAction<O>): O {
                 val answer = real.run(action)
                 if (lose) {

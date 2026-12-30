@@ -123,10 +123,10 @@ class PersistentSignInTest {
         val login = LoginViewMock.cast(app.getRootView()!!.contentView)
 
         // the sign-in is held on its way to the server, and the application is released meanwhile
-        val real = app.actions
+        val real = app.runner
         val onItsWay = CompletableDeferred<Unit>()
         val server = CompletableDeferred<Unit>()
-        app.actions = object : ActionRunner {
+        app.runner = object : ActionRunner {
             override suspend fun <O> run(action: ApiAction<O>): O {
                 if (action is SignIn) {
                     onItsWay.complete(Unit)

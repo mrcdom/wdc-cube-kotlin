@@ -113,8 +113,18 @@ class AccessContextCache(
         val ctx = AccessContext(sessionId, user.id, user.login, user.roles, expiresAt, refreshToken)
 
         hold(ctx)
-        sessionStore.save(ctx)
-        val now = stillWhatTheUserIs(ctx) { user.sameAs(it) } ?: return null
+        // a failure from here on (the store, the user's read) ends the session: nobody would hold it
+        val now = try {
+            sessionStore.save(ctx)
+            stillWhatTheUserIs(ctx) { user.sameAs(it) }
+        } catch (e: Throwable) {
+            try {
+                removeBySessionId(sessionId)
+            } catch (also: Throwable) {
+                e.addSuppressed(also)
+            }
+            throw e
+        } ?: return null
 
         LOG.info("Session created for user: {} ({}) sessionId={}", user.login, user.id, sessionId)
         return Opened(ctx, now)

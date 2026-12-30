@@ -30,7 +30,7 @@ import platform.Foundation.preferredLanguages
  * kind of scope, and the view of each scope drawn, until it is released. Views are UIKit objects: everything here
  * runs on the main thread.
  */
-class IosNativeStoreApplication(override val actions: ActionRunner) : StoreApplication() {
+class IosNativeStoreApplication(override val runner: ActionRunner) : StoreApplication() {
 
     private val persistentStore = IosKeychainClientStorage()
 

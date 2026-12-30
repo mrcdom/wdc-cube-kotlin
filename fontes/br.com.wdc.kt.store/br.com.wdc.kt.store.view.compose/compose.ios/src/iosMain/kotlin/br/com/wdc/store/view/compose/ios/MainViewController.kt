@@ -30,7 +30,7 @@ import br.com.wdc.store.view.compose.util.PlatformConfig
 import br.com.wdc.store.view.compose.views.*
 import platform.UIKit.UIViewController
 
-private class IosStoreApplication(override val actions: ActionRunner) : StoreApplication() {
+private class IosStoreApplication(override val runner: ActionRunner) : StoreApplication() {
 
     private val persistentStore = IosKeychainClientStorage()
 

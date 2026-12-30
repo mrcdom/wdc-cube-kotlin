@@ -85,7 +85,7 @@ fun main() {
     }
 }
 
-private class DesktopStoreApplication(override val actions: ActionRunner) : StoreApplication() {
+private class DesktopStoreApplication(override val runner: ActionRunner) : StoreApplication() {
 
     private val persistentStore = PreferencesClientStorage(DesktopStoreApplication::class.java)
 

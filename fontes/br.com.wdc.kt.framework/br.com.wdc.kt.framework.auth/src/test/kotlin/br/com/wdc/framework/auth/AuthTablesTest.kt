@@ -133,6 +133,8 @@ class AuthTablesTest {
     @Test
     fun aNameThatIsNotLettersDigitsAndUnderscores_isRefused() {
         assertFailsWith<IllegalArgumentException> { AuthTables.prefixed("PS; DROP TABLE X; --") }
+        // no prefix would name the constraints and indexes as `EN_` does
+        assertFailsWith<IllegalArgumentException> { AuthTables.prefixed("") }
         assertFailsWith<IllegalArgumentException> { AuthTables.DEFAULT.withUsers("EN_USER", "ID)") }
     }
 }

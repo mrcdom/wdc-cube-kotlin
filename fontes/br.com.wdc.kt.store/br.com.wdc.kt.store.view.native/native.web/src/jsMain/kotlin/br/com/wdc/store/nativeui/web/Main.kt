@@ -49,7 +49,7 @@ private lateinit var signingApp: StoreApplication
 private const val STORAGE_NAMESPACE = "store.native-web:"
 
 private class JsStoreApplication(
-    override val actions: ActionRunner,
+    override val runner: ActionRunner,
     private val sessionStore: ClientStorage,
     private val persistentStore: ClientStorage,
 ) : StoreApplication() {

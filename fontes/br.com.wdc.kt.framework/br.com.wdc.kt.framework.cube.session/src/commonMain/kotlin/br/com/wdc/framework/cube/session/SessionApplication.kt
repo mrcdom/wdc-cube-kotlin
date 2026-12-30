@@ -51,14 +51,27 @@ abstract class SessionApplication(places: List<CubeTreePlace>, private val token
     }
 
     /**
-     * What runs the presenters' actions, for the user [session]'s access token names: in the server's process (a
-     * remote view, a desktop application) or over REST (the browser). Each platform gives its own, over [session]: the
-     * runner sends its access token and renews it once when it is refused as expired.
+     * What reaches the actions, for the user [session]'s access token names: in the server's process (a remote view, a
+     * desktop application) or over REST (the browser). Each platform gives its own, over [session]: the runner sends
+     * its access token and renews it once when it is refused as expired. The presenters run theirs through [actions].
      */
-    abstract val actions: ActionRunner
+    protected abstract val runner: ActionRunner
+
+    /**
+     * What runs the presenters' actions, through [runner]. An action that is not public and is still refused for its
+     * session (the server would not renew it, or ended it meanwhile) loses the session ([sessionLost], in a turn of
+     * the actions) before the refusal, the [ApiException] `api.SESSION_EXPIRED`, reaches its caller: no way of
+     * calling skips it, a delivery's included. Any other failure is the caller's, as it came.
+     */
+    val actions: ActionRunner = object : ActionRunner {
+        override suspend fun <O> run(action: ApiAction<O>): O = guarded(action) { runner.run(action) }
+
+        override suspend fun <O, R> run(action: ApiAction.Reporting<O, R>, progress: ProgressSink<R>): O =
+            guarded(action) { runner.run(action, progress) }
+    }
 
     /** The session of the application's API: the tokens every action that is not public carries. */
-    val session: UserSession = UserSession { actions }.also { session ->
+    val session: UserSession = UserSession { runner }.also { session ->
         session.onRenewed = { runAction { renewed(session) } }
     }
 
@@ -202,20 +215,15 @@ abstract class SessionApplication(places: List<CubeTreePlace>, private val token
         }
     }
 
-    /**
-     * Runs [action] for the session, through [actions]. The runner renews a token refused as expired once, and goes
-     * again ([UserSession.renew]); an action that is not public and is still refused for its session (the server would
-     * not renew it, or ended it meanwhile) loses the session ([sessionLost], in a turn of the actions), and fails with
-     * the [ApiException] `api.SESSION_EXPIRED`. Any other failure is the caller's, as it came.
-     */
-    suspend fun <O> call(action: ApiAction<O>): O = guarded(action) { actions.run(action) }
+    /** Runs [action] for the session: `actions.run(action)`. */
+    suspend fun <O> call(action: ApiAction<O>): O = actions.run(action)
 
     /**
-     * Runs [action], which reports how far it got, as [call] does, handing its reports to [progress]: a delivery's
+     * Runs [action], which reports how far it got, handing its reports to [progress]: a delivery's
      * (`Delivery.Progress`), turned into what the presenter shows with [ProgressSink.from].
      */
     suspend fun <O, R> call(action: ApiAction.Reporting<O, R>, progress: ProgressSink<R>): O =
-        guarded(action) { actions.run(action, progress) }
+        actions.run(action, progress)
 
     private suspend fun <O> guarded(action: ApiAction<O>, run: suspend () -> O): O = try {
         run()

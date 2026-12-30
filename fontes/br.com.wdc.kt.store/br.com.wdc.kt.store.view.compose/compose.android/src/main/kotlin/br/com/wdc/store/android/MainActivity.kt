@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
 
 private class AndroidStoreApplication(
     private val persistentStorage: AndroidKeystoreClientStorage,
-    override val actions: ActionRunner,
+    override val runner: ActionRunner,
 ) : StoreApplication() {
 
     override fun clientPersistentStore(): ClientStorage = persistentStorage

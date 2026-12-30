@@ -155,7 +155,7 @@ class AppSessionLifecycleTest {
         // the session and runs it again (a renewal in the same second may give the same access token: the refusal is
         // counted, not told by the token)
         var refusals = 0
-        app.actions = app.runnerFor { token ->
+        app.runner = app.runnerFor { token ->
             if (refusals++ == 0) throw ApiException(Api.Error.SESSION_EXPIRED)
             StoreCaller.of(token?.let { server.resolveToken(it) })
         }
@@ -176,7 +176,7 @@ class AppSessionLifecycleTest {
         // changed behind the repository's back: the session goes on, and its renewal reads the user again
         StoreDSLContext.BEAN.get().update(EN_USER).set(EN_USER.ROLES, "MANAGER").where(EN_USER.ID.eq(DBReset.JOHN_DOE_ID)).execute()
         var refusals = 0
-        app.actions = app.runnerFor { token ->
+        app.runner = app.runnerFor { token ->
             if (refusals++ == 0) throw ApiException(Api.Error.SESSION_EXPIRED)
             StoreCaller.of(token?.let { server.resolveToken(it) })
         }
@@ -214,7 +214,7 @@ class AppSessionLifecycleTest {
         val token = persistentStore.get(StorageKeys.AUTH_TOKEN)
         val asked = CompletableDeferred<Unit>()
         val released = CompletableDeferred<Unit>()
-        app.actions = app.runnerFor {
+        app.runner = app.runnerFor {
             asked.complete(Unit)
             runBlocking { released.await() }
             throw ApiException(Api.Error.SESSION_EXPIRED)

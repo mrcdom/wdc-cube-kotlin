@@ -143,7 +143,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0135](0135-files-go-over-the-remote-channel.md) | Files go over the remote channel | Accepted |
 | [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md) | The client is one host, and the framework makes the remote sessions | Accepted |
 | [0137](0137-presenters-are-tested-on-a-test-host.md) | Presenters are tested on a test host | Accepted |
-| [0138](0138-sign-in-and-sessions-are-modules-of-the-framework.md) | Sign-in and sessions are modules of the framework | Accepted |
+| [0138](0138-sign-in-and-sessions-are-modules-of-the-framework.md) | Sign-in and sessions are modules of the framework | Accepted; amended by [0164](0164-every-action-of-a-session-application-sees-the-session-lost.md) |
 | [0139](0139-the-intent-names-where-the-navigation-goes.md) | The intent names where the navigation goes | Accepted |
 | [0140](0140-the-background-work-gets-its-scheduler.md) | The background work gets its scheduler | Accepted |
 | [0141](0141-queries-get-an-ambient-folded-text-counts-aggregates-and-joins.md) | Queries get an ambient, folded text, a count with their slice, aggregates, distinct values and joins on demand | Accepted; amended by [0159](0159-a-page-past-the-last-is-the-last.md) |
@@ -169,5 +169,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0161](0161-a-projection-reads-its-values-by-a-short-name.md) | A projection reads its values by a short name | Accepted |
 | [0162](0162-every-field-of-a-criteria-is-set-by-its-with.md) | Every field of a criteria is set by its `withXxx` | Accepted |
 | [0163](0163-every-implementation-is-an-object-made-for-each-call.md) | Every implementation is an object made for each call | Accepted; amends [0048](0048-an-action-for-some-roles-declares-and-checks-them.md), [0098](0098-what-the-platform-shapes-and-what-is-kept-on-purpose.md), [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md), [0066](0066-the-runner-renews-the-session.md), [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-says-which.md) and [0133](0133-the-client-tells-its-language-and-time-zone.md) |
+| [0164](0164-every-action-of-a-session-application-sees-the-session-lost.md) | Every action of a session application sees the session lost | Accepted; amends [0138](0138-sign-in-and-sessions-are-modules-of-the-framework.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

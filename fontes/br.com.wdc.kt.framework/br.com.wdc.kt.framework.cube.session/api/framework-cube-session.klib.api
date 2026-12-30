@@ -9,8 +9,10 @@
 abstract class br.com.wdc.framework.cube.session/SessionApplication : br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framework.cube.session/SessionApplication|null[0]
     constructor <init>(kotlin.collections/List<br.com.wdc.framework.cube/CubeTreePlace>, kotlin/String) // br.com.wdc.framework.cube.session/SessionApplication.<init>|<init>(kotlin.collections.List<br.com.wdc.framework.cube.CubeTreePlace>;kotlin.String){}[0]
 
-    abstract val actions // br.com.wdc.framework.cube.session/SessionApplication.actions|{}actions[0]
-        abstract fun <get-actions>(): br.com.wdc.framework.api/ActionRunner // br.com.wdc.framework.cube.session/SessionApplication.actions.<get-actions>|<get-actions>(){}[0]
+    abstract val runner // br.com.wdc.framework.cube.session/SessionApplication.runner|{}runner[0]
+        abstract fun <get-runner>(): br.com.wdc.framework.api/ActionRunner // br.com.wdc.framework.cube.session/SessionApplication.runner.<get-runner>|<get-runner>(){}[0]
+    final val actions // br.com.wdc.framework.cube.session/SessionApplication.actions|{}actions[0]
+        final fun <get-actions>(): br.com.wdc.framework.api/ActionRunner // br.com.wdc.framework.cube.session/SessionApplication.actions.<get-actions>|<get-actions>(){}[0]
     final val session // br.com.wdc.framework.cube.session/SessionApplication.session|{}session[0]
         final fun <get-session>(): br.com.wdc.framework.api.session/UserSession // br.com.wdc.framework.cube.session/SessionApplication.session.<get-session>|<get-session>(){}[0]
 

@@ -183,7 +183,7 @@ class RemoteHosting<A>(
         } catch (caught: Throwable) {
             try {
                 app.release()
-            } catch (failure: Exception) {
+            } catch (failure: Throwable) {
                 caught.addSuppressed(failure)
             }
             throw caught

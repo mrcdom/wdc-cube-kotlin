@@ -31,9 +31,10 @@ import org.jooq.impl.SQLDataType
  */
 class AuthTables(prefix: String, usersTable: String, usersId: String) {
 
-    val prefix: String = requireName(prefix, allowEmpty = true)
-    private val usersTable: String = requireName(usersTable, allowEmpty = false)
-    private val usersId: String = requireName(usersId, allowEmpty = false)
+    // an empty prefix would name the constraints and indexes as `EN_` does
+    val prefix: String = requireName(prefix)
+    private val usersTable: String = requireName(usersTable)
+    private val usersId: String = requireName(usersId)
 
     /** The sessions. */
     val userSession = UserSession(this.prefix + "USER_SESSION")
@@ -198,8 +199,8 @@ class AuthTables(prefix: String, usersTable: String, usersId: String) {
         /** Tables with this prefix, the users in `EN_USER(ID)`. */
         fun prefixed(prefix: String): AuthTables = AuthTables(prefix, "EN_USER", "ID")
 
-        private fun requireName(name: String, allowEmpty: Boolean): String {
-            require((allowEmpty && name.isEmpty()) || NAME.matches(name)) {
+        private fun requireName(name: String): String {
+            require(NAME.matches(name)) {
                 "A name of the auth tables is letters, digits and _: $name"
             }
             return name

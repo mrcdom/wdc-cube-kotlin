@@ -156,8 +156,8 @@ class StoreLoginTest : BasePresentationTest() {
         LoginKeys(app).flip()
         val loginView = LoginViewMock.cast(app.getRootView()!!.contentView)
 
-        val real = app.actions
-        app.actions = object : ActionRunner {
+        val real = app.runner
+        app.runner = object : ActionRunner {
             override suspend fun <O> run(action: ApiAction<O>): O =
                 if (action is SignInChallenge) throw BrokenMachine() else real.run(action)
         }

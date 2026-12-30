@@ -58,7 +58,7 @@ class RemoteStoreApplication(id: String, private val hosting: RemoteHosting<Remo
      * sign-ins count against the address of the socket's client, as over REST; none while no socket is attached.
      * Each runs in the language and time zone the browser told ([clientLocale]), at the application's [clock].
      */
-    override val actions = LocalActionRunner(
+    override val runner = LocalActionRunner(
         StoreApiImpls.invoker,
         session = { session },
         clientAddress = { clientAddress },

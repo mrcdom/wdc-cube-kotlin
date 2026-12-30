@@ -1,7 +1,7 @@
 # 0138. Sign-in and sessions are modules of the framework
 
 - **Date:** 2026-12-30
-- **Status:** Accepted. Completes [0080](0080-the-sign-in-service-is-the-frameworks.md), and changes how the Store hands out its address-signing key.
+- **Status:** Accepted; amended by [0164](0164-every-action-of-a-session-application-sees-the-session-lost.md) (the session is lost in the runner, `actions`, not in `call`). Completes [0080](0080-the-sign-in-service-is-the-frameworks.md), and changes how the Store hands out its address-signing key.
 
 ## Context
 

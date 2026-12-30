@@ -109,7 +109,7 @@ class StoreApplicationMock(
      * through their codecs, as a client's would go: what an action answers is what crosses the network. A token
      * refused as expired is renewed once by the runner, as by the app's ([runnerFor]).
      */
-    override var actions: ActionRunner = runnerFor { token ->
+    public override var runner: ActionRunner = runnerFor { token ->
         StoreCaller.of(token?.let { AuthenticationService.BEAN.getOrNull()?.resolveToken(it) })
     }
 

@@ -180,8 +180,8 @@ class HomePurchasesPanelTest {
             panel().onItemSizeCapacityChanged(1)
 
             var reads = 0
-            val real = app.actions
-            app.actions = object : ActionRunner {
+            val real = app.runner
+            app.runner = object : ActionRunner {
                 override suspend fun <O> run(action: ApiAction<O>): O {
                     if (action is PurchasesPageQuery) reads++
                     return real.run(action)
@@ -210,8 +210,8 @@ class HomePurchasesPanelTest {
             val shown = panel.purchases
             val errors = app.rootScope.errorSeq
 
-            val real = app.actions
-            app.actions = object : ActionRunner {
+            val real = app.runner
+            app.runner = object : ActionRunner {
                 override suspend fun <O> run(action: ApiAction<O>): O =
                     if (action is PurchasesPageQuery) throw ApiException(Api.Error.UNAVAILABLE) else real.run(action)
             }
@@ -315,8 +315,8 @@ class HomePurchasesPanelTest {
             home().getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
 
             var reads = 0
-            val real = app.actions
-            app.actions = object : ActionRunner {
+            val real = app.runner
+            app.runner = object : ActionRunner {
                 override suspend fun <O> run(action: ApiAction<O>): O {
                     if (action is PurchasesPageQuery) reads++
                     return real.run(action)
