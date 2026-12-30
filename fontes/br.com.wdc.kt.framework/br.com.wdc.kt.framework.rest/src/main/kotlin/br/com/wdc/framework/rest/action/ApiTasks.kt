@@ -185,6 +185,8 @@ class ApiTasks(
 
     private fun taskOf(id: String, ownerOf: (public: Boolean) -> TaskOwner?): Task? {
         val task = tasks[id] ?: return null
+        // past its time it is no longer kept, swept or not: `404`, like one gone
+        if (task.isExpired(System.nanoTime())) return null
         return task.takeIf { ownerOf(task.public) == task.owner }
     }
 

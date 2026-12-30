@@ -16,6 +16,7 @@ Five gaps in the background work, each found where the code did less than its de
 ## Decision
 
 - **`ApiTasks.close()` tells every task it is no longer wanted** (`wanted = false`) before it cancels them: one that cannot be cancelled stops at its next check, and the close waits for it as before.
+- **A task past its time answers `404`, swept or not.** Its answer was kept for `kept`; once that is past it counts in no one's limit and is asked for as one no longer kept, without waiting for the sweep (`ActionTasksTest.anAnswerPastItsTime_isNotFound_beforeTheSweepDropsIt`).
 - **A sink says whether anything takes its reports: `ProgressSink.listens`.** It is `true` by default, `false` for `none()`, and a sink made with `from` listens when the one it reports to does. The runner asks for a task only when the sink listens.
 - **A refused look takes its `Retry-After` for 30 seconds at most** (`HttpActionRunner.LONGEST_RETRY`), and waits that or the runner's `pollInterval`, whichever is longer.
 - **A cancelled task leaves the queue at once:** `ThreadScheduledExecutor` sets `removeOnCancelPolicy` on a `ScheduledThreadPoolExecutor`, `ofVirtualThreads`' included.

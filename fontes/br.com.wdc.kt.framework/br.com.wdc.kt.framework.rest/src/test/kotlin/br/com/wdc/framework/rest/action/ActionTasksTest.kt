@@ -13,7 +13,9 @@ import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.api.server.DirectTransactions
 import br.com.wdc.framework.commons.concurrent.ProgressSink
+import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor
+import br.com.wdc.framework.commons.function.Registration
 import br.com.wdc.framework.rest.RestApi
 import br.com.wdc.framework.rest.security.BearerAuthenticator
 import br.com.wdc.framework.rest.security.SimplePrincipal
@@ -38,6 +40,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.AfterTest
+import kotlin.time.Duration
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -234,6 +237,26 @@ class ActionTasksTest {
             val location = assertNotNull(started.header("Location"))
             waitUntil { look(location) == 404 }
             waitUntil { short.size == 0 } // and the sweep lets go of it
+        }
+        short.close()
+    }
+
+    @Test
+    fun anAnswerPastItsTime_isNotFound_beforeTheSweepDropsIt() {
+        // a scheduler that never sweeps: the task past its time is still in the map
+        val noSweep = object : ScheduledExecutor by scheduler {
+            override fun scheduleWithFixedDelay(command: () -> Unit, initialDelay: Duration, delay: Duration) =
+                Registration.noop()
+        }
+        val short = ApiTasks(noSweep, kept = 200.milliseconds)
+        RestTestServer(api(short)).use { own ->
+            fun look(location: String) =
+                own.client().bearer(TOKEN).header(Api.CLIENT_ID_HEADER, "client-1").get(location).status
+            val started = own.client().bearer(TOKEN).header(Api.CLIENT_ID_HEADER, "client-1")
+                .header(Api.PREFER_HEADER, Api.RESPOND_ASYNC).post("/api/items/import?rows=1")
+            val location = assertNotNull(started.header("Location"))
+            waitUntil { short.size == 1 && look(location) == 404 }
+            assertEquals(1, short.size, "not swept: it is past its time that answers 404")
         }
         short.close()
     }
