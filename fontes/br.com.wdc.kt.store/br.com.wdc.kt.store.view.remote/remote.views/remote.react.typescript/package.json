@@ -18,10 +18,10 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "oxlint": "1.97.0",
-    "prettier": "^3.10.2",
+    "oxlint": "1.98.0",
+    "prettier": "^3.10.3",
     "typescript": "7.1.2",
     "vite": "8.4.6",
     "wdc-cube-kotlin-remote-bridge": "workspace:*",
