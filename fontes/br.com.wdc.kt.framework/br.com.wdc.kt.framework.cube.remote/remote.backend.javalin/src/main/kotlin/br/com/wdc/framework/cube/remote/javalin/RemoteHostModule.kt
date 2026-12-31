@@ -51,19 +51,16 @@ class RemoteHostModule(
 
     private val contextPaths: Array<String> = arrayOf(*contextPaths)
 
-    @Volatile
-    private var allowedOrigins: (String) -> Boolean = { false }
-
-    @Volatile
-    private var tlsRequired = false
+    /** What a socket must be to open, which the dispatcher's route checks at each upgrade. */
+    private val upgradePolicy = UpgradePolicy(proxies)
 
     /**
      * The origins of other sites whose pages may open a socket here (an app's own origin: `tauri://localhost`, a
      * WebView's): a page of this host, and a client that is no browser (it sends no `Origin`), always may; any other
-     * is refused before the upgrade. None by default.
+     * is refused before the upgrade. None by default. Read at each upgrade: it counts after [configure] too.
      */
     fun withAllowedOrigins(allowed: (String) -> Boolean): RemoteHostModule {
-        this.allowedOrigins = allowed
+        upgradePolicy.allowOrigins(allowed)
         return this
     }
 
@@ -71,10 +68,10 @@ class RemoteHostModule(
      * Whether a socket must come over TLS — its own, or a trusted proxy's in front (`X-Forwarded-Proto`); a client on
      * this machine may always come, for development. The connection's key is agreed by an unauthenticated ECDH: only
      * TLS keeps an active attacker on the way from reading and changing it, so a host in production requires it. Off
-     * by default.
+     * by default. Read at each upgrade: it counts after [configure] too.
      */
     fun withTlsRequired(required: Boolean): RemoteHostModule {
-        this.tlsRequired = required
+        upgradePolicy.requireTls(required)
         return this
     }
 
@@ -83,14 +80,7 @@ class RemoteHostModule(
      * root and under each of its context paths.
      */
     fun configure(config: JavalinConfig) {
-        DispatcherController.configure(
-            config,
-            registry,
-            *contextPaths,
-            trustedProxies = proxies,
-            allowedOrigins = allowedOrigins,
-            requireTls = tlsRequired,
-        )
+        DispatcherController.configure(config, registry, contextPaths, proxies, upgradePolicy)
         IndexHtmlController.configure(config, *contextPaths)
         SessionInitController.configure(config, registry, *contextPaths, trustedProxies = proxies)
         DownloadController.configure(config, registry, *contextPaths)

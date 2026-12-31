@@ -3,7 +3,6 @@ package br.com.wdc.framework.api.server
 import br.com.wdc.framework.api.*
 import br.com.wdc.framework.api.sample.CatalogQuery
 import br.com.wdc.framework.api.sample.LogoQuery
-import br.com.wdc.framework.api.sample.ORDER_CONTRACTS
 import br.com.wdc.framework.api.sample.OrderForget
 import br.com.wdc.framework.api.sample.OrderQuery
 import br.com.wdc.framework.api.sample.OrderStructs
@@ -281,7 +280,7 @@ class ApiInvokerTest {
         val service = countingTransactions { required++ }
         // a write whose failure must leave something behind: it opens its own transactions, if any
         val registry = ApiRegistry({ service }, Customers)
-            .register(PlaceOrder, { Answering(7L) }, ownTransactions = true)
+            .registerOwnTransactions(PlaceOrder, { Answering(7L) })
             .requireExactly(listOf(PlaceOrder))
         val placed = runnerFor(registry.invoker(), "jane").run(PlaceOrder(ball))
         assertEquals(7L, placed.orderId)
@@ -302,11 +301,40 @@ class ApiInvokerTest {
     }
 
     @Test
-    fun theRegistry_refusesWhatIsNotDeclared_andWhatIsMissing() {
-        val e = assertFailsWith<IllegalStateException> { shop.registry.requireExactly(ORDER_CONTRACTS.drop(1)) }
-        assertTrue(e.message!!.contains("Not declared"), e.message)
-        val missing = assertFailsWith<IllegalStateException> { ApiRegistry({ DirectTransactions }, Customers).requireExactly(ORDER_CONTRACTS) }
-        assertTrue(missing.message!!.contains("Without an implementation"), missing.message)
+    fun theRegistryServesExactlyTheDeclaredActions() {
+        val missing = assertFailsWith<IllegalStateException> {
+            ApiRegistry({ DirectTransactions }, Customers)
+                .register(CatalogQuery.Contract, { Answering(listOf("ball")) })
+                .requireExactly(listOf(CatalogQuery.Contract, OrderForget.Contract))
+        }
+        assertTrue(
+            missing.message!!.contains("Without an implementation: [DELETE /orders/{orderId} (OrderForget)]"),
+            missing.message,
+        )
+
+        val extra = assertFailsWith<IllegalStateException> {
+            ApiRegistry({ DirectTransactions }, Customers)
+                .register(CatalogQuery.Contract, { Answering(listOf("ball")) })
+                .register(OrderForget.Contract, { Answering(Unit) })
+                .requireExactly(listOf(CatalogQuery.Contract))
+        }
+        assertTrue(extra.message!!.contains("Not declared: [DELETE /orders/{orderId} (OrderForget)]"), extra.message)
+
+        val twice = assertFailsWith<IllegalStateException> {
+            ApiRegistry({ DirectTransactions }, Customers)
+                .register(GuardedOrder, { Answering(1L) })
+                .register(OtherGuardedOrder, { Answering(1L) })
+                .requireExactly(listOf(GuardedOrder, OtherGuardedOrder))
+        }
+        assertTrue(
+            twice.message!!.contains("The same method and route twice: [POST /guarded-orders (GuardedOrder, OtherGuardedOrder)]"),
+            twice.message,
+        )
+
+        // the same contract declared twice is one action, at its own route
+        ApiRegistry({ DirectTransactions }, Customers)
+            .register(CatalogQuery.Contract, { Answering(listOf("ball")) })
+            .requireExactly(listOf(CatalogQuery.Contract, CatalogQuery.Contract))
     }
 }
 
@@ -320,6 +348,19 @@ private data class GuardedOrder(val orderId: Long) : ApiAction<Long> {
     ) {
         override fun write(request: ActionRequest, action: GuardedOrder) {}
         override fun read(request: ActionRequest) = GuardedOrder(0)
+        override fun outcome(reply: ApiReply<Long>) = reply.body
+    }
+}
+
+/** Another action at [GuardedOrder]'s method and route. */
+private data class OtherGuardedOrder(val orderId: Long) : ApiAction<Long> {
+    override val contract get() = Contract
+
+    companion object Contract : ActionContract<OtherGuardedOrder, Long, Long>(
+        HttpMethod.POST, "/guarded-orders", "order", "Guards an order again", answer = answer(Codecs.LONG),
+    ) {
+        override fun write(request: ActionRequest, action: OtherGuardedOrder) {}
+        override fun read(request: ActionRequest) = OtherGuardedOrder(0)
         override fun outcome(reply: ApiReply<Long>) = reply.body
     }
 }

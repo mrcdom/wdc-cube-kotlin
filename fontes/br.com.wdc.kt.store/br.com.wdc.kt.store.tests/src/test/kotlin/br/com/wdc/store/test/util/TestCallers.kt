@@ -59,7 +59,7 @@ object TestCallers {
         userId: () -> Long?,
     ): LocalActionRunner = LocalActionRunner(
         invoker,
-        throughCodecs,
         session = { ApiSession.bearer(userId()?.let { tokenOf(it, roles) }) },
+        throughCodecs = throughCodecs,
     )
 }

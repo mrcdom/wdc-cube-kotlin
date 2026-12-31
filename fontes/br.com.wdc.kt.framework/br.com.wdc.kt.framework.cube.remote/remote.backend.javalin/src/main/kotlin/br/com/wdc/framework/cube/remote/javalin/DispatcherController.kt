@@ -51,8 +51,22 @@ class DispatcherController(
             allowedOrigins: (String) -> Boolean = { false },
             requireTls: Boolean = false,
         ) {
+            val policy = UpgradePolicy(trustedProxies).apply {
+                allowOrigins(allowedOrigins)
+                requireTls(requireTls)
+            }
+            configure(config, registry, contextPaths, trustedProxies, policy)
+        }
+
+        /** Registers the WebSocket route as above, each upgrade checked by [policy], which its holder may change. */
+        internal fun configure(
+            config: JavalinConfig,
+            registry: RemoteApplicationRegistry,
+            contextPaths: Array<out String>,
+            trustedProxies: TrustedProxies,
+            policy: UpgradePolicy,
+        ) {
             val controller = DispatcherController(registry, trustedProxies)
-            val policy = UpgradePolicy(trustedProxies, allowedOrigins, requireTls)
             for (path in listOf("") + contextPaths.map { "/$it" }) {
                 config.routes.wsBeforeUpgrade("$path/dispatcher/{route}") { ctx -> policy.check(ctx) }
                 config.routes.ws("$path/dispatcher/{route}") { ws ->

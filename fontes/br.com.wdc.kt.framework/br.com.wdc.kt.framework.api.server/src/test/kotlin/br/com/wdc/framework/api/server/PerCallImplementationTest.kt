@@ -103,8 +103,12 @@ class PerCallImplementationTest {
 
     private fun invoker(ownTransactions: Boolean = false): ApiInvoker {
         val registry = ApiRegistry({ counting }, Customers)
-            .register(ItemImport, ::ItemImportImpl, ownTransactions)
-            .requireExactly(listOf(ItemImport))
+        if (ownTransactions) {
+            registry.registerOwnTransactions(ItemImport, ::ItemImportImpl)
+        } else {
+            registry.register(ItemImport, ::ItemImportImpl)
+        }
+        registry.requireExactly(listOf(ItemImport))
         return registry.invoker().apply { locales = ApiLocales.of("en-US", "pt-BR").withClock(june1) }
     }
 

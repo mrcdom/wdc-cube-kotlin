@@ -117,7 +117,7 @@ class ApiContext(
  * makes of the context and reads nothing from the database; the reads are [run]'s. [ImplementationChecks] holds it for
  * every implementation of a registry, in one test. A write (an action called with `POST`, `PUT`, `PATCH` or `DELETE`)
  * runs inside the module's transaction, opened by whoever runs the implementation, unless it was registered as keeping
- * its own ([ApiRegistry.register]'s `ownTransactions`). It answers the body of the action's answer alone (`null` for an
+ * its own ([ApiRegistry.registerOwnTransactions]). It answers the body of the action's answer alone (`null` for an
  * action that answers none); the action's contract makes its outcome of it.
  *
  * Each action has a class of its own, never a lambda: the class names the action it does, holds the call's state in
@@ -178,17 +178,29 @@ class ApiRegistry(
      * in the factory: `register(SignIn, { context -> SignInImpl(limit, context) })`. One implementation per contract.
      * A write runs inside the module's transaction, opened before the implementation is made.
      *
-     * @param ownTransactions the implementation of a write keeps its own transactions and is run inside none: one whose
-     *   failure must leave records behind. A sign-in refused for a wrong password still counts the failure and spends
-     *   the nonce; a transaction around it would take both back. It is said here, where every action that keeps its
-     *   own is listed, because it is a fact of the action, known before its implementation is made
      * @throws IllegalStateException when the contract already has one, or the registry has started
      */
-    @Synchronized
-    fun <A : ApiAction<O>, B, O> register(
+    fun <A : ApiAction<O>, B, O> register(contract: ActionContract<A, B, O>, factory: ApiCallFactory<A, B>): ApiRegistry =
+        put(contract, factory, ownTransactions = false)
+
+    /**
+     * Registers, as [register] does, the implementation of a write that keeps its own transactions and is run inside
+     * none: one whose failure must leave records behind. A sign-in refused for a wrong password still counts the
+     * failure and spends the nonce; a transaction around it would take both back. It is said here, where every action
+     * that keeps its own is listed, because it is a fact of the action, known before its implementation is made.
+     *
+     * @throws IllegalStateException when the contract already has one, or the registry has started
+     */
+    fun <A : ApiAction<O>, B, O> registerOwnTransactions(
         contract: ActionContract<A, B, O>,
         factory: ApiCallFactory<A, B>,
-        ownTransactions: Boolean = false,
+    ): ApiRegistry = put(contract, factory, ownTransactions = true)
+
+    @Synchronized
+    private fun <A : ApiAction<O>, B, O> put(
+        contract: ActionContract<A, B, O>,
+        factory: ApiCallFactory<A, B>,
+        ownTransactions: Boolean,
     ): ApiRegistry {
         check(invoker == null) { "The registry has started: $contract came too late" }
         check(contract !in impls) { "$contract already has an implementation" }
@@ -207,27 +219,34 @@ class ApiRegistry(
     @Synchronized
     fun requireExactly(declared: Collection<ActionContract<*, *, *>>): ApiRegistry {
         declared.forEach { it.validate() }
-        val missing = declared.filter { it !in impls }.map { it.toString() }
-        val extra = impls.keys.filter { it !in declared }.map { it.toString() }
-        val twice = declared.groupBy { "${it.method} ${it.route.replace(VARIABLE, "{}")}" }.filterValues { it.size > 1 }.keys
+        val missing = declared.filter { it !in impls }.mapTo(sortedSetOf()) { named(it) }
+        val extra = impls.keys.filter { it !in declared }.mapTo(sortedSetOf()) { named(it) }
+        val routes = LinkedHashMap<String, ActionContract<*, *, *>>()
+        val twice = sortedSetOf<String>()
+        for (contract in declared) {
+            val key = "${contract.method} ${contract.route.replace(VARIABLE, "{}")}"
+            val other = routes.putIfAbsent(key, contract)
+            // the same contract listed twice is one action, not two at one route
+            if (other != null && other != contract) twice += "$key (${actionNameOf(other)}, ${actionNameOf(contract)})"
+        }
         // an action reports what its contract declares, and the route of the tasks is no action's
-        val reports = declared.filter { disagreesOnReports(it) }.map { it.toString() }
+        val reports = declared.filter { disagreesOnReports(it) }.mapTo(sortedSetOf()) { named(it) }
         val underTasks = declared
             .filter { it.route == Api.TASKS_ROUTE || it.route.startsWith(Api.TASKS_ROUTE + "/") }
-            .map { it.toString() }
+            .mapTo(sortedSetOf()) { named(it) }
         check(missing.isEmpty() && extra.isEmpty() && twice.isEmpty() && reports.isEmpty() && underTasks.isEmpty()) {
             buildString {
                 append("The implementations do not match the declared actions.")
-                if (missing.isNotEmpty()) append(" Without an implementation: ").append(missing.sorted())
-                if (extra.isNotEmpty()) append(" Not declared: ").append(extra.sorted())
-                if (twice.isNotEmpty()) append(" The same method and route twice: ").append(twice.sorted())
+                if (missing.isNotEmpty()) append(" Without an implementation: ").append(missing)
+                if (extra.isNotEmpty()) append(" Not declared: ").append(extra)
+                if (twice.isNotEmpty()) append(" The same method and route twice: ").append(twice)
                 if (reports.isNotEmpty()) {
                     append(" An ApiAction.Reporting whose contract declares no reports, or reports declared by an")
-                    append(" action that is not one: ").append(reports.sorted())
+                    append(" action that is not one: ").append(reports)
                 }
                 if (underTasks.isNotEmpty()) {
                     append(" A route under ${Api.TASKS_ROUTE}, where the tasks are followed: ")
-                    append(underTasks.sorted())
+                    append(underTasks)
                 }
             }
         }
@@ -251,6 +270,13 @@ class ApiRegistry(
         val reporting = action != null && ApiAction.Reporting::class.java.isAssignableFrom(action)
         return reporting != (contract.progress != null)
     }
+
+    /** [contract] as a failure of [requireExactly] names it: `DELETE /orders/{orderId} (OrderForget)`. */
+    private fun named(contract: ActionContract<*, *, *>): String = "$contract (${actionNameOf(contract)})"
+
+    /** The name of the action: the simple name of the class the contract is the companion of (`ProductQuery`). */
+    private fun actionNameOf(contract: ActionContract<*, *, *>): String =
+        contract::class.java.enclosingClass?.simpleName ?: contract::class.java.simpleName
 
     /** Whether [requireExactly] passed: what the registry holds is checked, and it takes no other implementation. */
     internal val isStarted: Boolean get() = invoker != null

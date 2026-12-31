@@ -43,9 +43,10 @@ import kotlin.time.TimeSource
  */
 class LocalActionRunner(
     private val invoker: ApiInvoker,
-    private val throughCodecs: Boolean = false,
     /** The application's session, asked at each call: its holder may make it after the runner. */
     private val session: () -> ApiSession = { ApiSession.ANONYMOUS },
+    /** Whether the action and its answer go through the contract's codecs, as over REST. */
+    private val throughCodecs: Boolean = false,
     /**
      * The address of the application's client, asked at each call, for what an action counts per address (the
      * sign-in's limit): a remote view gives its socket's. `null`, the default, for an application with no client

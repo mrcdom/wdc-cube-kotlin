@@ -94,7 +94,7 @@ object StoreApiImpls {
 
         private fun runner(): LocalActionRunner {
             val registry = checkNotNull(REGISTRY.get()) { "The store's actions have not started" }
-            return LocalActionRunner(registry.invoker(), false, session, clientAddress, locale, clock)
+            return LocalActionRunner(registry.invoker(), session, false, clientAddress, locale, clock)
         }
     }
 }

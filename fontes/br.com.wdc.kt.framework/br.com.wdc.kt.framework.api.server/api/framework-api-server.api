@@ -74,8 +74,8 @@ public final class br/com/wdc/framework/api/server/ApiRegistry {
 	public fun <init> (Lkotlin/jvm/functions/Function0;Lbr/com/wdc/framework/api/server/ApiAuthenticator;)V
 	public final fun getContracts ()Ljava/util/List;
 	public final fun invoker ()Lbr/com/wdc/framework/api/server/ApiInvoker;
-	public final fun register (Lbr/com/wdc/framework/api/ActionContract;Lkotlin/jvm/functions/Function1;Z)Lbr/com/wdc/framework/api/server/ApiRegistry;
-	public static synthetic fun register$default (Lbr/com/wdc/framework/api/server/ApiRegistry;Lbr/com/wdc/framework/api/ActionContract;Lkotlin/jvm/functions/Function1;ZILjava/lang/Object;)Lbr/com/wdc/framework/api/server/ApiRegistry;
+	public final fun register (Lbr/com/wdc/framework/api/ActionContract;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/api/server/ApiRegistry;
+	public final fun registerOwnTransactions (Lbr/com/wdc/framework/api/ActionContract;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/api/server/ApiRegistry;
 	public final fun requireExactly (Ljava/util/Collection;)Lbr/com/wdc/framework/api/server/ApiRegistry;
 }
 
@@ -127,8 +127,8 @@ public final class br/com/wdc/framework/api/server/ImplementationChecks {
 }
 
 public final class br/com/wdc/framework/api/server/LocalActionRunner : br/com/wdc/framework/api/ActionRunner {
-	public fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;Lkotlin/jvm/functions/Function0;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;Lkotlin/jvm/functions/Function0;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun run (Lbr/com/wdc/framework/api/ApiAction$Reporting;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun run (Lbr/com/wdc/framework/api/ApiAction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }

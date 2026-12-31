@@ -12,19 +12,30 @@ import java.net.URI
  *
  * - Its `Origin`: none (a client that is no browser: a desktop or mobile app), the address the request was sent to
  *   (`Host`: a page of this host, at whatever address a proxy in front gives it), or one the host allows
- *   ([allowedOrigins]). A page of another site never opens one, even holding a session id.
- * - With [tlsRequired], its transport: HTTPS — its own, or the `X-Forwarded-Proto` of a trusted proxy in front — or
+ *   ([allowOrigins]). A page of another site never opens one, even holding a session id.
+ * - With [requireTls], its transport: HTTPS — its own, or the `X-Forwarded-Proto` of a trusted proxy in front — or
  *   a client on this machine (loopback), for development. The connection's key is agreed by an unauthenticated ECDH,
  *   which only TLS keeps from an active attacker on the way.
  *
- * @param allowedOrigins the origins of other sites whose pages may open a socket, besides the host's own
- * @param tlsRequired whether a socket must come over TLS (a client on this machine may always come)
+ * Both are read at each upgrade: the module that holds the policy may change them after its routes were registered.
  */
-internal class UpgradePolicy(
-    private val proxies: TrustedProxies,
-    private val allowedOrigins: (String) -> Boolean = { false },
-    private val tlsRequired: Boolean = false,
-) {
+internal class UpgradePolicy(private val proxies: TrustedProxies) {
+
+    @Volatile
+    private var allowedOrigins: (String) -> Boolean = { false }
+
+    @Volatile
+    private var tlsRequired = false
+
+    /** The origins of other sites whose pages may open a socket, besides the host's own. */
+    fun allowOrigins(allowed: (String) -> Boolean) {
+        this.allowedOrigins = allowed
+    }
+
+    /** Whether a socket must come over TLS (a client on this machine may always come). */
+    fun requireTls(required: Boolean) {
+        this.tlsRequired = required
+    }
 
     /** Refuses the upgrade (`403`) of a socket this host does not take. */
     fun check(ctx: Context) {

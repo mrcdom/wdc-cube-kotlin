@@ -28,7 +28,8 @@ import br.com.wdc.framework.domain.security.AuthenticationService
  * users.
  *
  * The first five are public — there is no session yet, or it is the token itself —; their writes run in no transaction
- * of the invoker's (`ownTransactions`), because a refused sign-in must still count the failure and spend the nonce.
+ * of the invoker's ([ApiRegistry.registerOwnTransactions]), because a refused sign-in must still count the failure
+ * and spend the nonce.
  */
 object SessionApiImpls {
 
@@ -41,11 +42,11 @@ object SessionApiImpls {
      */
     fun register(registry: ApiRegistry, signInsPerMinute: () -> Int) = with(registry) {
         val addressLimit = AddressRateLimit(signInsPerMinute)
-        register(SignInChallenge, { SignInChallengeImpl(it, addressLimit) }, ownTransactions = true)
-        register(SignIn, { SignInImpl(it, addressLimit) }, ownTransactions = true)
-        register(SessionResume, { SessionResumeImpl(it, addressLimit) }, ownTransactions = true)
-        register(SessionRenew, { SessionRenewImpl(it, addressLimit) }, ownTransactions = true)
-        register(SignOut, ::SignOutImpl, ownTransactions = true)
+        registerOwnTransactions(SignInChallenge, { SignInChallengeImpl(it, addressLimit) })
+        registerOwnTransactions(SignIn, { SignInImpl(it, addressLimit) })
+        registerOwnTransactions(SessionResume, { SessionResumeImpl(it, addressLimit) })
+        registerOwnTransactions(SessionRenew, { SessionRenewImpl(it, addressLimit) })
+        registerOwnTransactions(SignOut, ::SignOutImpl)
         register(SessionQuery, ::SessionQueryImpl)
     }
 

@@ -55,4 +55,4 @@ object Customers : ApiAuthenticator {
 
 /** The actions of [invoker] in the process, for [customer]'s session (`null` for none). */
 fun runnerFor(invoker: ApiInvoker, customer: String?, throughCodecs: Boolean = false): LocalActionRunner =
-    LocalActionRunner(invoker, throughCodecs, session = { Customers.sessionOf(customer) })
+    LocalActionRunner(invoker, session = { Customers.sessionOf(customer) }, throughCodecs = throughCodecs)

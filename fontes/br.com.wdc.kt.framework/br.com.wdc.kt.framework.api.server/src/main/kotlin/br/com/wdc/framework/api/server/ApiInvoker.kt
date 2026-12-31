@@ -28,7 +28,7 @@ import kotlin.time.TimeSource
  * 2. the call's implementation is made by its factory ([ApiRegistry.register]), with the call's context, before any
  *    transaction; a write ([br.com.wdc.framework.api.HttpMethod.isWrite]) then runs it ([ApiCall.run]) in a
  *    transaction (`required`) of the service [transactions] gives — all of it or nothing —; a read runs it without
- *    one of its own, and so does a write whose implementation opens its own (`ownTransactions`). The service is
+ *    one of its own, and so does a write whose implementation opens its own ([ApiRegistry.registerOwnTransactions]). The service is
  *    required: a write never runs outside a transaction because one was not given;
  * 3. a failure leaves as an [ApiException]: the implementation's own as it is, when the action declares it or it is
  *    one of [Api.Error] the framework answers by itself (not [Api.Error.declaredByTheAction]) — any other is the
@@ -39,7 +39,7 @@ import kotlin.time.TimeSource
  *    [Api.Error.INTERNAL], with the detail only in the log.
  *
  * The invoker is the only one that opens a transaction for an action, served over REST as well: the route opens
- * none, so an implementation that opens its own (`ownTransactions`) runs in none, whoever calls it. The registry makes
+ * none, so an implementation that opens its own ([ApiRegistry.registerOwnTransactions]) runs in none, whoever calls it. The registry makes
  * it when it starts ([ApiRegistry.requireExactly]) and hands it out ([ApiRegistry.invoker]).
  */
 class ApiInvoker internal constructor(

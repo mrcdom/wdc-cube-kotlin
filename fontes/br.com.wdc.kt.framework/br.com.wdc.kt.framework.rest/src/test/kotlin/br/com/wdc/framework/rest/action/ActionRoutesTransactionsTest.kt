@@ -121,7 +121,7 @@ class ActionRoutesTransactionsTest {
         register(Count, { Counting(keepsDepth = true) })
         register(Mint, { Counting(keepsDepth = false) })
         register(Touch, { Counting(keepsDepth = true) })
-        register(OwnTouch, { Counting(keepsDepth = true) }, ownTransactions = true)
+        registerOwnTransactions(OwnTouch, { Counting(keepsDepth = true) })
         requireExactly(contracts)
     }
 
