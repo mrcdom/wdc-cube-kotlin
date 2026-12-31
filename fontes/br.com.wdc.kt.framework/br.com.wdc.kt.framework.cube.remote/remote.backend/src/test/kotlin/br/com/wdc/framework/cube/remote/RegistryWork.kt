@@ -1,20 +1,20 @@
 package br.com.wdc.framework.cube.remote
 
 import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor
+import br.com.wdc.framework.commons.util.Defer
 
-/** A registry's background work ([RemoteApplicationRegistry.start]), started and stopped by a test. */
+/** A registry's background work ([RemoteApplicationRegistry.init]), started and stopped by a test. */
 internal class RegistryWork(private val registry: RemoteApplicationRegistry) {
 
-    private var running: AutoCloseable? = null
+    private val cleanUp = Defer()
 
     fun start() {
         stop()
-        running = registry.start(SCHEDULER)
+        registry.init(SCHEDULER, cleanUp)
     }
 
     fun stop() {
-        running?.close()
-        running = null
+        cleanUp.run()
     }
 
     companion object {

@@ -77,18 +77,18 @@ class BusinessContext(private val config: AppConfig) {
         private set
 
     /** The remote sessions' background work, from [startRemoteViews] to [stopRemoteViews]. */
-    private var remoteViews: AutoCloseable? = null
+    private var remoteViews: Defer? = null
 
     /**
      * Starts the remote sessions' background work: what changes in a session off a message goes out, and the sessions
      * whose client went away are released.
      */
     fun startRemoteViews() {
-        if (remoteViews == null) remoteViews = remoteApps.start(scheduler)
+        if (remoteViews == null) remoteViews = Defer().also { remoteApps.init(scheduler, it) }
     }
 
     fun stopRemoteViews() {
-        remoteViews?.close()
+        remoteViews?.run()
         remoteViews = null
     }
 

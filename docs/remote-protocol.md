@@ -662,7 +662,7 @@ On `4001` on its current socket, the client removes `app_id` and reloads, so the
 | Keep-alive (event `2` on the browser view) | 15 s after the last request; also when the page becomes visible again; sent 80 ms after it is asked for | client | `FlushRequestContext.ts`, `RequestChannel.kt` |
 | Flush of what changed outside a message | every 50 ms | host | `RemoteApplicationRegistry.FLUSH_INTERVAL_MS` |
 | Flush of an action's progress | at once, at most every 16 ms | host | `RemoteApplicationRegistry.FLUSH_SOON_GAP_NANOS` |
-| Expiry sweep | every 30 s (the default of `start`) | host | `RemoteApplicationRegistry.start` |
+| Expiry sweep | every 30 s (the default of `init`) | host | `RemoteApplicationRegistry.init` |
 | Session life without a message and without a socket | 3 min by default | host | `RemoteApplicationSupport.DEFAULT_LIFE_SPAN` |
 | Wait for the client after a drop | 30 s | host | `RemoteApplicationSupport.GRACE_AFTER_DROP` |
 | Wait for a socket's handshake | 10 s | host | `RemoteDispatcher.HANDSHAKE_TIMEOUT` |

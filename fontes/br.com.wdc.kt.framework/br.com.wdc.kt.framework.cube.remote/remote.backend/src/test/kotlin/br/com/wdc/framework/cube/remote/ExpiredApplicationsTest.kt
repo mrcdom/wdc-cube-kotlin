@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube.remote
 
 import br.com.wdc.framework.commons.log.Log
+import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
@@ -242,7 +243,8 @@ class ExpiredApplicationsTest {
 
     @Test
     fun theCleanup_releasesWhatExpired_withoutBeingAsked() {
-        registry.start(RegistryWork.SCHEDULER, expiryInterval = 1.seconds).use {
+        Defer().use { cleanUp ->
+            registry.init(RegistryWork.SCHEDULER, cleanUp, expiryInterval = 1.seconds)
             newApp("cleaned-up").remote.expireMoment = 0
 
             val deadline = System.currentTimeMillis() + 5_000
@@ -253,21 +255,25 @@ class ExpiredApplicationsTest {
 
     @Test
     fun theRegistry_startsOnceAtATime_andAStartStopsOnlyItself() {
-        val first = registry.start(RegistryWork.SCHEDULER)
-        assertFailsWith<IllegalStateException> { registry.start(RegistryWork.SCHEDULER) }
-        first.close()
+        val first = Defer()
+        registry.init(RegistryWork.SCHEDULER, first)
+        assertFailsWith<IllegalStateException> { registry.init(RegistryWork.SCHEDULER, Defer()) }
+        first.run()
 
-        registry.start(RegistryWork.SCHEDULER).use {
-            first.close() // a stale result: the start in force goes on
-            assertFailsWith<IllegalStateException>("still started") { registry.start(RegistryWork.SCHEDULER) }
+        Defer().use { second ->
+            registry.init(RegistryWork.SCHEDULER, second)
+            first.run() // the earlier start's clean-up, run again late: the start in force goes on
+            assertFailsWith<IllegalStateException>("still started") { registry.init(RegistryWork.SCHEDULER, Defer()) }
         }
-        registry.start(RegistryWork.SCHEDULER).close()
+        Defer().use { registry.init(RegistryWork.SCHEDULER, it) }
     }
 
     @Test
     fun anExpiryIntervalThatIsNotPositive_isRefused_andStartsNothing() {
-        assertFailsWith<IllegalArgumentException> { registry.start(RegistryWork.SCHEDULER, expiryInterval = Duration.ZERO) }
-        registry.start(RegistryWork.SCHEDULER).close()
+        assertFailsWith<IllegalArgumentException> {
+            registry.init(RegistryWork.SCHEDULER, Defer(), expiryInterval = Duration.ZERO)
+        }
+        Defer().use { registry.init(RegistryWork.SCHEDULER, it) }
     }
 
     /** An application that cannot go anywhere: its first navigation fails. */

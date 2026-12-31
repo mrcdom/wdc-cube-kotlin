@@ -4,6 +4,7 @@ import br.com.wdc.framework.commons.concurrent.PerMinuteLimit
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.function.Registration
 import br.com.wdc.framework.commons.log.Log
+import br.com.wdc.framework.commons.util.Defer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.RejectedExecutionException
@@ -13,8 +14,8 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The remote sessions alive, by id: has each one made with [make] on the client's first message, and, once [start]ed
- * on a scheduler, releases the ones past their life and sends what changed in a session outside a client message, or
+ * The remote sessions alive, by id: has each one made with [make] on the client's first message, and, once started
+ * on a scheduler ([init]), releases the ones past their life and sends what changed in a session outside a client message, or
  * while its events run. An application's [RemoteHosting] makes its registry, and its sessions.
  *
  * @param make makes and starts the application of a new session, given its id and the client's first message
@@ -110,7 +111,7 @@ class RemoteApplicationRegistry(
 
     private val dirty = ConcurrentHashMap<String, RemoteApplicationSupport>()
 
-    /** The start in force: from [start] until its result is closed. */
+    /** The start in force: from [init] until its clean-up runs. */
     @Volatile
     private var work: Work? = null
 
@@ -298,42 +299,44 @@ class RemoteApplicationRegistry(
      * Starts the registry's background work on [scheduler]: every [FLUSH_INTERVAL_MS] it sends what changed in the
      * sessions outside a client message, or while its events run, and every [expiryInterval] it releases the
      * applications past their life ([removeExpireds]); without it, a screen would draw only what its last answer
-     * carried, and an application whose client went away would stay in memory for good. Closing the result stops both,
-     * once; the registry can then be started again.
+     * carried, and an application whose client went away would stay in memory for good. [cleanUp] stops both, and a
+     * start after it starts again. A start that fails halfway undoes what it scheduled and leaves the registry not
+     * started; the clean-up of a start stops only that start, never a later one.
      *
-     * @throws IllegalStateException when the registry is started already
+     * @throws IllegalStateException when it is started already: a second start would leave the first's work running
+     *   on a scheduler the caller may stop
      * @throws IllegalArgumentException when [expiryInterval] is not positive
      */
     @Synchronized
-    fun start(scheduler: ScheduledExecutor, expiryInterval: Duration = 30.seconds): AutoCloseable {
+    fun init(scheduler: ScheduledExecutor, cleanUp: Defer, expiryInterval: Duration = 30.seconds) {
         require(expiryInterval.inWholeMilliseconds > 0) { "The expiry interval must be positive: $expiryInterval" }
-        check(this.work == null) { "The remote sessions' registry is started already" }
-        val sweeping = scheduler.scheduleAtFixedRate(::sweep, FLUSH_INTERVAL_MS.milliseconds, FLUSH_INTERVAL_MS.milliseconds)
-        val expiring = try {
-            scheduler.scheduleWithFixedDelay(
-                {
-                    try {
-                        removeExpireds()
-                    } catch (e: Exception) {
-                        LOG.error("Removing expired applications", e)
-                    }
-                },
-                expiryInterval, expiryInterval,
-            )
+        check(this.work == null) { "The remote registry is started already" }
+        val expiring = scheduler.scheduleWithFixedDelay(
+            {
+                try {
+                    removeExpireds()
+                } catch (e: Exception) {
+                    LOG.error("Removing expired applications", e)
+                }
+            },
+            expiryInterval, expiryInterval,
+        )
+        val sweeping = try {
+            scheduler.scheduleAtFixedRate(::sweep, FLUSH_INTERVAL_MS.milliseconds, FLUSH_INTERVAL_MS.milliseconds)
         } catch (e: Throwable) {
-            sweeping.remove()
+            expiring.remove()
             throw e
         }
         val work = Work(scheduler, sweeping, expiring)
         this.work = work
-        LOG.info("Flushing every {}ms", FLUSH_INTERVAL_MS)
-        return AutoCloseable { stop(work) }
+        cleanUp.push { stop(work) }
+        LOG.info("RemoteApplicationRegistry initialized")
     }
 
     /** The scheduler of the start in force, for what the host runs later (a socket's wait for its handshake). */
     internal val scheduler: ScheduledExecutor? get() = work?.scheduler
 
-    /** One start: its scheduler and its two tasks. A start's result stops that start only. */
+    /** One start: its scheduler and its two tasks. A start's clean-up stops that start only. */
     private class Work(val scheduler: ScheduledExecutor, val sweeping: Registration, val expiring: Registration)
 
     @Synchronized
@@ -343,6 +346,7 @@ class RemoteApplicationRegistry(
         started.expiring.remove()
         work = null
         dirty.clear()
+        LOG.info("RemoteApplicationRegistry stopped")
     }
 
     internal fun enqueueDirty(session: RemoteApplicationSupport) {

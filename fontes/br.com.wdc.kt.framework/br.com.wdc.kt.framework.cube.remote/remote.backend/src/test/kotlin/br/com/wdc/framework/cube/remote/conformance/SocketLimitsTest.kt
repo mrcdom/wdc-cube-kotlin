@@ -5,6 +5,7 @@ import br.com.wdc.framework.commons.function.Registration
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
+import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.cube.remote.CapacityExceededException
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteDispatcher
@@ -73,7 +74,8 @@ class SocketLimitsTest {
     fun aSocketWithoutItsHandshakeInTime_isClosed_andOneWithIt_staysOpen() {
         val registry = ConformanceApplication.hosting().registry()
         val work = HeldWork()
-        val started = registry.start(work)
+        val cleanUp = Defer()
+        registry.init(work, cleanUp)
         try {
             val dispatcher = RemoteDispatcher(registry)
             val silent = TestConnection()
@@ -94,7 +96,7 @@ class SocketLimitsTest {
             dispatcher.received(routeOf(appId), silent, handshake(appId))
             assertEquals(listOf(), silent.sent.toList())
         } finally {
-            started.close()
+            cleanUp.run()
         }
     }
 

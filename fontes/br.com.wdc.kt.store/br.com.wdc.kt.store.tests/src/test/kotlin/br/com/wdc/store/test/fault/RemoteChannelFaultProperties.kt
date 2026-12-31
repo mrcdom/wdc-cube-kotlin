@@ -1,6 +1,7 @@
 package br.com.wdc.store.test.fault
 
 import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor
+import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.product.ProductCriteria
@@ -65,14 +66,14 @@ class RemoteChannelFaultProperties {
 
         /** The registry's background work, while the host serves. */
         private val SCHEDULER = ThreadScheduledExecutor.ofVirtualThreads("test-registry")
-        private var registryWork: AutoCloseable? = null
+        private val registryWork = Defer()
 
         @JvmStatic
         @BeforeAll
         fun startHost() {
             host = Javalin.create { config -> DispatcherController.configure(config, REMOTE_APPS) }.start("127.0.0.1", 0)
             // as in the backend: what changes outside a request (a load off the turn) is pushed
-            registryWork = REMOTE_APPS.start(SCHEDULER)
+            REMOTE_APPS.init(SCHEDULER, registryWork)
             errors.start()
         }
 
@@ -81,7 +82,7 @@ class RemoteChannelFaultProperties {
         fun stopHost() {
             StoreConfig.Internals.setAuthRequestsPerMinute(limitBefore)
             errors.stop()
-            registryWork?.close()
+            registryWork.run()
             host.stop()
         }
     }
