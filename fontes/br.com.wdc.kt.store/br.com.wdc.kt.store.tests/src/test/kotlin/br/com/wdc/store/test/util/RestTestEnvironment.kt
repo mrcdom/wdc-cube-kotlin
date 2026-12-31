@@ -17,6 +17,7 @@ import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.api.server.ApiTasks
 import br.com.wdc.store.api.client.OkHttpTransport
 import br.com.wdc.store.api.impl.StoreApiImpls
+import br.com.wdc.store.api.rest.ImageController
 import br.com.wdc.store.api.rest.StoreApiRoutes
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.product.ProductRepository
@@ -148,6 +149,8 @@ class RestTestEnvironment(
             }
             // the server's registry; tasks for the actions that report, as the backend has
             StoreApiRoutes.configure(config, registry = registry, tasks = tasks)
+            // the products' images, as the backend serves them
+            ImageController.configure(config)
         }.start("127.0.0.1", 0)
 
         port = javalin.port()

@@ -7,7 +7,7 @@ import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 
 /** A product's image made smaller, for a page that shows it small: what [ProductRepositoryImpl.fetchImage] keeps. */
-internal object ProductImageScaling {
+object ProductImageScaling {
 
     /**
      * [image] scaled to [size] pixels on its longer side, as a PNG. An image already within [size], or one that cannot

@@ -38,6 +38,13 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
     var version: String = "1.0.0"
     var description: String? = null
 
+    private var license: Map<String, Any?>? = null
+
+    /** The license of the API, by its [name] and the [url] of its text (`MIT`, `https://opensource.org/license/mit`). */
+    fun license(name: String, url: String) {
+        license = linkedMapOf("name" to name, "url" to url)
+    }
+
     /** Where the actions answer, the document's server: `/api` unless told another (`/<context>/api`). */
     var server: String = HttpActionRunner.DEFAULT_BASE_PATH
 
@@ -89,8 +96,10 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
         val allSchemas = LinkedHashMap<String, Any?>(schemas.components)
         own.forEach { (name, schema) -> allSchemas.putIfAbsent(name, schema) }
 
-        val info = linkedMapOf<String, Any?>("title" to title, "version" to version)
+        val info = linkedMapOf<String, Any?>("title" to title)
         description?.let { info["description"] = it }
+        license?.let { info["license"] = it }
+        info["version"] = version
         val root = linkedMapOf<String, Any?>(
             "openapi" to SPEC_VERSION,
             "info" to info,

@@ -95,9 +95,8 @@ object JavalinApiRoutes {
      */
     fun document(config: JavalinConfig, path: String, json: String) {
         config.routes.get(path) { ctx ->
-            ctx.contentType("application/json")
-            ctx.result(json)
             securityHeaders(ctx)
+            ctx.contentType("application/json").result(json)
         }
     }
 
@@ -140,8 +139,12 @@ object JavalinApiRoutes {
         for ((name, value) in response.headers) {
             ctx.header(name, if (name.equals("Location", ignoreCase = true) && value.startsWith("/")) base + value else value)
         }
-        response.contentType?.let { ctx.contentType(it) }
-        if (response.body.isNotEmpty()) ctx.result(response.body)
+        ctx.result(response.body)
+        response.contentType?.let { type ->
+            ctx.contentType(type)
+            // bytes are bytes: no charset
+            if (!type.startsWith("application/json")) ctx.res().characterEncoding = null
+        }
     }
 
     /**

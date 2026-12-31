@@ -134,10 +134,10 @@ class OpenApiSpecTest {
         val api = api("native")
         val spec = JsonParser.parseString(api.toJson()).asJsonObject
         assertEquals("/native/api", spec.getAsJsonArray("servers")[0].asJsonObject.get("url").asString)
-        val image = spec.getAsJsonObject("paths").getAsJsonObject("/native" + IMAGE.removePrefix("GET "))
-        assertEquals("/", image.getAsJsonArray("servers")[0].asJsonObject.get("url").asString)
-        // the same operations, under the context's server
-        assertEquals(paths().keySet().map { if (it.startsWith("/image")) "/native$it" else it }.toSet(), spec.getAsJsonObject("paths").keySet())
+        val image = spec.getAsJsonObject("paths").getAsJsonObject(IMAGE.removePrefix("GET "))
+        assertEquals("/native", image.getAsJsonArray("servers")[0].asJsonObject.get("url").asString)
+        // the same operations, under the context's servers
+        assertEquals(paths().keySet(), spec.getAsJsonObject("paths").keySet())
         RestTestServer { config -> StoreApiRoutes.configure(config, "native", tasks = ApiTasks(NeverScheduled)) }.use { server ->
             val served = server.client().get("/native/openapi.json")
             assertEquals(200, served.status)

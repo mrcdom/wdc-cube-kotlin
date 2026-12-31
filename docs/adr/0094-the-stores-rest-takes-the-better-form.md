@@ -1,7 +1,7 @@
 # 0094. The Store's REST takes the better form
 
 - **Date:** 2026-12-23
-- **Status:** Accepted; amended by [0185](0185-the-backend-starts-in-the-reference-shape.md): the server's registry is started into `StoreApiImpls.REGISTRY` (`start(cleanUp)`), `newInvoker` is gone, and a test server starts the same process-wide `REGISTRY`
+- **Status:** Accepted; amended by [0185](0185-the-backend-starts-in-the-reference-shape.md): the server's registry is started into `StoreApiImpls.REGISTRY` (`start(cleanUp)`), `newInvoker` is gone, and a test server starts the same process-wide `REGISTRY` Amended by [0188](0188-the-image-route-is-the-image-controller.md): the images are registered once, for the root and any context.
 
 ## Context
 

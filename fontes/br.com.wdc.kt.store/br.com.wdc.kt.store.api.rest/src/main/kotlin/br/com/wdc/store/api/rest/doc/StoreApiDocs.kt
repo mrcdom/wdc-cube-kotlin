@@ -1,13 +1,14 @@
 package br.com.wdc.store.api.rest.doc
 
+import br.com.wdc.framework.api.server.OpenApiDocument
 import br.com.wdc.framework.api.server.OpenApiWriter
 import br.com.wdc.store.api.StoreApi
-import br.com.wdc.store.api.rest.ProductImageRoute
+import br.com.wdc.store.api.rest.ImageController
 
 /**
  * The Store API's OpenAPI description, served at `GET /openapi.json` and committed in `docs/openapi.json`: the
- * actions, each from its contract ([OpenApiWriter]); the image route, which is no action, from its own description
- * ([ProductImageRoute.documented]); and what neither says, here: the intro and the tags.
+ * actions, each from its contract ([OpenApiWriter]); the image route, which is no action ([ImageController]), from its
+ * own description ([imageRoute]); and what neither says, here: the intro, the license and the tags.
  */
 object StoreApiDocs {
 
@@ -23,12 +24,18 @@ object StoreApiDocs {
         (`api.NOT_FOUND`, `api.METHOD_NOT_ALLOWED`). Each operation lists exactly the ones it may answer.
 
         **Writes.** Send `X-Request-Id` on each write, a new id per call (the same when you send the call
-        again), and `X-Client-Id`, the same for every call of one client, at most 64 characters: a write, public or not, is carried out once per caller, id, method and
-        address (and, for a caller with no user id, body), so a call your HTTP client sends again gets the
-        first one's answer and is not made twice; one that arrives while the first still runs waits for it, up
-        to 30 seconds, and past that is 409 `api.IN_PROGRESS`. Make both ids at random: a counter is someone
-        else's id too. The sign-in, the resume and the renewal keep no answer, since theirs are tokens: a copy
-        runs again.
+        again), and `X-Client-Id`, the same for every call of one client, at most 64 characters: a write,
+        public or not, is carried out once per caller, id, method and address (and, without a token,
+        body), so a call your HTTP client sends again gets the first one's answer and is not made twice;
+        one that arrives while the first still runs is 409 `api.IN_PROGRESS`. Make both ids at random: a
+        counter is someone else's id too. The sign-in, the resume and the renewal keep no answer, since
+        theirs are tokens: a copy runs again.
+
+        **Language and time zone.** Send `Accept-Language` and `X-Time-Zone` (an IANA zone, such as
+        `America/Sao_Paulo`, or an offset, `-03:00`): an answer that holds a text or a day is in the
+        first of your languages the Store speaks (`en-US`, `pt-BR`), else the first of the same base
+        language, else `en-US`, and in your zone, else the server's. They decide only what you are
+        shown, never what you may do.
 
         **Timing.** Every answer under `/api` says how long the server took in `Server-Timing`: an action's
         answer as `action;dur=12.345, total;dur=13.456` (the action, then the whole answer, in milliseconds),
@@ -59,18 +66,63 @@ object StoreApiDocs {
     fun writer(root: String = "", tasks: Boolean = true): OpenApiWriter = OpenApiWriter(StoreApi.ALL).apply {
         title = "WDC Store API"
         version = "1.0.0"
+        license("MIT", "https://opensource.org/license/mit")
         description = DESCRIPTION
         server = "$root/api"
         this.tasks = tasks
         // the actions are tagged by their subject
         tag(
             "product",
-            "The catalog, as the presentation reads it, the products' images, and the change of a price or of an " +
-                "image, which only the roles ADMIN and MANAGER may make.",
+            "The catalog, as the presentation reads it, the products' images, and the change of a price, " +
+                "which only the roles ADMIN and MANAGER may make.",
         )
         tag("purchase", "The caller's purchases: the statement, a receipt, a checkout.")
         tag("session", "Signing in (SCRAM-SHA-256 challenge and proof), resuming, renewing and ending a session; who it is for.")
         tag("task", "Following an action that reports how far it got, asked with `Prefer: respond-async`.")
-        customize { document -> document.path(root + ProductImageRoute.PATH, ProductImageRoute.documented()) }
+        customize { document -> document.path(ImageController.IMAGE_PATH, imageRoute(root.ifEmpty { "/" })) }
     }
+
+    /** The products' image route ([ImageController]), which is no action, with its own server: it is not under `/api`. */
+    private fun imageRoute(root: String): Map<String, Any?> = linkedMapOf(
+        "get" to linkedMapOf(
+            "tags" to listOf("product"),
+            "summary" to "A product's image",
+            "description" to "The image as PNG, scaled to `size` pixels on its longer side when asked (16 to 1024; a " +
+                "number outside is brought into it). Revalidated by `ETag`: `If-None-Match` with the current one " +
+                "answers 304. Public: an `<img>` points at it.",
+            "operationId" to "productImage",
+            "parameters" to listOf(
+                parameter("productId", "path", "The product", mapOf("type" to "integer", "format" to "int64")),
+                parameter(
+                    "size", "query", "Pixels on the longer side, 16 to 1024; the original without it",
+                    mapOf("type" to "integer", "format" to "int32"),
+                ),
+                parameter("If-None-Match", "header", "The `ETag` of the image already held", mapOf("type" to "string")),
+            ),
+            "responses" to linkedMapOf(
+                "200" to linkedMapOf(
+                    "description" to "The image",
+                    "content" to mapOf("image/png" to mapOf("schema" to mapOf("type" to "string", "format" to "binary"))),
+                ),
+                "204" to mapOf("description" to "The product has no image"),
+                "304" to mapOf("description" to "The image held is the current one"),
+                "400" to OpenApiDocument.failure(
+                    "`api.INVALID_INPUT`: the address names no product number, or `size` is no number",
+                ),
+                "404" to OpenApiDocument.failure("`api.NOT_FOUND`: no such product"),
+                "500" to OpenApiDocument.failure("`api.INTERNAL`: anything else went wrong"),
+                "503" to OpenApiDocument.failure("`api.UNAVAILABLE`: the database is out of reach"),
+            ),
+            // public: no authentication
+            "security" to emptyList<Any?>(),
+        ),
+        "servers" to listOf(mapOf("url" to root)),
+    )
+
+    /** A parameter as the document writes it; `required` only on the path's, false being the default. */
+    private fun parameter(name: String, location: String, description: String, schema: Map<String, Any?>) =
+        linkedMapOf<String, Any?>("name" to name, "in" to location, "description" to description).apply {
+            if (location == "path") put("required", true)
+            put("schema", schema)
+        }
 }

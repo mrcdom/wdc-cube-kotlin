@@ -14,8 +14,8 @@ import io.javalin.config.JavalinConfig
 /**
  * The Store's HTTP API, on Javalin: the actions ([StoreApi]), each at its own route under `/api`
  * (`GET /api/products/{productId}`, `POST /api/purchases`, …), answered by the framework's [ApiDispatcher] through
- * [JavalinApiRoutes]; the products' images ([ProductImageRoute]) beside them; and the API's document at
- * `/openapi.json` ([StoreApiDocs]).
+ * [JavalinApiRoutes]; and the API's document at `/openapi.json` ([StoreApiDocs]). The products' images are
+ * [ImageController]'s, which the server registers once, for the root and every context.
  *
  * An action runs for the user the token (`Authorization: Bearer`) names, told by the registry's authenticator (the
  * `AuthenticationService`'s, [StoreApiImpls.start]), as for the remote views; one that is not public is
@@ -29,7 +29,7 @@ import io.javalin.config.JavalinConfig
  * The repositories are not served: what a client may do with the data is what an action does, for the use it was
  * made for (ADR 0047).
  *
- * The backend serves it at the root and under each deployed context too (`/<context>/api/…`, `/<context>/image/…`,
+ * The backend serves it at the root and under each deployed context too (`/<context>/api/…`,
  * `/<context>/openapi.json`): a page published there reaches them by a relative address, behind a proxy that forwards
  * only its prefix as well.
  */
@@ -63,7 +63,6 @@ object StoreApiRoutes {
     fun configure(config: JavalinConfig, context: String?, registry: ApiRegistry, dispatcher: ApiDispatcher) {
         val root = rootOf(context)
         JavalinApiRoutes.configure(config, root, registry, dispatcher)
-        ProductImageRoute.configure(config, root)
         JavalinApiRoutes.document(config, "$root/openapi.json", openApi(context, dispatcher.followsTasks).toJson())
     }
 

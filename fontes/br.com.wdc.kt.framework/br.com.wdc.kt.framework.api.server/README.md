@@ -82,7 +82,7 @@ val json = OpenApiWriter(ORDER_CONTRACTS).apply { title = "Orders" }.toJson()
 
 ## The OpenAPI document
 
-`OpenApiWriter(contracts)` writes the document of the actions (`toJson()`, or `document()` to look into its tree): `title`, `version`, `description`, `server` (the API's base, `/api` by default) and `tag(name, description)` (the described tags first, then the ones only the actions name). Each operation comes from its contract:
+`OpenApiWriter(contracts)` writes the document of the actions (`toJson()`, or `document()` to look into its tree): `title`, `version`, `description`, `license(name, url)`, `server` (the API's base, `/api` by default) and `tag(name, description)` (the described tags first, then the ones only the actions name). Each operation comes from its contract:
 
 - the subject as the tag, the summary and description, `operationId` (the action's class name: `OrderQuery`), the path and query parameters with their types (a `queryList` as an exploded array), the body and the answer schemas — read from their types' fields, with `@ApiDoc`; bytes as `string`/`binary`, no answer as `204`;
 - a response per status with the codes it may answer: the declared ones, and only the common ones it may give — `api.INVALID_INPUT` when it reads a parameter or a body, `api.SESSION_EXPIRED` unless public, `api.IN_PROGRESS` (409) on a write that keeps its answer, `api.TOO_MANY_REQUESTS` on an action that may be a task, then `api.UNAVAILABLE` and `api.INTERNAL` — each status once, with the body `#/components/schemas/ApiErrorBody` (`OpenApiDocument.failure(description)`, which a route of the application may use too);

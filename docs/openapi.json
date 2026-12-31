@@ -2,8 +2,12 @@
   "openapi": "3.0.3",
   "info": {
     "title": "WDC Store API",
-    "version": "1.0.0",
-    "description": "The WDC Store's actions: each a use case, at a route of its own under `/api`\n(`GET /api/products/{productId}`, `POST /api/purchases`, …), for the user the token names. Every client of the Store calls them —\nthe apps over HTTP, the presentations inside the server — and nothing else reaches the data.\n\n**Errors.** Every failure answers its status with `{\"code\", \"message\", \"params\"}`\n(`ApiErrorBody`); `code` is `subject.NAME` (`purchase.INVALID_ITEM`), or one of the common ones\n(`api.INVALID_INPUT`, `api.SESSION_EXPIRED`, `api.FORBIDDEN`, `api.IN_PROGRESS`,\n`api.TOO_MANY_REQUESTS`, `api.UNAVAILABLE`, `api.INTERNAL`, …), a path with no action included\n(`api.NOT_FOUND`, `api.METHOD_NOT_ALLOWED`). Each operation lists exactly the ones it may answer.\n\n**Writes.** Send `X-Request-Id` on each write, a new id per call (the same when you send the call\nagain), and `X-Client-Id`, the same for every call of one client, at most 64 characters: a write, public or not, is carried out once per caller, id, method and\naddress (and, for a caller with no user id, body), so a call your HTTP client sends again gets the\nfirst one's answer and is not made twice; one that arrives while the first still runs waits for it, up\nto 30 seconds, and past that is 409 `api.IN_PROGRESS`. Make both ids at random: a counter is someone\nelse's id too. The sign-in, the resume and the renewal keep no answer, since theirs are tokens: a copy\nruns again.\n\n**Timing.** Every answer under `/api` says how long the server took in `Server-Timing`: an action's\nanswer as `action;dur=12.345, total;dur=13.456` (the action, then the whole answer, in milliseconds),\nand a failure as `total;dur=…` only.\n\n**Tasks.** An action that reports how far it got (the change of a product's image) takes\n`Prefer: respond-async`: it is answered at once, `202`, with `Location: /api/tasks/{task}` and\n`{\"task\", \"progress\"}`. `GET /api/tasks/{task}` answers `202` with the last report while it runs, then\nthe action's own answer, as it would have come without the preference, kept for two minutes;\n`DELETE /api/tasks/{task}` says it is no longer wanted. A task is its caller's: look at it as the same\nuser (a renewed token is the same user) with the same `X-Client-Id` as the request that started it, or\nit is `404`. A user holds at most four\ntasks, whatever the client's id, until each answer was read (`429` past it). Without the preference,\nthe action answers when it is done.\n\n**Security.** The server always runs with a JWT secret: every action requires\n`Authorization: Bearer <accessToken>`, except the session's, which give the token\n(`POST /api/auth/challenge`, then `POST /api/auth/login`; `POST /api/auth/refresh` renews it),\nand the product image. An action for some roles only says which in its summary, and refuses\nanyone else with 403 `api.FORBIDDEN`. The tokens are signed with `security.jwt.secret`, or, without\nit, with a key the server makes once and keeps in its work directory: security is always on."
+    "description": "The WDC Store's actions: each a use case, at a route of its own under `/api`\n(`GET /api/products/{productId}`, `POST /api/purchases`, …), for the user the token names. Every client of the Store calls them —\nthe apps over HTTP, the presentations inside the server — and nothing else reaches the data.\n\n**Errors.** Every failure answers its status with `{\"code\", \"message\", \"params\"}`\n(`ApiErrorBody`); `code` is `subject.NAME` (`purchase.INVALID_ITEM`), or one of the common ones\n(`api.INVALID_INPUT`, `api.SESSION_EXPIRED`, `api.FORBIDDEN`, `api.IN_PROGRESS`,\n`api.TOO_MANY_REQUESTS`, `api.UNAVAILABLE`, `api.INTERNAL`, …), a path with no action included\n(`api.NOT_FOUND`, `api.METHOD_NOT_ALLOWED`). Each operation lists exactly the ones it may answer.\n\n**Writes.** Send `X-Request-Id` on each write, a new id per call (the same when you send the call\nagain), and `X-Client-Id`, the same for every call of one client, at most 64 characters: a write,\npublic or not, is carried out once per caller, id, method and address (and, without a token,\nbody), so a call your HTTP client sends again gets the first one's answer and is not made twice;\none that arrives while the first still runs is 409 `api.IN_PROGRESS`. Make both ids at random: a\ncounter is someone else's id too. The sign-in, the resume and the renewal keep no answer, since\ntheirs are tokens: a copy runs again.\n\n**Language and time zone.** Send `Accept-Language` and `X-Time-Zone` (an IANA zone, such as\n`America/Sao_Paulo`, or an offset, `-03:00`): an answer that holds a text or a day is in the\nfirst of your languages the Store speaks (`en-US`, `pt-BR`), else the first of the same base\nlanguage, else `en-US`, and in your zone, else the server's. They decide only what you are\nshown, never what you may do.\n\n**Timing.** Every answer under `/api` says how long the server took in `Server-Timing`: an action's\nanswer as `action;dur=12.345, total;dur=13.456` (the action, then the whole answer, in milliseconds),\nand a failure as `total;dur=…` only.\n\n**Tasks.** An action that reports how far it got (the change of a product's image) takes\n`Prefer: respond-async`: it is answered at once, `202`, with `Location: /api/tasks/{task}` and\n`{\"task\", \"progress\"}`. `GET /api/tasks/{task}` answers `202` with the last report while it runs, then\nthe action's own answer, as it would have come without the preference, kept for two minutes;\n`DELETE /api/tasks/{task}` says it is no longer wanted. A task is its caller's: look at it as the same\nuser (a renewed token is the same user) with the same `X-Client-Id` as the request that started it, or\nit is `404`. A user holds at most four\ntasks, whatever the client's id, until each answer was read (`429` past it). Without the preference,\nthe action answers when it is done.\n\n**Security.** The server always runs with a JWT secret: every action requires\n`Authorization: Bearer <accessToken>`, except the session's, which give the token\n(`POST /api/auth/challenge`, then `POST /api/auth/login`; `POST /api/auth/refresh` renews it),\nand the product image. An action for some roles only says which in its summary, and refuses\nanyone else with 403 `api.FORBIDDEN`. The tokens are signed with `security.jwt.secret`, or, without\nit, with a key the server makes once and keeps in its work directory: security is always on.",
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/license/mit"
+    },
+    "version": "1.0.0"
   },
   "servers": [
     {
@@ -13,7 +17,7 @@
   "tags": [
     {
       "name": "product",
-      "description": "The catalog, as the presentation reads it, the products' images, and the change of a price or of an image, which only the roles ADMIN and MANAGER may make."
+      "description": "The catalog, as the presentation reads it, the products' images, and the change of a price, which only the roles ADMIN and MANAGER may make."
     },
     {
       "name": "purchase",
@@ -1656,11 +1660,6 @@
       }
     },
     "/image/product/{productId}.png": {
-      "servers": [
-        {
-          "url": "/"
-        }
-      ],
       "get": {
         "tags": [
           "product"
@@ -1672,29 +1671,29 @@
           {
             "name": "productId",
             "in": "path",
+            "description": "The product",
             "required": true,
             "schema": {
               "type": "integer",
               "format": "int64"
-            },
-            "description": "The product"
+            }
           },
           {
             "name": "size",
             "in": "query",
+            "description": "Pixels on the longer side, 16 to 1024; the original without it",
             "schema": {
               "type": "integer",
               "format": "int32"
-            },
-            "description": "Pixels on the longer side, 16 to 1024; the original without it"
+            }
           },
           {
             "name": "If-None-Match",
             "in": "header",
+            "description": "The `ETag` of the image already held",
             "schema": {
               "type": "string"
-            },
-            "description": "The `ETag` of the image already held"
+            }
           }
         ],
         "responses": {
@@ -1735,16 +1734,6 @@
               }
             }
           },
-          "503": {
-            "description": "`api.UNAVAILABLE`: the database is out of reach",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorBody"
-                }
-              }
-            }
-          },
           "500": {
             "description": "`api.INTERNAL`: anything else went wrong",
             "content": {
@@ -1754,9 +1743,25 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: the database is out of reach",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
           }
+        },
+        "security": []
+      },
+      "servers": [
+        {
+          "url": "/"
         }
-      }
+      ]
     }
   },
   "components": {
