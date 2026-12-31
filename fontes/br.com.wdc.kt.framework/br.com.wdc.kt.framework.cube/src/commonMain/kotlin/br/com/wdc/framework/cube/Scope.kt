@@ -472,8 +472,7 @@ abstract class Scope {
      */
     private fun register(field: Field<*>) {
         require(field.hidden || fields.none { !it.hidden && it.name == field.name }) {
-            "${this::class.simpleName}.${field.name} is declared twice: a prop has one name in its scope, and an " +
-                "override of a declared property declares it again"
+            "${this::class.simpleName}.${field.name} is declared twice: each prop goes to the client by its own name"
         }
         fields += field
     }
