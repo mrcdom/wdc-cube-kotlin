@@ -50,8 +50,8 @@ data class PurchaseCreate(val checkout: Checkout) : ApiAction<PurchaseCreate.Out
     )
     @JsonRecord(what = "a line of the checkout")
     data class PurchaseLine(
-        @ApiDoc("The product") val productId: Long,
-        @ApiDoc("How many, at least 1", minimum = "1") val quantity: Int,
+        @ApiDoc("The product") @JsonField(required = true) val productId: Long,
+        @ApiDoc("How many, at least 1", minimum = "1") @JsonField(required = true) val quantity: Int,
     ) {
         companion object Codec : JsonCodec<PurchaseLine> by PurchaseCreatePurchaseLineCodec
     }

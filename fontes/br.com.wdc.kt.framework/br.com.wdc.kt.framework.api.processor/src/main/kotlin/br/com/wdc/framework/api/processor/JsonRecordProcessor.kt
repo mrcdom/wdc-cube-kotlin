@@ -161,13 +161,16 @@ internal class JsonRecordProcessor(private val codeGenerator: CodeGenerator, pri
             }
             else -> Kind.Nested(codecOf(type, parameter, pkg))
         }
-        if (required && !(kind is Kind.ListOf || (kind is Kind.Scalar && kind.method == "string"))) {
+        if (required && kind is Kind.Nested) {
             throw Refused(
                 parameter,
-                "Only a String or a List is required: a parameter of another type that is not nullable is already refused when it is missing",
+                "A structure is not required: one that is not nullable is already refused when it is missing",
             )
         }
-        return Field(parameter, parameterName, jsonName, kind, nullable, required, omitNull)
+        // on a number, a boolean or bytes, the mark only says so in the API's document: the codec already refuses one
+        // that is missing
+        val checked = required && (kind is Kind.ListOf || (kind is Kind.Scalar && kind.method == "string"))
+        return Field(parameter, parameterName, jsonName, kind, nullable, checked, omitNull)
     }
 
     /** The codec of an item of a list. */

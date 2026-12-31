@@ -78,7 +78,7 @@ class JsonRecordProcessorTest {
         data class Order(
             @JsonField(required = true) val checkoutId: String,
             @JsonField(name = "qty") val quantity: Int,
-            val id: Long,
+            @JsonField(required = true) val id: Long,
             val price: Double,
             val gift: Boolean,
             val image: ByteArray,
@@ -231,11 +231,8 @@ class JsonRecordProcessorTest {
             refusalOf("@JsonField(omitNull = true) val name: String"),
         )
         assertEquals(
-            listOf(
-                "Only a String or a List is required: a parameter of another type that is not nullable is already " +
-                    "refused when it is missing",
-            ),
-            refusalOf("@JsonField(required = true) val id: Long"),
+            listOf("A structure is not required: one that is not nullable is already refused when it is missing"),
+            refusalOf("@JsonField(required = true) val next: Item"),
         )
         assertEquals(
             listOf("A list of a @JsonRecord never holds `null`: its item type is not nullable"),

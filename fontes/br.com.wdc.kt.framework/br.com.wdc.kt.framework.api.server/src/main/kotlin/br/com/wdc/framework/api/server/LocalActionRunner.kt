@@ -83,8 +83,8 @@ class LocalActionRunner(
     private suspend fun <O> runWith(action: ApiAction<O>, progress: ProgressSink<Any?>): O {
         @Suppress("UNCHECKED_CAST")
         val contract = action.contract as ActionContract<ApiAction<O>, Any?, O>
-        val start = TimeSource.Monotonic.markNow()
         contract.validate()
+        val start = TimeSource.Monotonic.markNow()
         val request = ActionRequest()
         contract.write(request, action)
         val received = if (throughCodecs) received(contract, request) else action
@@ -102,8 +102,9 @@ class LocalActionRunner(
         val body = if (throughCodecs) copyAnswer(contract, answer.body) else answer.body
         // as over HTTP: an implementation that answered nothing where the action promises an answer is the server's
         // mistake, said here rather than as a null the caller's type does not admit
-        check(body != null || contract.answer.isNone || contract.answer.type.isMarkedNullable) {
-            "$contract answered nothing, and its answer is not optional"
+        val answers = contract.answer
+        check(body != null || answers.isNone || answers.isBytes || answers.type.isMarkedNullable) {
+            "$contract (${contract.actionName}) answered no body, and its answer is not optional"
         }
         return contract.outcome(ApiReply(body, ApiTiming(answer.time, start.elapsedNow()), answer.headers))
     }

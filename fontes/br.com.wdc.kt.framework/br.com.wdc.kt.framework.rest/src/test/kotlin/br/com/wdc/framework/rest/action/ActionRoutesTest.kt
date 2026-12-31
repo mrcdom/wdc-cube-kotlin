@@ -368,11 +368,11 @@ class ActionRoutesTest {
     /** The description says which actions need the session. */
     @Test
     fun onlyAPublicAction_isDescribedAsNeedingNoCredentials() {
-        // each operation says its own: the bearer token on one that needs a session, nothing on a public one
+        // each operation says its own: the bearer token on one that needs a session, none on a public one
         val placeSecurity = operation("/orders", "post")["security"].asJsonArray
         assertEquals("bearer", placeSecurity[0].asJsonObject.keySet().single())
         assertEquals(1, operation("/orders/{orderId}", "get")["security"].asJsonArray.size())
-        assertEquals(null, operation("/catalog", "get")["security"], "public")
+        assertEquals(0, operation("/catalog", "get")["security"].asJsonArray.size(), "public: no authentication, said")
     }
 
     @Test

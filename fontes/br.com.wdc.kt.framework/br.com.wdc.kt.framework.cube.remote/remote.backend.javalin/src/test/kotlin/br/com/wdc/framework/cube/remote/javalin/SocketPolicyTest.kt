@@ -1,6 +1,9 @@
 package br.com.wdc.framework.cube.remote.javalin
 
+import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
+import br.com.wdc.framework.commons.function.Registration
 import br.com.wdc.framework.commons.net.TrustedProxies
+import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import io.javalin.Javalin
@@ -19,6 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Duration
 
 /**
  * What a socket must be to open on the dispatcher's route — of this host's pages, of an origin the host allows, or of
@@ -32,17 +36,19 @@ class SocketPolicyTest {
     // the test's own socket comes from 127.0.0.1, here a proxy whose X-Real-IP and X-Forwarded-Proto are believed
     private val proxies = TrustedProxies(listOf("127.0.0.1"))
 
-    private val server: Javalin = Javalin.create { config ->
-        DispatcherController.configure(
-            config, registry, trustedProxies = proxies,
-            allowedOrigins = { it == "tauri://localhost" }, requireTls = true,
-        )
-        SessionInitController.configure(config, registry, trustedProxies = proxies)
-    }.start("127.0.0.1", 0)
+    private val cleanUp = Defer()
+
+    private val module = RemoteHostModule(registry, proxies)
+        .withAllowedOrigins { it == "tauri://localhost" }
+        .withTlsRequired(true)
+        .apply { start(NoBackgroundWork, cleanUp) }
+
+    private val server: Javalin = Javalin.create(module::configure).start("127.0.0.1", 0)
 
     @AfterTest
     fun stop() {
         server.stop()
+        cleanUp.run()
     }
 
     private fun route() = RemoteAppSecurity.routeOf(registry.security.newSessionId())
@@ -120,4 +126,13 @@ class SocketPolicyTest {
         assertFalse(UpgradePolicy.sameHost("null", "shop.example"))
         assertFalse(UpgradePolicy.sameHost("https://shop.example", null))
     }
+}
+
+/** A scheduler that runs nothing: the registry's background work is not what these tests look at. */
+private object NoBackgroundWork : ScheduledExecutor {
+    override fun execute(command: () -> Unit) = Registration.noop()
+    override fun schedule(command: () -> Unit, delay: Duration) = Registration.noop()
+    override fun scheduleAtFixedRate(command: () -> Unit, initialDelay: Duration, period: Duration) = Registration.noop()
+    override fun scheduleWithFixedDelay(command: () -> Unit, initialDelay: Duration, delay: Duration) =
+        Registration.noop()
 }

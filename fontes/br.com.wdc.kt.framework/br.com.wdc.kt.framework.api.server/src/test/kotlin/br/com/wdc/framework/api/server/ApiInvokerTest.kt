@@ -297,7 +297,7 @@ class ApiInvokerTest {
             .register(PlaceOrder, { Answering(nothing<Long>()) })
             .requireExactly(listOf(PlaceOrder))
         val e = assertFailsWith<IllegalStateException> { runnerFor(registry.invoker(), "jane").run(PlaceOrder(ball)) }
-        assertTrue(e.message!!.contains("answered nothing"), e.message)
+        assertTrue(e.message!!.contains("POST /orders (PlaceOrder) answered no body"), e.message)
     }
 
     @Test

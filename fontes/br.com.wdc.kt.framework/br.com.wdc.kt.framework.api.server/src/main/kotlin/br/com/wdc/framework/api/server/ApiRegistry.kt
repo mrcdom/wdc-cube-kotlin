@@ -227,7 +227,7 @@ class ApiRegistry(
             val key = "${contract.method} ${contract.route.replace(VARIABLE, "{}")}"
             val other = routes.putIfAbsent(key, contract)
             // the same contract listed twice is one action, not two at one route
-            if (other != null && other != contract) twice += "$key (${actionNameOf(other)}, ${actionNameOf(contract)})"
+            if (other != null && other != contract) twice += "$key (${other.actionName}, ${contract.actionName})"
         }
         // an action reports what its contract declares, and the route of the tasks is no action's
         val reports = declared.filter { disagreesOnReports(it) }.mapTo(sortedSetOf()) { named(it) }
@@ -272,11 +272,7 @@ class ApiRegistry(
     }
 
     /** [contract] as a failure of [requireExactly] names it: `DELETE /orders/{orderId} (OrderForget)`. */
-    private fun named(contract: ActionContract<*, *, *>): String = "$contract (${actionNameOf(contract)})"
-
-    /** The name of the action: the simple name of the class the contract is the companion of (`ProductQuery`). */
-    private fun actionNameOf(contract: ActionContract<*, *, *>): String =
-        contract::class.java.enclosingClass?.simpleName ?: contract::class.java.simpleName
+    private fun named(contract: ActionContract<*, *, *>): String = "$contract (${contract.actionName})"
 
     /** Whether [requireExactly] passed: what the registry holds is checked, and it takes no other implementation. */
     internal val isStarted: Boolean get() = invoker != null

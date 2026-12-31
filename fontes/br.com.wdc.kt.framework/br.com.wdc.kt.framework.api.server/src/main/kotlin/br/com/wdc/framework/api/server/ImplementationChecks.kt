@@ -63,7 +63,7 @@ object ImplementationChecks {
         )
         val out = ArrayList<String>()
         for (contract in registry.contracts) {
-            val action = contract::class.java.enclosingClass?.simpleName ?: contract.toString()
+            val action = contract.actionName
             val factory = registry.entry(contract).factory
             for ((who, user) in if (contract.public) public else signedIn) {
                 check(out, action, who, databaseUses) { factory(ApiContext(user, "127.0.0.1")) }

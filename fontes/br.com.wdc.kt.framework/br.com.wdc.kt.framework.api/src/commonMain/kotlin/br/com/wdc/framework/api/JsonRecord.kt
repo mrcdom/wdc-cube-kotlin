@@ -45,7 +45,9 @@ annotation class JsonRecord(val what: String = "")
  * @param name the name in the JSON; the parameter's name when blank
  * @param required on a `String`, a text missing, `null` or blank is refused with [Api.Error.INVALID_INPUT] both when
  *   the codec writes and when it reads ([Codecs.required]); on a `List`, a list missing or `null` is refused when read,
- *   rather than read as an empty one. Only on those two, and not on a nullable type
+ *   rather than read as an empty one; on a number, a boolean or bytes, which the codec refuses when missing anyway, it
+ *   changes nothing in the codec. Every field marked so is listed in its schema's `required` in the OpenAPI document.
+ *   Not on a structure, nor on a nullable type
  * @param omitNull a `null` is left out when written, rather than written as `null`. Only on a nullable type
  */
 @Target(AnnotationTarget.FIELD)

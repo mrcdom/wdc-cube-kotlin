@@ -122,7 +122,7 @@ internal class OpenApiSchemas {
             }
             created.schema = linkedMapOf<String, Any?>("type" to "object").apply {
                 type.getAnnotation(ApiDoc::class.java)?.let { put("description", it.value) }
-                if (required.isNotEmpty()) put("required", required)
+                if (required.isNotEmpty()) put("required", required.sorted())
                 put("properties", properties)
             }
         }

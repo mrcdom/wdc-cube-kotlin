@@ -74,10 +74,10 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
         val paths = LinkedHashMap<String, Any?>()
         if (tasks) {
             paths["${Api.TASKS_ROUTE}/{task}"] = linkedMapOf<String, Any?>(
-                "get" to followOperation(reporting, schemas),
-                "delete" to stopOperation(reporting),
+                "get" to followOperation(reporting),
+                "delete" to stopOperation(),
             )
-            tagNames.putIfAbsent(TASKS_TAG, null)
+            tagNames.putIfAbsent(TASKS_TAG, TASKS_TAG_DESCRIPTION)
         }
         for (contract in ordered) {
             @Suppress("UNCHECKED_CAST")
@@ -127,7 +127,7 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
             "tags" to listOf(contract.subject),
             "summary" to contract.summary,
             "description" to contract.description,
-            "operationId" to operationIdOf(contract),
+            "operationId" to contract.actionName,
         )
         val parameters = ArrayList<Any?>()
         // the path's first, in the route's order, then the query's, in their order
@@ -170,7 +170,8 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
         }
         responses.putAll(failuresOf(contract, task = reports != null))
         operation["responses"] = responses
-        if (!contract.public) operation["security"] = listOf(mapOf(BEARER to emptyList<String>()))
+        // a public one runs without a user: no authentication, said, since an operation without security is undefined
+        operation["security"] = if (contract.public) emptyList<Any?>() else listOf(mapOf(BEARER to emptyList<String>()))
         return operation
     }
 
@@ -249,56 +250,49 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
         val said = doc?.takeIf { it.isNotBlank() }
         return linkedMapOf(
             "type" to "object",
-            "description" to "A task of ${operationIdOf(contract)}: its id, and its last report",
-            "required" to listOf("task", "progress"),
+            "description" to "A task of ${contract.actionName}: its id, and its last report",
+            "required" to listOf("progress", "task"),
             "properties" to linkedMapOf(
                 "task" to mapOf("type" to "string", "description" to "The task's id"),
-                "progress" to linkedMapOf(
-                    "nullable" to true,
-                    "description" to (if (said == null) "The last report" else "$said: the last") + "; null for none yet",
-                    "allOf" to listOf(report),
-                ),
+                "progress" to nullable(report, (said ?: "The last report") + "; null for none yet"),
             ),
         )
     }
 
-    /** `GET /tasks/{task}`: once done, what each action followed there answers, its success and its failures. */
-    private fun followOperation(reporting: List<ActionContract<*, *, *>>, schemas: OpenApiSchemas): Map<String, Any?> {
-        val responses = linkedMapOf<String, Any?>(
-            "202" to linkedMapOf(
-                "description" to "Still running",
-                "headers" to mapOf(Api.SERVER_TIMING_HEADER to TOTAL_TIMING),
-                "content" to mapOf(
-                    JSON to mapOf("schema" to mapOf("oneOf" to reporting.map { mapOf(REF to SCHEMAS + taskSchemaOf(it)) })),
-                ),
-            ),
-        )
-        // a copy of the request still being carried out is the request's answer, never the task's
-        val inProgress = "`${Api.Error.IN_PROGRESS.code}`: ${Api.Error.IN_PROGRESS.message}"
-        for (contract in reporting) {
-            successOf(contract, schemas).forEach { (status, response) -> responses.putIfAbsent(status, response) }
-            for ((status, response) in failuresOf(contract, task = false)) {
-                if (response["description"] == inProgress) continue
-                merge(responses, status, response)
+    /**
+     * [schema] that may be `null`, with [description]. In OpenAPI 3.0 `nullable` counts only next to a `type`: a
+     * reference to a structure is an object of it (`allOf`), which may be null.
+     */
+    private fun nullable(schema: Map<String, Any?>, description: String): Map<String, Any?> =
+        if (schema.containsKey(REF)) {
+            linkedMapOf("type" to "object", "nullable" to true, "description" to description, "allOf" to listOf(schema))
+        } else {
+            LinkedHashMap(schema).apply {
+                put("nullable", true)
+                put("description", description)
             }
         }
-        taskFailures(responses)
-        return taskOperation("TaskFollow", "Follows a task", FOLLOW_DESCRIPTION, reporting, responses)
+
+    /** `GET /tasks/{task}`: while it runs, the last report; once done, what the action followed there answers. */
+    private fun followOperation(reporting: List<ActionContract<*, *, *>>): Map<String, Any?> {
+        val running = reporting.map { mapOf(REF to SCHEMAS + taskSchemaOf(it)) }
+        // the same shape, its report the action's: the caller knows which action it started
+        val schema = running.singleOrNull() ?: mapOf("anyOf" to running)
+        val responses = linkedMapOf<String, Any?>(
+            "202" to linkedMapOf("description" to "Still running", "content" to mapOf(JSON to mapOf("schema" to schema))),
+        )
+        responses.putAll(TASK_FAILURES)
+        return taskOperation("TaskFollow", "Follows a task", FOLLOW_DESCRIPTION, responses)
     }
 
     /** `DELETE /tasks/{task}`. */
-    private fun stopOperation(reporting: List<ActionContract<*, *, *>>): Map<String, Any?> {
-        val responses = linkedMapOf<String, Any?>(
-            "204" to linkedMapOf(
-                "description" to "Done; no answer",
-                "headers" to mapOf(Api.SERVER_TIMING_HEADER to TOTAL_TIMING),
-            ),
-        )
-        taskFailures(responses)
+    private fun stopOperation(): Map<String, Any?> {
+        val responses = linkedMapOf<String, Any?>("204" to mapOf("description" to "Done; no answer"))
+        responses.putAll(TASK_FAILURES)
         return taskOperation(
             "TaskStop", "Says a task is no longer wanted",
             "Its action is told it is no longer wanted, and may stop; a task already done is dropped",
-            reporting, responses,
+            responses,
         )
     }
 
@@ -306,7 +300,6 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
         id: String,
         summary: String,
         description: String,
-        reporting: List<ActionContract<*, *, *>>,
         responses: Map<String, Any?>,
     ): Map<String, Any?> = linkedMapOf<String, Any?>(
         "tags" to listOf(TASKS_TAG),
@@ -324,34 +317,8 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
         ),
         "responses" to responses,
     ).apply {
-        // the security of the actions followed there: a public action's task is its client's, with no token
-        if (reporting.any { !it.public }) put("security", listOf(mapOf(BEARER to emptyList<String>())))
-    }
-
-    private fun taskFailures(responses: MutableMap<String, Any?>) {
-        val failures = listOf(
-            Api.Error.INVALID_INPUT to "`${Api.Error.INVALID_INPUT.code}`: an `${Api.CLIENT_ID_HEADER}` longer than ${Api.CLIENT_ID_MAX_LENGTH}",
-            Api.Error.SESSION_EXPIRED to Api.Error.SESSION_EXPIRED.code,
-            Api.Error.NOT_FOUND to "No such task of the caller's (or no longer kept): ${Api.Error.NOT_FOUND.code}",
-        )
-        for ((error, text) in failures) {
-            merge(responses, error.status.toString(), OpenApiDocument.failure(text))
-        }
-    }
-
-    /** Adds the failure [response] to [status]: a failure already there gets the other's description too. */
-    private fun merge(responses: MutableMap<String, Any?>, status: String, response: Map<String, Any?>) {
-        val current = responses[status] as? Map<*, *>
-        if (current == null) {
-            responses[status] = response
-            return
-        }
-        val said = current["description"] as String
-        val more = response["description"] as String
-        if (more !in said) {
-            @Suppress("UNCHECKED_CAST")
-            responses[status] = (current as Map<String, Any?>) + ("description" to "$said\n\n$more")
-        }
+        // the task of a public action is its client's: no token
+        put("security", listOf(mapOf(BEARER to emptyList<String>()), emptyMap<String, Any?>()))
     }
 
     private companion object {
@@ -366,6 +333,17 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
 
         /** The tag of the tasks' routes. */
         const val TASKS_TAG = "task"
+
+        val TASKS_TAG_DESCRIPTION = "Following the task of an action that reports how far it got, asked with " +
+            "`${Api.PREFER_HEADER}: ${Api.RESPOND_ASYNC}`, and saying it is no longer wanted"
+
+        /** What both routes of a task answer when there is none to follow. */
+        val TASK_FAILURES: Map<String, Any?> = linkedMapOf(
+            Api.Error.SESSION_EXPIRED.status.toString() to OpenApiDocument.failure(Api.Error.SESSION_EXPIRED.code),
+            Api.Error.NOT_FOUND.status.toString() to OpenApiDocument.failure(
+                "No such task of the caller's (or no longer kept): ${Api.Error.NOT_FOUND.code}",
+            ),
+        )
 
         val FOLLOW_DESCRIPTION = "While it runs, `202` with its last report; once done, the answer of its action, as it " +
             "would have come without `${Api.PREFER_HEADER}`, kept for ${ApiTasks.KEPT.inWholeMinutes} minutes"
@@ -411,12 +389,8 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
             ),
         )
 
-        /** The action's class name (`ProductQuery`): the contract is its companion object. */
-        fun operationIdOf(contract: ActionContract<*, *, *>): String =
-            contract::class.java.enclosingClass?.simpleName ?: contract::class.java.simpleName
-
         /** The name of the schema of [contract]'s task: `ProductImageUpdateTask`. */
-        fun taskSchemaOf(contract: ActionContract<*, *, *>): String = operationIdOf(contract) + "Task"
+        fun taskSchemaOf(contract: ActionContract<*, *, *>): String = contract.actionName + "Task"
 
         @OptIn(ExperimentalStdlibApi::class)
         fun kotlin.reflect.KType.javaTypeOf(): java.lang.reflect.Type = javaType

@@ -39,7 +39,7 @@ class OpenApiSpecTest {
         /** The route of the products' images, as the document writes it. */
         private const val IMAGE = "GET /image/product/{productId}.png"
 
-        /** The operations of the tasks a long action is followed at, with the security of the action they follow. */
+        /** The operations of the tasks a long action is followed at: with a token, or none for a public action's task. */
         private val TASKS = listOf("GET /tasks/{task}", "DELETE /tasks/{task}")
     }
 
@@ -163,6 +163,8 @@ class OpenApiSpecTest {
             if (name == IMAGE) continue
             for ((status, response) in operation.getAsJsonObject("responses").entrySet()) {
                 val answer = response.asJsonObject
+                // a task's own answers say what a task is, not how long an action took
+                if (name in TASKS && status.startsWith("2")) continue
                 if (status.startsWith("2")) {
                     assertTrue(answer.getAsJsonObject("headers")?.has("Server-Timing") == true, "$name $status has no Server-Timing")
                 } else {
