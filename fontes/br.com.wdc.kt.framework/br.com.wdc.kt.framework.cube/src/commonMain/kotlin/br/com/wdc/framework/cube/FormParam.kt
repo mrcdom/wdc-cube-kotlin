@@ -74,11 +74,14 @@ class FormParam<T> private constructor(
         internal fun quoted(text: String): String =
             if (text.length <= QUOTED_MAX) "'$text'" else "'${text.take(QUOTED_MAX)}…'"
 
-        /** [value] read by [read]; a text that is no whole number is named as [quoted] names it. */
+        /**
+         * [value] read by [read]; a text that is no whole number is named as [quoted] names it. The parser's own
+         * failure is not kept as the cause: its message carries the client's text whole.
+         */
         private fun <T : Any> whole(value: Any?, read: (Any?) -> T?): T? = try {
             read(value)
-        } catch (e: NumberFormatException) {
-            throw IllegalArgumentException("${quoted(value.toString())} is no whole number", e)
+        } catch (_: NumberFormatException) {
+            throw IllegalArgumentException("${quoted(value.toString())} is no whole number")
         }
 
         private fun <T : Any> iso(name: String, what: String, read: (String) -> T?): FormParam<T?> = of(name) { value ->

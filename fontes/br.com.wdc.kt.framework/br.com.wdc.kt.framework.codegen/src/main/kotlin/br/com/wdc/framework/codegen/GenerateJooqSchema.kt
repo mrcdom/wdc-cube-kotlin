@@ -87,6 +87,9 @@ object GenerateJooqSchema {
 
     private val counter = AtomicInteger()
 
+    /** The type of a day. */
+    internal const val DATE_TYPES = "(?i)DATE"
+
     /**
      * The types of a wall-clock time, with or without their digits. jOOQ reads an expression of types with `COMMENTS`,
      * so a blank in it is ignored: a blank in a name is `\s`.
@@ -138,7 +141,7 @@ object GenerateJooqSchema {
                     ForcedType()
                         .withUserType("java.time.LocalDate")
                         .withBinding("br.com.wdc.framework.jooq.Zoneless.DayBinding")
-                        .withIncludeTypes("(?i)DATE")
+                        .withIncludeTypes(DATE_TYPES)
                         .withIgnoreUnused(true),
                     // bytes bound by setBytes (framework-jooq's Binary): jOOQ's own makes a Blob on H2's connection
                     ForcedType()

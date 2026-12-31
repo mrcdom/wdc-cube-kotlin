@@ -71,9 +71,13 @@ class FormParamTest {
             FormParam.asDate("p.day"),
             FormParam.asEnum<AlertSeverity>("p.severity"),
             FormParam.asSort<SortTermsTest.ProductSort>("p.sort"),
-        ).map { param -> assertFailsWith<ClientInputException> { param.read(mapOf(param.name to long)) }.message!! }
-        for (message in failures) {
-            assertTrue(cut in message && long !in message, message)
+        ).map { param -> assertFailsWith<ClientInputException> { param.read(mapOf(param.name to long)) } }
+        for (failure in failures) {
+            assertTrue(cut in failure.message!!, failure.message)
+            // nowhere in the chain of causes, which a log line prints whole
+            for (cause in generateSequence<Throwable>(failure) { it.cause }) {
+                assertTrue(long !in cause.message.orEmpty(), cause.message)
+            }
         }
         assertEquals("'short'", FormParam.quoted("short"))
     }

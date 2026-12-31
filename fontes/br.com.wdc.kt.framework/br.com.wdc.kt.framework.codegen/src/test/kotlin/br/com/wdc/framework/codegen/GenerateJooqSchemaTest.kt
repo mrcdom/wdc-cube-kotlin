@@ -45,6 +45,8 @@ class GenerateJooqSchemaTest {
         for (type in listOf("timestamp with time zone", "TIMESTAMP(6) WITH TIME ZONE", "time")) {
             assertFalse(matches(GenerateJooqSchema.TIMESTAMP_TYPES, type), type)
         }
+        assertTrue(matches(GenerateJooqSchema.DATE_TYPES, "date"))
+        assertFalse(matches(GenerateJooqSchema.DATE_TYPES, "timestamp"))
         for (type in listOf("BINARY VARYING", "binary large object", "bytea", "VARBINARY(1000)")) {
             assertTrue(matches(GenerateJooqSchema.BINARY_TYPES, type), type)
         }
