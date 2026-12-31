@@ -14,8 +14,9 @@ object JwtSecretRule {
     const val MIN_BYTES = 32
 
     /**
-     * The texts the configurations of this framework's repository show, the example's (`a-long-random-secret`) among
-     * them: public, so they protect nothing. Refused as written, spaces around them included.
+     * The text the framework's example configuration shows (`a-long-random-secret`): public, so it protects nothing.
+     * Refused as written, spaces around it included. An application's own examples are its to refuse ([require]'s
+     * `alsoPublic`).
      */
     internal val PUBLIC_TEXTS: Set<String> = setOf("a-long-random-secret")
 
