@@ -231,14 +231,14 @@ class ApiRegistry(val authenticator: ApiAuthenticator) {
         return reporting != (contract.progress != null)
     }
 
+    /** Whether [requireExactly] passed: what the registry holds is checked, and it takes no other implementation. */
+    internal val isStarted: Boolean get() = started
+
     /**
      * The implementation of [contract], once the registry has started: what was not checked at start is done by none.
      *
      * @throws IllegalStateException before [requireExactly] passed, or for a contract with no implementation
      */
-    /** Whether [requireExactly] passed: what the registry holds is checked, and it takes no other implementation. */
-    internal val isStarted: Boolean get() = started
-
     internal fun entry(contract: ActionContract<*, *, *>): Entry {
         check(started) { "The registry has not started: requireExactly was not called, so $contract is done by none" }
         return impls[contract] ?: throw IllegalStateException("$contract has no implementation")
