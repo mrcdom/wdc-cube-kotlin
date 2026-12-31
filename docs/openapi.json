@@ -55,6 +55,14 @@
         "responses": {
           "202": {
             "description": "Still running",
+            "headers": {
+              "Server-Timing": {
+                "description": "The time the server took to answer, in milliseconds: `total;dur=1.234`",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -111,7 +119,15 @@
         ],
         "responses": {
           "204": {
-            "description": "Done; no answer"
+            "description": "Done; no answer",
+            "headers": {
+              "Server-Timing": {
+                "description": "The time the server took to answer, in milliseconds: `total;dur=1.234`",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "description": "api.SESSION_EXPIRED",

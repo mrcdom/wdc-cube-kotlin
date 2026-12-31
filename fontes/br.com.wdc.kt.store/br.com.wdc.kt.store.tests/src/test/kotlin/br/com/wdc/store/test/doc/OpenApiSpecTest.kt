@@ -163,8 +163,6 @@ class OpenApiSpecTest {
             if (name == IMAGE) continue
             for ((status, response) in operation.getAsJsonObject("responses").entrySet()) {
                 val answer = response.asJsonObject
-                // a task's own answers say what a task is, not how long an action took
-                if (name in TASKS && status.startsWith("2")) continue
                 if (status.startsWith("2")) {
                     assertTrue(answer.getAsJsonObject("headers")?.has("Server-Timing") == true, "$name $status has no Server-Timing")
                 } else {

@@ -279,7 +279,12 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
         // the same shape, its report the action's: the caller knows which action it started
         val schema = running.singleOrNull() ?: mapOf("anyOf" to running)
         val responses = linkedMapOf<String, Any?>(
-            "202" to linkedMapOf("description" to "Still running", "content" to mapOf(JSON to mapOf("schema" to schema))),
+            "202" to linkedMapOf(
+                "description" to "Still running",
+                // the web server's whole answer only: the action has not answered yet
+                "headers" to mapOf(Api.SERVER_TIMING_HEADER to TOTAL_TIMING),
+                "content" to mapOf(JSON to mapOf("schema" to schema)),
+            ),
         )
         responses.putAll(TASK_FAILURES)
         return taskOperation("TaskFollow", "Follows a task", FOLLOW_DESCRIPTION, responses)
@@ -287,7 +292,12 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
 
     /** `DELETE /tasks/{task}`. */
     private fun stopOperation(): Map<String, Any?> {
-        val responses = linkedMapOf<String, Any?>("204" to mapOf("description" to "Done; no answer"))
+        val responses = linkedMapOf<String, Any?>(
+            "204" to linkedMapOf(
+                "description" to "Done; no answer",
+                "headers" to mapOf(Api.SERVER_TIMING_HEADER to TOTAL_TIMING),
+            ),
+        )
         responses.putAll(TASK_FAILURES)
         return taskOperation(
             "TaskStop", "Says a task is no longer wanted",
