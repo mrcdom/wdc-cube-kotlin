@@ -33,6 +33,7 @@ import java.lang.reflect.Type
 import java.nio.file.Files
 import java.nio.file.Paths
 import java.time.Duration
+import kotlin.system.exitProcess
 
 class JavalinApplication(
     config: AppConfig,
@@ -142,34 +143,42 @@ class JavalinApplication(
             JsonInputFactory.installCommon()
 
             // The work directory is mandatory: the configuration, the log and the runtime folders come from it.
-            StoreConfig.Internals.setWorkDir(StoreConfig.resolveWorkDir(args).dir)
-            // read first, as it makes log/ when it is missing
-            val config = StoreConfig.Internals.loadConfig()
-            if (LoggingSupport.configure(StoreConfig.configDir!!, StoreConfig.logDir!!)) {
-                LOG.info("Logging configured from {}", StoreConfig.configDir!!.resolve(LoggingSupport.CONFIG_FILE_NAME))
+            val workDir = try {
+                StoreConfig.resolveWorkDir(args, System.getenv())
+            } catch (e: IllegalStateException) {
+                System.err.println(e.message)
+                exitProcess(2)
             }
-            LOG.info("Work directory: {}", StoreConfig.workDir)
+            val folders = WorkDir.at(workDir)
+            if (LoggingSupport.configure(folders.configDir, folders.logDir)) {
+                LOG.info("Logging configured from {}", folders.configDir.resolve(LoggingSupport.CONFIG_FILE_NAME))
+            }
+
+            val config = StoreConfig.Internals.load(workDir)
+            LOG.info("Work directory: {}", workDir)
             var port = config.getInt("server.port", DEFAULT_PORT)
 
-            val portArgument = WorkDir.withoutArg(args).firstOrNull()
-            if (portArgument != null) {
+            // Parse port from command line arguments if provided (overrides config)
+            val rest = StoreConfig.withoutWorkDir(args)
+            if (rest.isNotEmpty()) {
                 try {
-                    port = portArgument.toInt()
+                    port = rest[0].toInt()
                 } catch (_: NumberFormatException) {
-                    LOG.warn("Invalid port number: {}, using default {}", portArgument, DEFAULT_PORT)
+                    LOG.warn("Invalid port number: {}, using {}", rest[0], port)
                 }
             }
 
+            // Check for port environment variable (overrides config and args)
             val portEnv = System.getenv("SERVER_PORT")
             if (!portEnv.isNullOrBlank()) {
                 try {
                     port = portEnv.toInt()
                 } catch (_: NumberFormatException) {
-                    LOG.warn("Invalid SERVER_PORT environment variable: {}, using default {}", portEnv, DEFAULT_PORT)
+                    LOG.warn("Invalid SERVER_PORT environment variable: {}, using {}", portEnv, port)
                 }
             }
 
-            LOG.info("Starting the WDC Store backend on port {}", port)
+            LOG.info("Starting the WDC Store server on port {}", port)
 
             val cors = CorsSettings.of(config)
             if (cors.allowAll) {

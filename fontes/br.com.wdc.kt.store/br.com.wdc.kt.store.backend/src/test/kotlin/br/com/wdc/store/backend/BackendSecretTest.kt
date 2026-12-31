@@ -31,7 +31,7 @@ class BackendSecretTest {
     @AfterTest
     fun restoreTheSecret() {
         StoreConfig.Internals.setJwtSecret(secretBefore)
-        StoreConfig.Internals.setWorkDir(workDirBefore)
+        workDirBefore?.let(StoreConfig.Internals::setWorkDir)
         work.toFile().deleteRecursively()
     }
 

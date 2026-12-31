@@ -171,7 +171,6 @@ class AppConfigTest {
         val refused = kotlin.test.assertFailsWith<IllegalStateException> { AppConfig.load(missing) }
 
         assertEquals("Configuration file not found: ${missing.toAbsolutePath().normalize()}", refused.message)
-        assertNull(AppConfig.empty().get("server.port"), "a configuration made in the code still takes the defaults")
     }
 
     @Test
@@ -179,6 +178,7 @@ class AppConfigTest {
         // a folder where the file should be: it exists, and it cannot be read as one
         val unreadable = Files.createDirectory(Files.createTempDirectory("bad-config").resolve("application.toml"))
 
-        kotlin.test.assertFailsWith<java.io.UncheckedIOException> { AppConfig.load(unreadable) }
+        val refused = kotlin.test.assertFailsWith<IllegalStateException> { AppConfig.load(unreadable) }
+        assertEquals("Failed to read config file: ${unreadable.toAbsolutePath().normalize()}", refused.message)
     }
 }

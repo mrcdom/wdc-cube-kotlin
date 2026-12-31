@@ -2,6 +2,7 @@ package br.com.wdc.store.backend
 
 import br.com.wdc.store.backend.JavalinApplication.CorsSettings
 import br.com.wdc.framework.domain.config.AppConfig
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -11,8 +12,15 @@ import kotlin.test.assertTrue
 /** The CORS policy comes from `server.cors.*`, and any origin never goes with credentials. */
 class CorsSettingsTest {
 
-    private fun config(vararg entries: Pair<String, String>) =
-        entries.fold(AppConfig.empty()) { config, (key, value) -> config.withOverride(key, value) }
+    private fun config(vararg entries: Pair<String, String>): AppConfig {
+        // an empty file of its own, read and gone: the entries are what the test sets
+        val file = Files.createTempFile("application", ".toml")
+        try {
+            return entries.fold(AppConfig.load(file)) { config, (key, value) -> config.withOverride(key, value) }
+        } finally {
+            Files.delete(file)
+        }
+    }
 
     @Test
     fun withNoKey_theDefaultOriginsGetTheHeaders_withCredentials() {

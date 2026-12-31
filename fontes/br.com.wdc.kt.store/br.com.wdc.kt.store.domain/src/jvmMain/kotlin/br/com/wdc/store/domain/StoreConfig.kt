@@ -11,10 +11,17 @@ import java.nio.file.Path
  */
 object StoreConfig {
 
+    /** The argument that gives the work directory: `--workdir=<folder>`. */
+    const val WORKDIR_ARG = WorkDir.ARG
+
     /** The environment variable that gives the work directory, when the argument is absent. */
     const val WORKDIR_ENV = "STORE_WORKDIR"
 
     private var dir: WorkDir? = null
+
+    /** The configuration loaded from the work directory ([Internals.load]). */
+    var config: AppConfig? = null
+        private set
 
     val workDir: Path? get() = dir?.dir
     val configDir: Path? get() = dir?.configDir
@@ -34,17 +41,19 @@ object StoreConfig {
         private set
 
     /**
-     * The work directory given by [args] (`--workdir=<folder>`) or, without it, by [env]'s [WORKDIR_ENV].
+     * The work directory given by [args] ([WORKDIR_ARG]) or, without it, by [env] ([WORKDIR_ENV]).
      *
      * @throws IllegalStateException when neither gives one, or the folder does not exist
      */
-    fun resolveWorkDir(args: Array<String>, env: (String) -> String? = System::getenv): WorkDir =
-        WorkDir.of(args, env, WORKDIR_ENV)
+    fun resolveWorkDir(args: Array<String>, env: Map<String, String>): Path = WorkDir.of(args, env, WORKDIR_ENV).dir
+
+    /** The arguments without [WORKDIR_ARG]: what the host reads itself (the port, for the backend). */
+    fun withoutWorkDir(args: Array<String>): Array<String> = WorkDir.withoutArg(args)
 
     object Internals {
 
-        /** Points every folder at the subfolders of [dir] (none for `null`), without reading any configuration or making a folder. */
-        fun setWorkDir(dir: Path?) { StoreConfig.dir = dir?.let(WorkDir::at) }
+        /** Points every folder at the subfolders of [dir], without reading any configuration. */
+        fun setWorkDir(dir: Path) { StoreConfig.dir = WorkDir.at(dir) }
         fun setJwtSecret(secret: String?) { StoreConfig.jwtSecret = secret }
         /** Refuses a life of less than a day: a refresh token that does not outlive its access token renews nothing. */
         fun setRefreshTokenTtlDays(days: Int) {
@@ -54,17 +63,17 @@ object StoreConfig {
         fun setAuthRequestsPerMinute(limit: Int) { StoreConfig.authRequestsPerMinute = limit }
 
         /**
-         * Loads `config/application.toml` of the work directory already set ([WorkDir.load], which makes `data/`,
-         * `log/` and `tmp/` when they are missing), and takes the Store's settings from it.
+         * Loads `config/application.toml` of [dir] and points every folder at it; `data/`, `log/` and `tmp/` are
+         * created when missing ([WorkDir.load]).
          */
-        fun loadConfig(): AppConfig {
-            val dir = StoreConfig.dir ?: throw IllegalStateException("Work directory not given")
-            val config = dir.load()
-            // trimmed, as the generated key file is read: spaces around it are not part of the secret
-            setJwtSecret(config.get("security.jwt.secret")?.trim())
-            setRefreshTokenTtlDays(config.getInt("security.refresh.token.ttl.days", 7))
-            setAuthRequestsPerMinute(config.getInt("security.auth.requestsPerMinute", 60))
-            return config
+        fun load(dir: Path): AppConfig {
+            setWorkDir(dir)
+            val loaded = StoreConfig.dir!!.load()
+            StoreConfig.config = loaded
+            setJwtSecret(loaded.get("security.jwt.secret"))
+            setAuthRequestsPerMinute(loaded.getInt("security.auth.requestsPerMinute", 60))
+            setRefreshTokenTtlDays(loaded.getInt("security.refresh.token.ttl.days", 7))
+            return loaded
         }
     }
 }

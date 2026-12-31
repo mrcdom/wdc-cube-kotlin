@@ -3,6 +3,7 @@ package br.com.wdc.store.backend.supports
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.domain.config.AppConfig
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
+import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.SQLException
 import kotlin.test.Test
@@ -15,8 +16,15 @@ import org.jooq.SQLDialect
 
 class SqlDataSourceSupportTest {
 
-    private fun config(vararg entries: Pair<String, String>): AppConfig =
-        entries.fold(AppConfig.empty()) { config, (key, value) -> config.withOverride(key, value) }
+    private fun config(vararg entries: Pair<String, String>): AppConfig {
+        // an empty file of its own, read and gone: the entries are what the test sets
+        val file = Files.createTempFile("application", ".toml")
+        try {
+            return entries.fold(AppConfig.load(file)) { config, (key, value) -> config.withOverride(key, value) }
+        } finally {
+            Files.delete(file)
+        }
+    }
 
     private fun h2(name: String, vararg entries: Pair<String, String>) =
         SqlDataSourceSupport(config("database.url" to "jdbc:h2:mem:$name;DB_CLOSE_DELAY=-1", *entries), null)

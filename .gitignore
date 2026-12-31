@@ -27,8 +27,9 @@ node_modules/
 
 # Runtime data — fontes/work is the backend working directory during development.
 # Versioned: the work/config defaults (application.example.toml, logback.xml) and the work/deployment
-# skeleton; application.toml is local (it holds a secret) and the rest is generated.
+# skeleton; application.toml and application.local.toml are local (they hold secrets) and the rest is generated.
 **/work/config/application.toml
+**/work/config/application.local.toml
 **/work/config/jwt.secret*
 **/work/data/
 **/work/log/

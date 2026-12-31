@@ -17,18 +17,19 @@ import java.security.SecureRandom
 import java.util.Base64
 
 /**
- * A host's `security.jwt.secret`: the one configured; when there is none, the work directory's own, kept in
+ * The backend's `[security] jwt.secret`: the one configured (`application.toml`, `application.local.toml`, or what the
+ * container's entrypoint writes from its environment); when there is none, the work directory's own, kept in
  * `config/`[FILE_NAME], which git ignores — made on the first start: [SECRET_BYTES] bytes from [SecureRandom], in
  * Base64. The next starts read it there, so the sessions and tokens made before go on being accepted.
  *
- * A secret made here is this instance's alone: the instances that accept each other's tokens must all have the same
- * one configured.
+ * A secret generated here is this instance's alone: the backend does not ask for one with `cluster.peers`, whose
+ * instances must all have the same one configured.
  */
 object JwtSecretFile {
 
     private val LOG = Log.getLogger("JwtSecretFile")
 
-    /** The size of a made secret, in bytes. */
+    /** The size of a generated secret, in bytes. */
     const val SECRET_BYTES = 48
 
     /** The file of the configuration folder that keeps the work directory's own secret. */
@@ -38,22 +39,22 @@ object JwtSecretFile {
 
     /**
      * The configured `security.jwt.secret`, trimmed; when it is absent or blank, the work directory's own
-     * ([ofConfigFolder] of the folder [config] was read from).
+     * ([ofConfigFolder]).
      *
-     * @throws IllegalStateException when the configuration was read from no file
      * @throws UncheckedIOException when the secret cannot be kept: one that would not survive the restart is not used
      */
     fun ensure(config: AppConfig): String {
         val configured = config.get("security.jwt.secret")
-        if (!configured.isNullOrBlank()) return configured.trim()
-        val file = checkNotNull(config.file) { "No security.jwt.secret, and the configuration was read from no file" }
-        return ofConfigFolder(file.parent)
+        if (!configured.isNullOrBlank()) {
+            return configured.trim()
+        }
+        return ofConfigFolder(config.configFilePath.parent)
     }
 
     /**
-     * The secret [configDir]/[FILE_NAME] holds; when there is no such file, a new one written there — on disk before it
-     * is used, readable by its owner only where the file system has POSIX permissions. The file appears at once, whole,
-     * and only if there was none: two starts at once keep the one written first.
+     * The secret [configDir]/[FILE_NAME] holds; when there is no such file, a new one ([newSecret]) written there — on
+     * disk before it is used, readable by its owner only where the file system has POSIX permissions. The file appears
+     * at once, whole, and only if there was none: two starts at once keep the one written first.
      *
      * @throws IllegalStateException when the name is taken by something that is not a file
      * @throws UncheckedIOException when the file cannot be read or written
@@ -85,8 +86,8 @@ object JwtSecretFile {
                 Files.deleteIfExists(temp)
             }
             LOG.warn(
-                "No security.jwt.secret was set: a new random one was made and kept in {}. Instances that accept each " +
-                    "other's tokens need the same one, configured",
+                "No security.jwt.secret was set: a new random one was generated and kept in {}. Instances that " +
+                    "accept each other's tokens need the same one, configured",
                 file,
             )
             return secret

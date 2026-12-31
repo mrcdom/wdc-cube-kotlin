@@ -45,9 +45,8 @@ class RequestSizeLimitTest {
             jwt.secret = "request-size-limit-test-secret-of-forty-bytes"
             """.trimIndent(),
         )
-        StoreConfig.Internals.setWorkDir(workDir)
         port = ServerSocket(0).use { it.localPort }
-        server = JavalinApplication(StoreConfig.Internals.loadConfig(), port)
+        server = JavalinApplication(StoreConfig.Internals.load(workDir), port)
         server.start()
     }
 

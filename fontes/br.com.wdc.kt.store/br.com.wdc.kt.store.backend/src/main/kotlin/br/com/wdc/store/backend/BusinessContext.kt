@@ -176,8 +176,8 @@ class BusinessContext(private val config: AppConfig) {
     internal fun requireSecret() {
         val configured = config.get("security.jwt.secret")
         check(peers.isEmpty() || !configured.isNullOrBlank()) {
-            "cluster.peers needs security.jwt.secret, the same on every instance: the instances prove to each other a " +
-                "key derived from it"
+            "cluster.peers needs security.jwt.secret, the same on every instance: the instances accept each other's " +
+                "tokens and prove to each other a key derived from it"
         }
         StoreConfig.Internals.setJwtSecret(JwtSecretRule.require(JwtSecretFile.ensure(config)))
     }

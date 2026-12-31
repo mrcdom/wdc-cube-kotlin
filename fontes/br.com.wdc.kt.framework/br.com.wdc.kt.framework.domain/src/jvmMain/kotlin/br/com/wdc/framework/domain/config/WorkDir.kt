@@ -4,7 +4,6 @@ import java.io.IOException
 import java.io.UncheckedIOException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.Paths
 
 /**
  * Where a host finds everything it uses: an explicit **work directory**, given by `--workdir=<folder>` or an
@@ -13,9 +12,9 @@ import java.nio.file.Paths
  *
  * | Folder | Purpose |
  * |---|---|
- * | `config/` | the configuration ([CONFIG_FILE]) and the files a host keeps beside it (`jwt.secret`, `logback.xml`) |
+ * | `config/` | [CONFIG_FILE], `application.local.toml` over it, and the files a host keeps there (`jwt.secret`, `logback.xml`) |
  * | `data/` | the local database and other data kept between runs |
- * | `log/` | the log file and its rotations |
+ * | `log/` | the log files |
  * | `tmp/` | temporary files |
  * | `deployment/` | one subfolder per context of static files served (the web clients) |
  *
@@ -33,7 +32,8 @@ class WorkDir private constructor(
     val deploymentDir: Path get() = dir.resolve("deployment")
 
     /**
-     * Loads `config/`[CONFIG_FILE] ([AppConfig.load]), and makes `data/`, `log/` and `tmp/` when they are missing.
+     * Loads `config/`[CONFIG_FILE], with `application.local.toml` over it ([AppConfig.load]), and makes `data/`,
+     * `log/` and `tmp/` when they are missing.
      *
      * @throws IllegalStateException when the configuration file does not exist
      */
@@ -51,10 +51,6 @@ class WorkDir private constructor(
 
     override fun toString(): String = dir.toString()
 
-    override fun equals(other: Any?): Boolean = other is WorkDir && other.dir == dir
-
-    override fun hashCode(): Int = dir.hashCode()
-
     companion object {
 
         /** The argument that gives the work directory: `--workdir=<folder>`. */
@@ -71,19 +67,27 @@ class WorkDir private constructor(
          *
          * @throws IllegalStateException when neither gives one, or the folder does not exist
          */
-        fun of(args: Array<String>, env: (String) -> String?, envName: String): WorkDir {
-            val given = args.lastOrNull { it.startsWith(ARG) }?.substring(ARG.length)?.trim()?.takeIf { it.isNotEmpty() }
-                ?: env(envName)?.trim()?.takeIf { it.isNotEmpty() }
-                ?: throw IllegalStateException(
-                    "No work directory: start with $ARG<folder> or set $envName. It is the folder with config/, " +
-                        "data/, log/, tmp/ and deployment/",
-                )
-            val workDir = at(Paths.get(given))
-            check(Files.isDirectory(workDir.dir)) { "The work directory does not exist: ${workDir.dir}" }
+        fun of(args: Array<String>, env: Map<String, String>, envName: String): WorkDir {
+            var given: String? = null
+            for (arg in args) {
+                if (arg.startsWith(ARG)) {
+                    given = arg.substring(ARG.length)
+                }
+            }
+            if (given.isNullOrBlank()) {
+                given = env[envName]
+            }
+            if (given.isNullOrBlank()) {
+                throw IllegalStateException("No work directory: start with $ARG<folder> or set $envName")
+            }
+            val workDir = at(Path.of(given))
+            if (!Files.isDirectory(workDir.dir)) {
+                throw IllegalStateException("The work directory does not exist: ${workDir.dir}")
+            }
             return workDir
         }
 
         /** [args] without [ARG]: what the host reads itself (a port). */
-        fun withoutArg(args: Array<String>): List<String> = args.filterNot { it.startsWith(ARG) }
+        fun withoutArg(args: Array<String>): Array<String> = args.filterNot { it.startsWith(ARG) }.toTypedArray()
     }
 }

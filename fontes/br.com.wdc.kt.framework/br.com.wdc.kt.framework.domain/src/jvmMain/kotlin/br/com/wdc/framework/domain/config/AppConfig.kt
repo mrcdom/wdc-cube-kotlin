@@ -1,6 +1,7 @@
 package br.com.wdc.framework.domain.config
 
 import br.com.wdc.framework.commons.log.Log
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -8,12 +9,19 @@ import java.nio.file.Path
  * A host's configuration: the keys of a TOML file, each under its section (`[security]` and `jwt.secret` read as
  * `security.jwt.secret`), as text, with the reads of a number, a boolean and a list. A work directory loads it from
  * `config/application.toml` ([WorkDir.load]).
+ *
+ * After loading the main file, `application.local.toml` in the same directory is loaded if present and its keys
+ * override the main config. Use this file for secrets (passwords, tokens) that must not be committed to version
+ * control — add it to `.gitignore`.
  */
 class AppConfig private constructor(
     private val properties: Map<String, String>,
-    /** The file it was read from ([load]), which an override keeps; `null` for one made in the code ([empty]). */
-    val file: Path?,
+    /** The absolute path of the loaded configuration file. */
+    val configFilePath: Path,
 ) {
+
+    /** The directory containing the configuration file. */
+    val configFileDir: Path get() = configFilePath.parent
 
     fun get(key: String): String? = properties[key]
 
@@ -43,30 +51,41 @@ class AppConfig private constructor(
     fun withOverride(key: String, value: String): AppConfig {
         val copy = LinkedHashMap(properties)
         copy[key] = value
-        return AppConfig(copy, file)
+        return AppConfig(copy, configFilePath)
     }
 
     companion object {
         private val LOG = Log.getLogger("AppConfig")
 
+        /** Name of the optional, version-control-ignored override file loaded alongside the main config. */
+        private const val LOCAL_OVERRIDE_FILE = "application.local.toml"
+
         /**
-         * Reads the given configuration file. One that is not there fails: a backend started without it would run on
-         * defaults nobody chose — a cluster's instance alone, with a key of its own. One that exists but cannot be
-         * read fails too, for the same reason.
+         * Loads the configuration from a TOML file, then the `application.local.toml` next to it, if present. One that
+         * is not there fails: a backend started without it would run on defaults nobody chose — a cluster's instance
+         * alone, with a key of its own. One that exists but cannot be read fails too, for the same reason.
+         *
+         * @param configFile the configuration file; it must exist
          */
         fun load(configFile: Path): AppConfig {
-            val path = configFile.toAbsolutePath().normalize()
-            check(Files.exists(path)) { "Configuration file not found: $path" }
-            LOG.info("Loading configuration from {}", path)
+            val configPath = configFile.toAbsolutePath().normalize()
+            check(Files.exists(configPath)) { "Configuration file not found: $configPath" }
+            LOG.info("Loading configuration from {}", configPath)
             try {
-                return AppConfig(parseToml(Files.readString(path)), path)
-            } catch (e: java.io.IOException) {
-                throw java.io.UncheckedIOException("The configuration file $path cannot be read", e)
+                val props = LinkedHashMap(parseToml(Files.readString(configPath)))
+
+                // Load optional local override file (not tracked by version control)
+                val localPath = configPath.resolveSibling(LOCAL_OVERRIDE_FILE)
+                if (Files.exists(localPath)) {
+                    LOG.info("Loading local overrides from {}", localPath)
+                    props.putAll(parseToml(Files.readString(localPath)))
+                }
+
+                return AppConfig(props, configPath)
+            } catch (e: IOException) {
+                throw IllegalStateException("Failed to read config file: $configPath", e)
             }
         }
-
-        /** A configuration without a file: everything at its default. */
-        fun empty(): AppConfig = AppConfig(emptyMap(), null)
 
         internal fun parseList(value: String?): List<String> {
             val text = value?.trim() ?: return emptyList()

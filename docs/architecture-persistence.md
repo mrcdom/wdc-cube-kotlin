@@ -377,11 +377,11 @@ There the care is with what arrives through navigation: a route parameter is cho
 
 The backend runs on **H2** (default: a file in the data directory) or on **PostgreSQL**; the database is chosen by the URL. Connections come from an Agroal pool.
 
-The keys live in the `[database]` section of `config/application.toml`, in the backend's working directory: `url`, `username`, `password`, `schema` (PostgreSQL only), `reset`, `logSql`, and `pool.*`. All of them, with their defaults, are in [`application.example.toml`](../fontes/work/config/application.example.toml).
+The keys live in the `[database]` section of `config/application.toml` (or of `application.local.toml`, read over it), in the backend's working directory: `url`, `username`, `password`, `schema` (PostgreSQL only), `reset`, `logSql`, and `pool.*`. All of them, with their defaults, are in [`application.example.toml`](../fontes/work/config/application.example.toml).
 
 The startup order (`JavalinApplication`, then `BusinessContext`):
 
-1. Working directory (required: `--workdir=<folder>` or `STORE_WORKDIR`), configuration (`config/application.toml`, whose reading makes `data/`, `log/` and `tmp/`), and logging; then cryptography and the scheduled executor.
+1. Working directory (required: `--workdir=<folder>` or `STORE_WORKDIR`; without it the backend prints why and exits with code 2), logging (`config/logback.xml`), and configuration (`config/application.toml`, with an optional `application.local.toml` over it, whose reading makes `data/`, `log/` and `tmp/`); then the JWT secret, checked before the database is opened, cryptography and the scheduled executor.
 2. `SqlDataSourceSupport` builds the pool.
 3. `DBCreate` creates what is missing and runs the migrations.
 4. `StoreRepositoryBootstrap.initialize(…)` registers the `DSLContext`, the `TransactionService`, and the repositories; then the metrics and health checks start (`Observability`).
