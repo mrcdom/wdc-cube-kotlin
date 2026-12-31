@@ -3,6 +3,7 @@ package br.com.wdc.framework.jooq
 import org.jooq.DSLContext
 import org.jooq.Field
 import org.jooq.InsertSetMoreStep
+import org.jooq.QueryPart
 import org.jooq.Table
 import org.jooq.impl.DSL
 
@@ -115,7 +116,12 @@ class NewColumns<E : Any>(
 
     /**
      * [value] as a bind value of [column]: cut at the digits the column keeps ([DataGuard.cut]), a day or a
-     * wall-clock time bound as it is ([Zoneless]).
+     * wall-clock time bound as it is ([Zoneless]). A part of a query (an expression, a subquery, even a bind value
+     * made with `DSL.val`) is refused: a list of columns gives a column a value, and its expression goes by
+     * [putExpression].
      */
-    private fun <C> bound(column: Field<C>, value: C): Field<C> = DSL.`val`(DataGuard.cut(value, column), Zoneless.of(column))
+    private fun <C> bound(column: Field<C>, value: C): Field<C> {
+        require(value !is QueryPart) { "${column.name} is given an expression: a column's expression goes by putExpression" }
+        return DSL.`val`(DataGuard.cut(value, column), Zoneless.of(column))
+    }
 }

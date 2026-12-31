@@ -2,7 +2,9 @@ package br.com.wdc.framework.codegen
 
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
 import java.nio.file.Path
+import java.util.regex.Pattern
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.io.TempDir
 
@@ -30,6 +32,21 @@ class GenerateJooqSchemaTest {
                    logged TIMESTAMP, announced TIMESTAMP(6) WITH TIME ZONE, opens TIME(6))"""
             }
             assertZoneless(table)
+        }
+    }
+
+    @Test
+    fun theTypesExpressions_takeTheLongNames_asJooqReadsThem_ignoringTheirBlanks() {
+        // jOOQ matches a forced type against each name of a column's type, with COMMENTS: a blank there is ignored
+        fun matches(expression: String, type: String) = Pattern.compile(expression, Pattern.COMMENTS).matcher(type).matches()
+        for (type in listOf("TIMESTAMP", "timestamp(6)", "timestamp without time zone", "TIMESTAMP(3) WITHOUT TIME ZONE")) {
+            assertTrue(matches(GenerateJooqSchema.TIMESTAMP_TYPES, type), type)
+        }
+        for (type in listOf("timestamp with time zone", "TIMESTAMP(6) WITH TIME ZONE", "time")) {
+            assertFalse(matches(GenerateJooqSchema.TIMESTAMP_TYPES, type), type)
+        }
+        for (type in listOf("BINARY VARYING", "binary large object", "bytea", "VARBINARY(1000)")) {
+            assertTrue(matches(GenerateJooqSchema.BINARY_TYPES, type), type)
         }
     }
 

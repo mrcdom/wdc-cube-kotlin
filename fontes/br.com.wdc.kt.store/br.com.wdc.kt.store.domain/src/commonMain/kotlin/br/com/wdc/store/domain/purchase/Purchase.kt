@@ -15,7 +15,7 @@ class Purchase {
     var id: Long? = null
     var buyDate: PlatformDateTime? = null
     var user: User? = null
-    var items: MutableList<PurchaseItem>? = null
+    var items: List<PurchaseItem>? = null
 
     val userId: Long? get() = user?.id
 }

@@ -43,7 +43,7 @@ class PurchaseItemPriceTest {
         val purchase = Purchase().apply {
             buyDate = Clock.System.now()
             user = User().apply { id = DBReset.JOHN_DOE_ID }
-            items = mutableListOf(item(DBReset.WILSON_BALL_ID, 0.01), item(DBReset.FLASH_DRIVE_2GB_ID, null))
+            items = listOf(item(DBReset.WILSON_BALL_ID, 0.01), item(DBReset.FLASH_DRIVE_2GB_ID, null))
         }
         assertTrue(env.purchaseRepo.insert(purchase))
         val prices = env.purchaseItemRepo.fetch(PurchaseItemCriteria().withPurchaseId(purchase.id)).map { it.productId to it.price }.toSet()
@@ -55,7 +55,7 @@ class PurchaseItemPriceTest {
         val purchase = Purchase().apply {
             buyDate = Clock.System.now()
             user = User().apply { id = DBReset.JOHN_DOE_ID }
-            items = mutableListOf(item(987_654L, 1.0))
+            items = listOf(item(987_654L, 1.0))
         }
         // the price's subquery finds no product, and the row is refused as a required field with no value (the
         // actions refuse such an item before, with PRODUCT_NOT_FOUND)

@@ -5,6 +5,7 @@ import java.sql.Connection
 import java.sql.SQLException
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -139,8 +140,8 @@ class MigrationRunner(private val connection: Connection, private val log: Migra
             ps.setLong(1, nextId)
             ps.setString(2, scriptName)
             ps.setString(3, stepName)
-            // in UTC, as every instant of the schema: the column stores no time zone
-            ps.setObject(4, LocalDateTime.now(ZoneOffset.UTC))
+            // in UTC, as every instant of the schema (the column stores no time zone), cut where the column keeps it
+            ps.setObject(4, LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS))
             ps.executeUpdate()
         }
     }

@@ -442,7 +442,7 @@ abstract class AbstractPurchaseRepositoryTest {
         val purchase = Purchase().apply {
             buyDate = Clock.System.now()
             user = User().apply { id = DBReset.JOHN_DOE_ID }
-            items = mutableListOf(
+            items = listOf(
                 PurchaseItem().apply { product = Product().apply { id = DBReset.COFFEE_MAKER_ID }; amount = 2; price = 199.99 },
                 PurchaseItem().apply { product = Product().apply { id = DBReset.FLASH_DRIVE_2GB_ID }; amount = 1; price = 16.0 },
             )
@@ -505,7 +505,7 @@ abstract class AbstractPurchaseRepositoryTest {
     @Test
     fun fetchWithProjectionList_ordersAndSlicesTheItems() = runBlocking {
         fun itemPrj() = PurchaseItem().apply { id = PV.i64; price = PV.f64 }
-        fun itemsOf(items: MutableList<PurchaseItem>): List<Double?> {
+        fun itemsOf(items: List<PurchaseItem>): List<Double?> {
             val projection = Purchase().apply { id = PV.i64; this.items = items }
             return runBlocking { repo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ID, projection) }!!.items!!.map { it.price }
         }
@@ -536,13 +536,13 @@ abstract class AbstractPurchaseRepositoryTest {
 
             // without a limit: refused by the repository, whatever the number of items — nothing bounds it
             assertFailsWith<InvalidRequestException> {
-                repo().fetchById(purchase.id!!, Purchase().apply { id = PV.i64; items = mutableListOf(itemPrj()) })
+                repo().fetchById(purchase.id!!, Purchase().apply { id = PV.i64; items = listOf(itemPrj()) })
             }
             assertFailsWith<InvalidRequestException> {
                 repo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ID, Purchase().apply { id = PV.i64; items = PV.singletonList(itemPrj(), null) })
             }
             assertFailsWith<InvalidRequestException> {
-                repo().fetch(PurchaseCriteria().withProjection(Purchase().apply { id = PV.i64; items = mutableListOf(itemPrj()) }))
+                repo().fetch(PurchaseCriteria().withProjection(Purchase().apply { id = PV.i64; items = listOf(itemPrj()) }))
             }
 
             // sliced, the items are read page by page
@@ -577,7 +577,7 @@ abstract class AbstractPurchaseRepositoryTest {
             // every item would bring all the items of its purchase: the repository of items knows the way back
             val itemWithItsPurchasesItems = PurchaseItem().apply {
                 id = PV.i64
-                purchase = Purchase().apply { id = PV.i64; buyDate = PV.instant; items = mutableListOf(PurchaseItem().apply { id = PV.i64 }) }
+                purchase = Purchase().apply { id = PV.i64; buyDate = PV.instant; items = listOf(PurchaseItem().apply { id = PV.i64 }) }
             }
             assertFailsWith<InvalidRequestException> {
                 purchaseItemRepo().fetch(PurchaseItemCriteria().withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID).withProjection(itemWithItsPurchasesItems))

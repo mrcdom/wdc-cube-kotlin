@@ -231,6 +231,15 @@ abstract class ChangedColumnsTest(private val database: TestDatabase) {
     }
 
     @Test
+    fun anExpressionGivenAsAValue_isRefused_namingTheColumn_andPutExpression() {
+        val columns = columns(stored().apply { name = "Dusk" }, stored())
+        val refused = assertFailsWith<IllegalArgumentException> {
+            columns.setAll(Title::name) { mapOf(TITLE.NAME to DSL.upper(TITLE.GENRE)) }
+        }
+        assertTrue("NAME" in refused.message!! && "putExpression" in refused.message!!, refused.message)
+    }
+
+    @Test
     fun put_setsAColumnByARuleOfItsOwn_andPutExpressionAnExpression() {
         val columns = columns(stored(), stored())
         columns.putExpression(TITLE.COPIES, TITLE.COPIES.plus(10))

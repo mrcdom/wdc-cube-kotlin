@@ -5,7 +5,8 @@ import br.com.wdc.framework.domain.repository.RowCap
 
 /**
  * Projection collection of a 1:N relation — carries the projected bean (exactly one element, the item shape),
- * the child entity's criteria and, optionally, the slice to apply.
+ * the child entity's criteria and, optionally, the slice to apply. It cannot be changed: a slice of its own is
+ * another projection, made with the constructor.
  *
  * The criteria also carries the `OrderBy`, and the order comes from it. Without an order, [limit] and [offset]
  * cut rows in undefined order — see [HasSlice].
@@ -18,16 +19,14 @@ import br.com.wdc.framework.domain.repository.RowCap
  *   arbitrary.
  */
 class ProjectionList<E> private constructor(
-    private val delegate: MutableList<E>,
+    private val delegate: List<E>,
     override val criteria: Any?,
     override val limit: Int?,
     override val offset: Int?,
-) : MutableList<E> by delegate, HasCriteria, HasSlice {
+) : List<E> by delegate, HasCriteria, HasSlice {
 
     constructor(bean: E, criteria: Any?, limit: Int? = null, offset: Int? = null) :
-        this(ArrayList<E>(1), criteria, limit, offset) {
-        add(bean)
-    }
+        this(listOf(bean), criteria, limit, offset)
 
     init {
         // a negative slice would fail in the SQL
@@ -44,14 +43,14 @@ class ProjectionList<E> private constructor(
         "Pass the slice to the constructor; removed in the next version",
         ReplaceWith("ProjectionList(first(), criteria, limit = limit, offset = offset)"),
     )
-    fun withLimit(limit: Int?): ProjectionList<E> = ProjectionList(ArrayList(delegate), criteria, limit, offset)
+    fun withLimit(limit: Int?): ProjectionList<E> = ProjectionList(delegate, criteria, limit, offset)
 
     /** Copy with another skip of child rows. */
     @Deprecated(
         "Pass the slice to the constructor; removed in the next version",
         ReplaceWith("ProjectionList(first(), criteria, limit = limit, offset = offset)"),
     )
-    fun withOffset(offset: Int?): ProjectionList<E> = ProjectionList(ArrayList(delegate), criteria, limit, offset)
+    fun withOffset(offset: Int?): ProjectionList<E> = ProjectionList(delegate, criteria, limit, offset)
 
     // List equality: criteria and slice don't take part.
     override fun equals(other: Any?): Boolean = delegate == other

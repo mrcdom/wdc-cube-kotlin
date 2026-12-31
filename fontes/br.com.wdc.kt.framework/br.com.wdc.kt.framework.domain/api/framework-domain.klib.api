@@ -218,7 +218,7 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.domain.pagination/Page { // b
     }
 }
 
-final class <#A: kotlin/Any?> br.com.wdc.framework.domain.projection/ProjectionList : br.com.wdc.framework.domain.projection/HasCriteria, br.com.wdc.framework.domain.projection/HasSlice, kotlin.collections/MutableList<#A> { // br.com.wdc.framework.domain.projection/ProjectionList|null[0]
+final class <#A: kotlin/Any?> br.com.wdc.framework.domain.projection/ProjectionList : br.com.wdc.framework.domain.projection/HasCriteria, br.com.wdc.framework.domain.projection/HasSlice, kotlin.collections/List<#A> { // br.com.wdc.framework.domain.projection/ProjectionList|null[0]
     constructor <init>(#A, kotlin/Any?, kotlin/Int? = ..., kotlin/Int? = ...) // br.com.wdc.framework.domain.projection/ProjectionList.<init>|<init>(1:0;kotlin.Any?;kotlin.Int?;kotlin.Int?){}[0]
 
     final val criteria // br.com.wdc.framework.domain.projection/ProjectionList.criteria|{}criteria[0]
@@ -230,11 +230,6 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.domain.projection/ProjectionL
     final val size // br.com.wdc.framework.domain.projection/ProjectionList.size|{}size[0]
         final fun <get-size>(): kotlin/Int // br.com.wdc.framework.domain.projection/ProjectionList.size.<get-size>|<get-size>(){}[0]
 
-    final fun add(#A): kotlin/Boolean // br.com.wdc.framework.domain.projection/ProjectionList.add|add(1:0){}[0]
-    final fun add(kotlin/Int, #A) // br.com.wdc.framework.domain.projection/ProjectionList.add|add(kotlin.Int;1:0){}[0]
-    final fun addAll(kotlin.collections/Collection<#A>): kotlin/Boolean // br.com.wdc.framework.domain.projection/ProjectionList.addAll|addAll(kotlin.collections.Collection<1:0>){}[0]
-    final fun addAll(kotlin/Int, kotlin.collections/Collection<#A>): kotlin/Boolean // br.com.wdc.framework.domain.projection/ProjectionList.addAll|addAll(kotlin.Int;kotlin.collections.Collection<1:0>){}[0]
-    final fun clear() // br.com.wdc.framework.domain.projection/ProjectionList.clear|clear(){}[0]
     final fun contains(#A): kotlin/Boolean // br.com.wdc.framework.domain.projection/ProjectionList.contains|contains(1:0){}[0]
     final fun containsAll(kotlin.collections/Collection<#A>): kotlin/Boolean // br.com.wdc.framework.domain.projection/ProjectionList.containsAll|containsAll(kotlin.collections.Collection<1:0>){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.domain.projection/ProjectionList.equals|equals(kotlin.Any?){}[0]
@@ -242,22 +237,14 @@ final class <#A: kotlin/Any?> br.com.wdc.framework.domain.projection/ProjectionL
     final fun hashCode(): kotlin/Int // br.com.wdc.framework.domain.projection/ProjectionList.hashCode|hashCode(){}[0]
     final fun indexOf(#A): kotlin/Int // br.com.wdc.framework.domain.projection/ProjectionList.indexOf|indexOf(1:0){}[0]
     final fun isEmpty(): kotlin/Boolean // br.com.wdc.framework.domain.projection/ProjectionList.isEmpty|isEmpty(){}[0]
-    final fun iterator(): kotlin.collections/MutableIterator<#A> // br.com.wdc.framework.domain.projection/ProjectionList.iterator|iterator(){}[0]
+    final fun iterator(): kotlin.collections/Iterator<#A> // br.com.wdc.framework.domain.projection/ProjectionList.iterator|iterator(){}[0]
     final fun lastIndexOf(#A): kotlin/Int // br.com.wdc.framework.domain.projection/ProjectionList.lastIndexOf|lastIndexOf(1:0){}[0]
-    final fun listIterator(): kotlin.collections/MutableListIterator<#A> // br.com.wdc.framework.domain.projection/ProjectionList.listIterator|listIterator(){}[0]
-    final fun listIterator(kotlin/Int): kotlin.collections/MutableListIterator<#A> // br.com.wdc.framework.domain.projection/ProjectionList.listIterator|listIterator(kotlin.Int){}[0]
-    final fun remove(#A): kotlin/Boolean // br.com.wdc.framework.domain.projection/ProjectionList.remove|remove(1:0){}[0]
-    final fun removeAll(kotlin.collections/Collection<#A>): kotlin/Boolean // br.com.wdc.framework.domain.projection/ProjectionList.removeAll|removeAll(kotlin.collections.Collection<1:0>){}[0]
-    final fun removeAt(kotlin/Int): #A // br.com.wdc.framework.domain.projection/ProjectionList.removeAt|removeAt(kotlin.Int){}[0]
-    final fun retainAll(kotlin.collections/Collection<#A>): kotlin/Boolean // br.com.wdc.framework.domain.projection/ProjectionList.retainAll|retainAll(kotlin.collections.Collection<1:0>){}[0]
-    final fun set(kotlin/Int, #A): #A // br.com.wdc.framework.domain.projection/ProjectionList.set|set(kotlin.Int;1:0){}[0]
-    final fun subList(kotlin/Int, kotlin/Int): kotlin.collections/MutableList<#A> // br.com.wdc.framework.domain.projection/ProjectionList.subList|subList(kotlin.Int;kotlin.Int){}[0]
+    final fun listIterator(): kotlin.collections/ListIterator<#A> // br.com.wdc.framework.domain.projection/ProjectionList.listIterator|listIterator(){}[0]
+    final fun listIterator(kotlin/Int): kotlin.collections/ListIterator<#A> // br.com.wdc.framework.domain.projection/ProjectionList.listIterator|listIterator(kotlin.Int){}[0]
+    final fun subList(kotlin/Int, kotlin/Int): kotlin.collections/List<#A> // br.com.wdc.framework.domain.projection/ProjectionList.subList|subList(kotlin.Int;kotlin.Int){}[0]
     final fun toString(): kotlin/String // br.com.wdc.framework.domain.projection/ProjectionList.toString|toString(){}[0]
     final fun withLimit(kotlin/Int?): br.com.wdc.framework.domain.projection/ProjectionList<#A> // br.com.wdc.framework.domain.projection/ProjectionList.withLimit|withLimit(kotlin.Int?){}[0]
     final fun withOffset(kotlin/Int?): br.com.wdc.framework.domain.projection/ProjectionList<#A> // br.com.wdc.framework.domain.projection/ProjectionList.withOffset|withOffset(kotlin.Int?){}[0]
-
-    // Targets: [js]
-    final fun asJsArrayView(): kotlin.js.collections/JsArray<#A> // br.com.wdc.framework.domain.projection/ProjectionList.asJsArrayView|asJsArrayView(){}[0]
 
     // Targets: [js]
     final fun asJsReadonlyArrayView(): kotlin.js.collections/JsReadonlyArray<#A> // br.com.wdc.framework.domain.projection/ProjectionList.asJsReadonlyArrayView|asJsReadonlyArrayView(){}[0]

@@ -50,8 +50,8 @@ class FormParam<T> private constructor(
     }
 
     companion object {
-        fun asLong(name: String): FormParam<Long?> = of(name) { CoerceUtils.asLong(it) }
-        fun asInt(name: String): FormParam<Int?> = of(name) { CoerceUtils.asInteger(it) }
+        fun asLong(name: String): FormParam<Long?> = of(name) { whole(it, CoerceUtils::asLong) }
+        fun asInt(name: String): FormParam<Int?> = of(name) { whole(it, CoerceUtils::asInteger) }
         fun asString(name: String): FormParam<String?> = of(name) { CoerceUtils.asString(it) }
 
         /**
@@ -66,11 +66,25 @@ class FormParam<T> private constructor(
         /** A time of day (`09:30:00`, its seconds optional), read as [asDate] reads a day. */
         fun asTime(name: String): FormParam<LocalTime?> = iso(name, "time of day", IsoText::time)
 
+        /** The most of a client's text a failure to convert it repeats. */
+        internal const val QUOTED_MAX = 40
+
+        /** [text] in quotes, cut at [QUOTED_MAX] characters: a log line does not carry what a client sent whole. */
+        @PublishedApi
+        internal fun quoted(text: String): String =
+            if (text.length <= QUOTED_MAX) "'$text'" else "'${text.take(QUOTED_MAX)}…'"
+
+        /** [value] read by [read]; a text that is no whole number is named as [quoted] names it. */
+        private fun <T : Any> whole(value: Any?, read: (Any?) -> T?): T? = try {
+            read(value)
+        } catch (e: NumberFormatException) {
+            throw IllegalArgumentException("${quoted(value.toString())} is no whole number", e)
+        }
+
         private fun <T : Any> iso(name: String, what: String, read: (String) -> T?): FormParam<T?> = of(name) { value ->
             val text = CoerceUtils.asString(value)
             if (text.isNullOrEmpty()) return@of null
-            // the text is the client's: shown in the failure, it is cut short
-            read(text) ?: throw IllegalArgumentException("'${text.take(40)}' is no $what")
+            read(text) ?: throw IllegalArgumentException("${quoted(text)} is no $what")
         }
 
         /**
@@ -116,7 +130,7 @@ class FormParam<T> private constructor(
             val text = CoerceUtils.asString(value)
             if (text.isNullOrEmpty()) return@of null
             enumValues<E>().firstOrNull { it.name == text }
-                ?: throw IllegalArgumentException("'$text' is no ${E::class.simpleName}")
+                ?: throw IllegalArgumentException("${quoted(text)} is no ${E::class.simpleName}")
         }
 
         /**
@@ -139,7 +153,7 @@ class FormParam<T> private constructor(
             return parts.map { part ->
                 // a view's typed input: the spaces around a term say nothing
                 SortTerm.ofWire(part.trim(), fields)
-                    ?: throw IllegalArgumentException("'$part' is no term of the order")
+                    ?: throw IllegalArgumentException("${quoted(part)} is no term of the order")
             }
         }
 

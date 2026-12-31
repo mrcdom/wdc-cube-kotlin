@@ -91,11 +91,11 @@ object GenerateJooqSchema {
      * The types of a wall-clock time, with or without their digits. jOOQ reads an expression of types with `COMMENTS`,
      * so a blank in it is ignored: a blank in a name is `\s`.
      */
-    private const val TIMESTAMP_TYPES =
+    internal const val TIMESTAMP_TYPES =
         "(?i)TIMESTAMP(\\s*\\(\\d+\\))?|TIMESTAMP(\\s*\\(\\d+\\))?\\s+WITHOUT\\s+TIME\\s+ZONE"
 
     /** The binary types, as H2 2.x and PostgreSQL name them, with or without their length; blanks as above. */
-    private const val BINARY_TYPES =
+    internal const val BINARY_TYPES =
         "(?i)(BINARY|VARBINARY|BINARY\\sVARYING|LONGVARBINARY|BLOB|BINARY\\sLARGE\\sOBJECT|BYTEA)(\\s*\\(\\d+\\))?"
 
     /** The classes of the package, by their path from the configuration's base. */

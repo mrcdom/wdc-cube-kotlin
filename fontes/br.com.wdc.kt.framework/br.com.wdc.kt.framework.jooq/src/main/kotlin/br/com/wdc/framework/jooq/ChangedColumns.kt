@@ -4,6 +4,7 @@ import java.util.Objects
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
+import org.jooq.QueryPart
 import org.jooq.Table
 import org.jooq.impl.DSL
 
@@ -147,9 +148,14 @@ class ChangedColumns<E : Any>(
 
     /**
      * [value] as a bind value of [column]: cut at the digits the column keeps ([DataGuard.cut]), a day or a
-     * wall-clock time bound as it is ([Zoneless]).
+     * wall-clock time bound as it is ([Zoneless]). A part of a query (an expression, a subquery, even a bind value
+     * made with `DSL.val`) is refused: a list of columns gives a column a value, and its expression goes by
+     * [putExpression].
      */
-    private fun <C> bound(column: Field<C>, value: C): Field<C> = DSL.`val`(DataGuard.cut(value, column), Zoneless.of(column))
+    private fun <C> bound(column: Field<C>, value: C): Field<C> {
+        require(value !is QueryPart) { "${column.name} is given an expression: a column's expression goes by putExpression" }
+        return DSL.`val`(DataGuard.cut(value, column), Zoneless.of(column))
+    }
 
     /**
      * Equality of two field values; an array of any type (bytes of an image, a list of codes) by content, nested ones

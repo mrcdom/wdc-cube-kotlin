@@ -1,7 +1,7 @@
 # 0177. An insert writes the fields it carries
 
 - **Date:** 2026-12-31
-- **Status:** Accepted. Amends [0158](0158-an-update-sets-the-columns-whose-fields-changed.md) and [0167](0167-a-day-and-a-wall-clock-time-bind-with-no-zone-by-the-columns-type.md): an insert gets a list of its columns beside the update's, and is one of the writes that cut a value at its column's digits; `GenerateJooqSchema` gives the binary columns a binding of their own, beside the dates'. Removes `JsonQuery.insert`, which earlier records describe ([0113](0113-small-choices-settled-by-the-better-form.md), [0141](0141-queries-get-an-ambient-folded-text-counts-aggregates-and-joins.md), [0142](0142-a-mapping-reads-a-day-and-a-wall-clock-time-as-they-are.md), [0170](0170-the-review-of-the-deviations-in-the-persistence-and-the-texts.md)).
+- **Status:** Accepted. Amends [0158](0158-an-update-sets-the-columns-whose-fields-changed.md) and [0167](0167-a-day-and-a-wall-clock-time-bind-with-no-zone-by-the-columns-type.md): an insert gets a list of its columns beside the update's, and is one of the writes that cut a value at its column's digits; `GenerateJooqSchema` gives the binary columns a binding of their own, beside the dates'. Removes `JsonQuery.insert`, which earlier records describe ([0113](0113-small-choices-settled-by-the-better-form.md), [0141](0141-queries-get-an-ambient-folded-text-counts-aggregates-and-joins.md), [0142](0142-a-mapping-reads-a-day-and-a-wall-clock-time-as-they-are.md), [0170](0170-the-review-of-the-deviations-in-the-persistence-and-the-texts.md)). Amended by [0178](0178-a-value-is-a-value-and-a-projection-a-shape.md): `put` and `setAll` refuse an expression given as a value.
 
 ## Context
 

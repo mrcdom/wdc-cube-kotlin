@@ -194,7 +194,7 @@ object DBReset {
             it.id = id
             it.user = User().also { user -> user.id = userId }
             it.buyDate = Instant.fromEpochSeconds(buyDate.toEpochSecond(ZoneOffset.UTC))
-            it.items = items.toMutableList()
+            it.items = items.toList()
         }
         check(repositories.purchases.insert(purchase)) { "the seed's purchase $id did not go in" }
 

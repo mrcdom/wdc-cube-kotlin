@@ -1,7 +1,7 @@
 # 0167. A day and a wall-clock time bind with no zone, by the column's type
 
 - **Date:** 2026-12-30
-- **Status:** Accepted. Amends [0142](0142-a-mapping-reads-a-day-and-a-wall-clock-time-as-they-are.md) (`WallClock` gives way to `Zoneless`, given by the column) and [0158](0158-an-update-sets-the-columns-whose-fields-changed.md) (a conversion receives null; an expression is set with `putExpression`). Amended by [0177](0177-an-insert-writes-the-fields-it-carries.md): the mapping's insert, and the H2 insert past jOOQ, are gone; `NewColumns` binds and cuts as `ChangedColumns` does; `GenerateJooqSchema` also gives every binary column `Binary.BytesBinding`.
+- **Status:** Accepted. Amends [0142](0142-a-mapping-reads-a-day-and-a-wall-clock-time-as-they-are.md) (`WallClock` gives way to `Zoneless`, given by the column) and [0158](0158-an-update-sets-the-columns-whose-fields-changed.md) (a conversion receives null; an expression is set with `putExpression`). Amended by [0177](0177-an-insert-writes-the-fields-it-carries.md): the mapping's insert, and the H2 insert past jOOQ, are gone; `NewColumns` binds and cuts as `ChangedColumns` does; `GenerateJooqSchema` also gives every binary column `Binary.BytesBinding`. Amended by [0178](0178-a-value-is-a-value-and-a-projection-a-shape.md): every blank of a type's name in `GenerateJooqSchema` is `\s`, the wall-clock types' long form too.
 
 ## Context
 

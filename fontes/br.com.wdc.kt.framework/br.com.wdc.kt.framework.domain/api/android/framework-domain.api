@@ -197,13 +197,15 @@ public abstract interface class br/com/wdc/framework/domain/projection/HasSlice 
 	public abstract fun getOffset ()Ljava/lang/Integer;
 }
 
-public final class br/com/wdc/framework/domain/projection/ProjectionList : br/com/wdc/framework/domain/projection/HasCriteria, br/com/wdc/framework/domain/projection/HasSlice, java/util/List, kotlin/jvm/internal/markers/KMutableList {
+public final class br/com/wdc/framework/domain/projection/ProjectionList : br/com/wdc/framework/domain/projection/HasCriteria, br/com/wdc/framework/domain/projection/HasSlice, java/util/List, kotlin/jvm/internal/markers/KMappedMarker {
 	public fun <init> (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Integer;Ljava/lang/Integer;)V
 	public synthetic fun <init> (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Integer;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun add (ILjava/lang/Object;)V
 	public fun add (Ljava/lang/Object;)Z
 	public fun addAll (ILjava/util/Collection;)Z
 	public fun addAll (Ljava/util/Collection;)Z
+	public fun addFirst (Ljava/lang/Object;)V
+	public fun addLast (Ljava/lang/Object;)V
 	public fun clear ()V
 	public fun contains (Ljava/lang/Object;)Z
 	public fun containsAll (Ljava/util/Collection;)Z
@@ -220,13 +222,16 @@ public final class br/com/wdc/framework/domain/projection/ProjectionList : br/co
 	public fun lastIndexOf (Ljava/lang/Object;)I
 	public fun listIterator ()Ljava/util/ListIterator;
 	public fun listIterator (I)Ljava/util/ListIterator;
-	public final fun remove (I)Ljava/lang/Object;
+	public fun remove (I)Ljava/lang/Object;
 	public fun remove (Ljava/lang/Object;)Z
 	public fun removeAll (Ljava/util/Collection;)Z
-	public fun removeAt (I)Ljava/lang/Object;
+	public fun removeFirst ()Ljava/lang/Object;
+	public fun removeLast ()Ljava/lang/Object;
+	public fun replaceAll (Ljava/util/function/UnaryOperator;)V
 	public fun retainAll (Ljava/util/Collection;)Z
 	public fun set (ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun size ()I
+	public fun sort (Ljava/util/Comparator;)V
 	public fun subList (II)Ljava/util/List;
 	public fun toArray ()[Ljava/lang/Object;
 	public fun toArray ([Ljava/lang/Object;)[Ljava/lang/Object;

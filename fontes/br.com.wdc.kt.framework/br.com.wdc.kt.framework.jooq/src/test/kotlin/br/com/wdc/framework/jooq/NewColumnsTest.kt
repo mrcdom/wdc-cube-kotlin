@@ -212,6 +212,23 @@ abstract class NewColumnsTest(private val database: TestDatabase) {
     }
 
     @Test
+    fun anExpressionGivenAsAValue_isRefused_namingTheColumn_andPutExpression() {
+        val columns = NewColumns(dsl, COUPON, full(), null)
+        val inSetAll = assertFailsWith<IllegalArgumentException> {
+            columns.setAll(Coupon::code) { mapOf(COUPON.CODE to DSL.upper(COUPON.STATUS)) }
+        }
+        assertTrue("CODE" in inSetAll.message!! && "putExpression" in inSetAll.message!!, inSetAll.message)
+        // a subquery, and even a bind value made with DSL.val: parts of a query, never a column's value
+        assertFailsWith<IllegalArgumentException> {
+            columns.setAll(Coupon::code) { mapOf(COUPON.CODE to DSL.select(COUPON.STATUS).from(COUPON)) }
+        }
+        @Suppress("UNCHECKED_CAST")
+        val untyped = COUPON.CODE as Field<Any?>
+        assertFailsWith<IllegalArgumentException> { columns.put(untyped, DSL.upper(COUPON.STATUS)) }
+        assertFailsWith<IllegalArgumentException> { columns.put(untyped, DSL.`val`("C2")) }
+    }
+
+    @Test
     fun aValue_isWrittenAsItsColumnKeepsIt_andReturningGivesItBack() {
         // the column keeps two decimal places and microseconds: what comes back is what a read of the row says
         val coupon = Coupon(code = "N1", discount = 2.676, created = Instant.parse("2025-03-04T05:06:07.123456789Z"))

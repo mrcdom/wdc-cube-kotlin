@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** What a form value's failure says: the client's mistake, but for a ciphered value the server cannot decipher. */
 class FormParamTest {
@@ -58,6 +59,23 @@ class FormParamTest {
         for (value in listOf("warning", "NOTICE", " ")) {
             assertFailsWith<ClientInputException>(value) { severity.read(mapOf("p.severity" to value)) }
         }
+    }
+
+    @Test
+    fun theClientsText_isCutShort_inTheFailure_ofANumberADayAnEnumAndAnOrder() {
+        val long = "x".repeat(FormParam.QUOTED_MAX + 10)
+        val cut = "'" + "x".repeat(FormParam.QUOTED_MAX) + "…'"
+        val failures = listOf(
+            FormParam.asInt("p.quantity"),
+            FormParam.asLong("p.id"),
+            FormParam.asDate("p.day"),
+            FormParam.asEnum<AlertSeverity>("p.severity"),
+            FormParam.asSort<SortTermsTest.ProductSort>("p.sort"),
+        ).map { param -> assertFailsWith<ClientInputException> { param.read(mapOf(param.name to long)) }.message!! }
+        for (message in failures) {
+            assertTrue(cut in message && long !in message, message)
+        }
+        assertEquals("'short'", FormParam.quoted("short"))
     }
 
     @Test
