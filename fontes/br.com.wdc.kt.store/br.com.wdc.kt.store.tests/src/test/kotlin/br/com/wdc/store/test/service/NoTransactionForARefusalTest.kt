@@ -29,7 +29,7 @@ import org.junit.jupiter.api.extension.RegisterExtension
 /**
  * Who may is decided before the transaction: an implementation refuses in its constructor, which the invoker runs
  * before it opens the call's transaction, so a refused write opens none; and no constructor reaches the database, made
- * with no user, with no roles or with every role.
+ * with the contexts the invoker makes.
  */
 class NoTransactionForARefusalTest {
 
@@ -68,6 +68,7 @@ class NoTransactionForARefusalTest {
         assertEquals(1L, transactionsOf(admin, change), "the same change by an admin opens one")
     }
 
+    /** The invoker's own guard: an action that is not public, called with no user, is refused before it is made. */
     @Test
     fun aPurchaseWithNoUser_opensNoTransaction() {
         val checkout = PurchaseCreate(Checkout("refused", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1))))

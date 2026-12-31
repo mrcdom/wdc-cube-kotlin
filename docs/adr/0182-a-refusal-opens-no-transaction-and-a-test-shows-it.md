@@ -10,9 +10,9 @@ ADR 0163 made every implementation an object made for each call, before the call
 ## Decision
 
 - **`TransactionServiceImpl.transactionsBegun`** counts the physical transactions the service opened since it was made: one per `required` with no transaction around it, and one per `requiresNew`. A block that joins the current transaction, and one run without a transaction, open none.
-- **The Store shows the rule** (`NoTransactionForARefusalTest`): a price change by a customer opens no transaction, and neither does a purchase with no user; the same price change by an admin opens one. Checking the role in `run` makes the test fail.
+- **The Store shows the rule** (`NoTransactionForARefusalTest`): a price change by a customer opens no transaction, and the same change by an admin opens one; checking the role in `run` makes the test fail. A purchase with no user opens none either, but that one is the invoker's own guard: it refuses a call with no user to an action that is not public before it makes the implementation.
 
 ## Consequences
 
 - A test reads how many transactions a call opened, with no database of its own.
-- The test covers one implementation per kind of refusal; a guard over every implementation is [0183](0183-every-implementation-is-made-without-the-database.md).
+- The test covers one implementation; a guard over every implementation is [0183](0183-every-implementation-is-made-without-the-database.md).

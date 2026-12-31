@@ -10,14 +10,14 @@ ADR 0014 gave the backend an explicit work directory, with fixed folders: `confi
 ## Decision
 
 - **`WorkDir` is in `framework-domain`** (JVM, package `br.com.wdc.framework.domain.config`), beside `AppConfig`, which moves there from the Store.
-  - `WorkDir.of(args, env, envName)` reads `--workdir=<folder>`, or the variable the application names, and refuses none and a folder that does not exist (`IllegalStateException`).
+  - `WorkDir.of(args, env, envName)` reads `--workdir=<folder>`, or the variable the application names, and refuses none and a folder that does not exist (`IllegalStateException`, where the Store's `WorkDirectory` threw `IllegalArgumentException`). Of two `--workdir=`, the last one counts.
   - `withoutArg(args)` gives back what the host reads itself; `at(dir)` names one and reads or makes nothing, for a test.
   - `dir`, `configDir`, `dataDir`, `logDir`, `tmpDir` and `deploymentDir` name the fixed folders.
   - `load()` reads `config/application.toml` and makes `data/`, `log/` and `tmp/` when they are missing.
   - `AppConfig.file` is the file a configuration was read from.
 - **`JwtSecretFile` is in `framework-auth`**, beside the secret's rule (ADR 0179). `ensure(config)` gives the configured `security.jwt.secret`, trimmed, or, when there is none, the work directory's own: `ofConfigFolder(configDir)` reads `config/jwt.secret`, or makes it on the first start (48 bytes from `SecureRandom`, in Base64), readable by its owner only, whole, and only if there was none. A key the file holds follows the rule, and its refusal names the file.
 - **The Store keeps `StoreConfig`** for its settings and its static access to the folders, made over a `WorkDir`. `StoreConfig.resolveWorkDir(args)` reads its variable, `STORE_WORKDIR`. `Internals.setWorkDir(dir)` points every folder at a work directory and makes nothing; `Internals.loadConfig()` loads it. The backend checks the secret before it derives the mesh's keys, and takes the work directory's key through `JwtSecretFile.ofConfigFolder`.
-- **One configuration file.** The work directory reads `config/application.toml` alone: it is the local file, ignored by git, and the versioned model is `application.example.toml` beside it. There is no second file over it.
+- **One configuration file, as [0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md) decided.** The work directory reads `config/application.toml` alone: the local file, ignored by git, beside the versioned model `application.example.toml`.
 
 ## Consequences
 

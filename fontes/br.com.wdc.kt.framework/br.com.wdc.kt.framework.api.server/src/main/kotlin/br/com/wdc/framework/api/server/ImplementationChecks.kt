@@ -4,13 +4,16 @@ import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.domain.security.SecurityContext
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * What a test checks of every implementation a registry holds, at once: that making it touches no database. The
  * invoker makes an implementation before it opens the call's transaction, so the constructor decides who may, reading
- * only the context, and reads nothing ([ApiCall]). Each implementation is made three times: with no user, with a user
- * who holds no role, and with a user who holds every role of the application, which goes past each check to the end
- * of the constructor. It may refuse (an [ApiException]) or be made, and each time `databaseUses` must not move.
+ * only the context, and reads nothing ([ApiCall]). Each implementation is made with the contexts the invoker makes for
+ * it: a public action's with no user (the invoker gives it none); any other's with a user who holds no role, and with
+ * a user who holds every role of the application, who goes past each role check to the end of the constructor (the
+ * invoker refuses a call with no user before it makes the implementation). It may refuse (an [ApiException]) or be
+ * made, and each time `databaseUses` must not move.
  *
  * ```
  * ImplementationChecks.assertMadeWithoutTheDatabase(registry, Role.entries.map { it.name }) {
@@ -42,12 +45,15 @@ object ImplementationChecks {
 
     /**
      * The implementations of [registry] that touched the database, or failed otherwise than by refusing, when made with
-     * no user, with a user who holds no role and with one who holds [everyRole], the application's roles: one line
+     * the contexts the invoker makes ([ImplementationChecks]), [everyRole] being the application's roles: one line
      * each, naming the action and the context.
+     *
+     * @throws IllegalStateException when [registry] has not started: what it holds is not checked yet
      */
     fun madeWithTheDatabase(registry: ApiRegistry, everyRole: Collection<String>, databaseUses: () -> Long): List<String> {
-        val users = listOf(
-            "no user" to null,
+        check(registry.isStarted) { "The registry has not started: requireExactly was not called" }
+        val public = listOf<Pair<String, SecurityContext?>>("no user" to null)
+        val signedIn = listOf<Pair<String, SecurityContext?>>(
             "a user with no roles" to Holding(emptySet()),
             "a user with every role" to Holding(everyRole.toSet()),
         )
@@ -55,7 +61,7 @@ object ImplementationChecks {
         for (contract in registry.contracts) {
             val action = contract::class.java.enclosingClass?.simpleName ?: contract.toString()
             val factory = registry.entry(contract).factory
-            for ((who, user) in users) {
+            for ((who, user) in if (contract.public) public else signedIn) {
                 check(out, action, who, databaseUses) { factory(ApiContext(user, "127.0.0.1")) }
             }
         }
@@ -74,7 +80,10 @@ object ImplementationChecks {
             make()
         } catch (_: ApiException) {
             // refusing who asks is what the constructor is for
-        } catch (e: RuntimeException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // an Error (a TODO(), an assertion) is a failure of the constructor too, and the others are still checked
             out += "$action, made with $who, failed: $e"
             return
         }

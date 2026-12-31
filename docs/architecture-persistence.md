@@ -351,7 +351,7 @@ The runner (`HttpActionRunner`) only encodes an action into an `ActionCall` (its
 
 The whole model — authentication, sessions, trust boundaries, limitations — is in [Security architecture](security-architecture.md). This section covers what the persistence layer does.
 
-The backend always runs with a JWT secret: every action requires `Authorization: Bearer` unless it is public (the session's actions, `/api/auth/*`), and the product image and `/openapi.json` are open. A secret shorter than 32 bytes, or the example configuration's text, is refused at start (`JwtSecretRule`). Without the secret, the backend uses the key its work directory keeps (`config/jwt.secret`, made on the first start without one, `JwtSecretRule.ofWorkDirectory`), so the sessions outlive a restart; `cluster.peers` needs the secret. `RestTestEnvironment` always runs with security too.
+The backend always runs with a JWT secret: every action requires `Authorization: Bearer` unless it is public (the session's actions, `/api/auth/*`), and the product image and `/openapi.json` are open. A secret shorter than 32 bytes, or the example configuration's text, is refused at start (`JwtSecretRule`). Without the secret, the backend uses the key its work directory keeps (`config/jwt.secret`, made on the first start without one, `JwtSecretFile.ofConfigFolder`), so the sessions outlive a restart; `cluster.peers` needs the secret. `RestTestEnvironment` always runs with security too.
 
 The security context carries the user's **role names** (`Role.ADMIN`, `CUSTOMER`, `MANAGER`), and so does the actions' caller (`ApiContext.user`). A role carries no permissions of its own: what it allows is what the actions that name it do. Today two do: `ProductPriceUpdate` and `ProductImageUpdate` name `ADMIN` and `MANAGER` in their contracts (`ROLES`), and each implementation checks them as it is made (`requireRole`, in its `init`), before it validates the price or looks the product up, so to anyone else a product that does not exist is a refusal too ([ADR 0048](adr/0048-an-action-for-some-roles-declares-and-checks-them.md)).
 
@@ -381,7 +381,7 @@ The keys live in the `[database]` section of `config/application.toml`, in the b
 
 The startup order (`JavalinApplication`, then `BusinessContext`):
 
-1. Working directory (required: `--workdir=<folder>` or `STORE_WORKDIR`), logging, and configuration (`config/application.toml`); then cryptography and the scheduled executor.
+1. Working directory (required: `--workdir=<folder>` or `STORE_WORKDIR`), configuration (`config/application.toml`, whose reading makes `data/`, `log/` and `tmp/`), and logging; then cryptography and the scheduled executor.
 2. `SqlDataSourceSupport` builds the pool.
 3. `DBCreate` creates what is missing and runs the migrations.
 4. `StoreRepositoryBootstrap.initialize(…)` registers the `DSLContext`, the `TransactionService`, and the repositories; then the metrics and health checks start (`Observability`).

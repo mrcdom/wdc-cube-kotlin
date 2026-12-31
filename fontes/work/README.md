@@ -14,4 +14,4 @@ The backend does not start without knowing its work directory: it is given with 
 
 To get started: copy `config/application.example.toml` to `config/application.toml`; without the file the backend does not start. Every key in it has a default (H2 database in `data/`, …). Without `security.jwt.secret`, the first start makes a random key and writes it to `config/jwt.secret` (local, ignored by git, readable by its owner only); every start after reads it, so the sessions outlive a restart. Several instances (`cluster.peers`) need `security.jwt.secret` set, the same on each — a random value of at least 32 bytes (`openssl rand -hex 32`); the backend refuses a shorter one, and the example's own text.
 
-The directory must exist; missing subfolders are created on startup.
+The directory must exist, with `config/application.toml`; the missing `data/`, `log/` and `tmp/` are created on startup.
