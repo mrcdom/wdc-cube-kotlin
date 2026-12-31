@@ -1,7 +1,7 @@
 # 0180. The work directory is the framework's
 
 - **Date:** 2026-12-31
-- **Status:** Accepted. Amends [0014](0014-explicit-work-directory.md): the work directory and its folders are the framework's `WorkDir`. Amends [0067](0067-a-work-directory-keeps-its-own-key.md) and [0179](0179-the-jwt-secret-rule-is-the-sign-ins.md): the key a work directory keeps is the framework sign-in's `JwtSecretFile`. Amends [0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md): an optional `config/application.local.toml` is read over `application.toml`.
+- **Status:** Accepted. Amends [0014](0014-explicit-work-directory.md): the work directory and its folders are the framework's `WorkDir`. Amends [0067](0067-a-work-directory-keeps-its-own-key.md) and [0179](0179-the-jwt-secret-rule-is-the-sign-ins.md): the key a work directory keeps is the framework sign-in's `JwtSecretFile`. Amends [0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md): an optional `config/application.local.toml` is read over `application.toml`. Amended by [0184](0184-the-configuration-is-versioned-and-the-secrets-are-local.md): `application.toml` is versioned, and the secrets go in `application.local.toml`.
 
 ## Context
 

@@ -1,0 +1,18 @@
+# The development configuration of the WDC Store backend, versioned with the project.
+#
+# Nothing here is a secret or belongs to one machine: passwords, security.jwt.secret and local paths go in
+# config/application.local.toml, which is read over this file (its keys win) and is ignored by git.
+# config/application.example.toml lists every key, with its default; a key left out takes it.
+
+[database]
+# H2 in data/ by default.
+
+[server]
+
+[security]
+# security.jwt.secret: in application.local.toml. Without it, the first start makes a key and keeps it in
+# config/jwt.secret (ignored by git).
+
+[management]
+
+[cluster]

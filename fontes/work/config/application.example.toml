@@ -1,12 +1,13 @@
 # WDC Store — backend configuration (example)
 #
-# Copy to application.toml, in this same folder, and adjust it: that file is local and not versioned.
+# The reference: every key, with its default. The configuration in use is application.toml, in this same folder,
+# versioned with no secret.
 #
 # The backend always reads <work directory>/config/application.toml. The work directory is given when
 # starting the service (--workdir=<folder> or the STORE_WORKDIR variable); in development it is fontes/work.
 #
 # An application.local.toml in this same folder, when there is one, is read over it: its keys win. It is local and
-# not versioned either: a place for the secrets (security.jwt.secret, the database password).
+# not versioned: the place for the secrets (security.jwt.secret, the database password) and what belongs to one machine.
 #
 # Every key but security.jwt.secret is optional: commented out, the indicated default applies. The reader accepts sections and
 # key = value pairs, and lists of double-quoted strings, without commas inside, on one line (["a", "b"]); it does not accept end-of-line comments.

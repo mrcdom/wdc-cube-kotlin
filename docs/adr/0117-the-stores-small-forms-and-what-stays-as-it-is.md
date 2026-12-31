@@ -1,7 +1,7 @@
 # 0117. The Store's small forms, and what stays as it is
 
 - **Date:** 2026-12-24
-- **Status:** Accepted; the two refusals of a delete by its key are withdrawn by [ADR 0124](0124-a-repository-refuses-only-a-delete-that-names-no-row.md). Amended by [0171](0171-the-presenters-run-the-actions-and-the-repository-keeps-the-images.md): the image cache is the repository's. Amended by [0180](0180-the-work-directory-is-the-frameworks.md): an optional `application.local.toml` is read over the configuration. It extends the forms of the platform of [0113](0113-small-choices-settled-by-the-better-form.md).
+- **Status:** Accepted; the two refusals of a delete by its key are withdrawn by [ADR 0124](0124-a-repository-refuses-only-a-delete-that-names-no-row.md). Amended by [0171](0171-the-presenters-run-the-actions-and-the-repository-keeps-the-images.md): the image cache is the repository's. Amended by [0180](0180-the-work-directory-is-the-frameworks.md): an optional `application.local.toml` is read over the configuration. It extends the forms of the platform of [0113](0113-small-choices-settled-by-the-better-form.md). Amended by [0184](0184-the-configuration-is-versioned-and-the-secrets-are-local.md): `application.toml` is versioned, and the secrets go in `application.local.toml`.
 
 ## Context
 
