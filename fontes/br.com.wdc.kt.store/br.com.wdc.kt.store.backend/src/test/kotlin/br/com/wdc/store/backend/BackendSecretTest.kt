@@ -10,8 +10,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -37,16 +35,12 @@ class BackendSecretTest {
         work.toFile().deleteRecursively()
     }
 
-    /** The backend's context for a configuration with [secret] and the given `[security]` lines. */
+    /** The backend's context for the work directory's configuration, with [secret] and the given `[security]` lines. */
     private fun contextWith(secret: String?, vararg securityLines: String): BusinessContext {
-        val file = Files.createTempFile("application", ".toml")
-        try {
-            Files.writeString(file, (listOf("[security]") + securityLines).joinToString("\n"))
-            StoreConfig.Internals.setJwtSecret(secret)
-            return BusinessContext(AppConfig.load(file))
-        } finally {
-            Files.delete(file)
-        }
+        val lines = listOf("[security]") + listOfNotNull(secret?.let { "jwt.secret = \"$it\"" }) + securityLines
+        val file = configDir.resolve("application.toml")
+        Files.writeString(file, lines.joinToString("\n"))
+        return BusinessContext(AppConfig.load(file))
     }
 
     @Test
@@ -56,16 +50,18 @@ class BackendSecretTest {
             .map { it.resolve("work/config/application.example.toml") }
             .first { it.isFile }
         val shown = example.readLines().single { it.trimStart('#', ' ').startsWith("jwt.secret") }
-        assertTrue(shown.substringAfter('=').trim().removeSurrounding("\"") in JwtSecretRule.PUBLIC_TEXTS, shown)
+        val text = shown.substringAfter('=').trim().removeSurrounding("\"")
+        val refused = assertFailsWith<IllegalStateException> { JwtSecretRule.require(text) }
+        assertTrue("the example's" in refused.message!!, refused.message)
     }
 
     @Test
     fun theBackend_doesNotStart_withASecretThatIsNone() {
         val tooShort = assertFailsWith<IllegalStateException> { contextWith(secret = "only-twenty-two-bytes!").start() }
-        assertTrue("at least 32 bytes" in tooShort.message!!, tooShort.message)
+        assertTrue("shorter than 32 bytes" in tooShort.cause!!.message!!, tooShort.cause!!.message)
 
-        val example = assertFailsWith<IllegalStateException> { contextWith(secret = JwtSecretRule.PUBLIC_TEXTS.first()).start() }
-        assertTrue("example configuration" in example.message!!, example.message)
+        val example = assertFailsWith<IllegalStateException> { contextWith(secret = "a-long-random-secret").start() }
+        assertTrue("the example's" in example.cause!!.message!!, example.cause!!.message)
     }
 
     @Test
@@ -73,14 +69,14 @@ class BackendSecretTest {
         val first = contextWith(secret = null)
         first.requireSecret()
         val made = StoreConfig.jwtSecret!!
-        assertNull(JwtSecretRule.refusalOf(made))
+        JwtSecretRule.require(made)
         val file = configDir.resolve(JwtSecretFile.FILE_NAME)
         assertEquals(made, Files.readString(file).trim(), "written to config/jwt.secret")
         if ("posix" in file.fileSystem.supportedFileAttributeViews()) {
             assertEquals("rw-------", java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
         }
 
-        assertEquals(listOf(JwtSecretFile.FILE_NAME), Files.list(configDir).use { it.map { f -> f.fileName.toString() }.toList() }, "no temporary file left")
+        assertEquals(listOf("application.toml", JwtSecretFile.FILE_NAME), Files.list(configDir).use { it.map { f -> f.fileName.toString() }.toList() }.sorted(), "no temporary file left")
 
         // the next start reads it: the sessions outlive a restart
         for (none in listOf(null, "", "   ")) {

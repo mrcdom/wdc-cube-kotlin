@@ -1,7 +1,7 @@
 # 0180. The work directory is the framework's
 
 - **Date:** 2026-12-31
-- **Status:** Accepted. Amends [0014](0014-explicit-work-directory.md): the work directory and its folders are the framework's `WorkDir`. Amends [0067](0067-a-work-directory-keeps-its-own-key.md) and [0179](0179-the-jwt-secrets-rule-is-the-sign-ins.md): the key a work directory keeps is the framework sign-in's `JwtSecretFile`.
+- **Status:** Accepted. Amends [0014](0014-explicit-work-directory.md): the work directory and its folders are the framework's `WorkDir`. Amends [0067](0067-a-work-directory-keeps-its-own-key.md) and [0179](0179-the-jwt-secret-rule-is-the-sign-ins.md): the key a work directory keeps is the framework sign-in's `JwtSecretFile`.
 
 ## Context
 
@@ -15,7 +15,7 @@ ADR 0014 gave the backend an explicit work directory, with fixed folders: `confi
   - `dir`, `configDir`, `dataDir`, `logDir`, `tmpDir` and `deploymentDir` name the fixed folders.
   - `load()` reads `config/application.toml` and makes `data/`, `log/` and `tmp/` when they are missing.
   - `AppConfig.file` is the file a configuration was read from.
-- **`JwtSecretFile` is in `framework-auth`**, beside the secret's rule (ADR 0179). `ensure(config)` gives the configured `security.jwt.secret`, trimmed, or, when there is none, the work directory's own: `ofConfigFolder(configDir)` reads `config/jwt.secret`, or makes it on the first start (48 bytes from `SecureRandom`, in Base64), readable by its owner only, whole, and only if there was none. A key the file holds follows the rule, and its refusal names the file.
+- **`JwtSecretFile` is in `framework-auth`**, beside the secret's rule (ADR 0179). `ensure(config)` gives the configured `security.jwt.secret`, trimmed, or, when there is none, the work directory's own: `ofConfigFolder(configDir)` reads `config/jwt.secret`, or makes it on the first start (48 bytes from `SecureRandom`, in Base64), readable by its owner only, whole, and only if there was none. The key the file holds is read as it is; the host checks it with the rule (ADR 0179).
 - **The Store keeps `StoreConfig`** for its settings and its static access to the folders, made over a `WorkDir`. `StoreConfig.resolveWorkDir(args)` reads its variable, `STORE_WORKDIR`. `Internals.setWorkDir(dir)` points every folder at a work directory and makes nothing; `Internals.loadConfig()` loads it. The backend checks the secret before it derives the mesh's keys, and takes the work directory's key through `JwtSecretFile.ofConfigFolder`.
 - **One configuration file, as [0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md) decided.** The work directory reads `config/application.toml` alone: the local file, ignored by git, beside the versioned model `application.example.toml`.
 

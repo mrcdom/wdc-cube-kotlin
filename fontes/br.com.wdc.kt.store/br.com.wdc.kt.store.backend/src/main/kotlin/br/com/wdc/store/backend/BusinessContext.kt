@@ -92,8 +92,9 @@ class BusinessContext(private val config: AppConfig) {
     }
 
     fun start() {
-        requireSecret()
         try {
+            // before the database: a backend whose secret is refused opens nothing
+            requireSecret()
             CryptoProvider.BEAN.set(JceCryptoProvider())
 
             // one scheduler for the server's background work, handed to each part, and the presenters' timers'
@@ -159,7 +160,7 @@ class BusinessContext(private val config: AppConfig) {
 
             LOG.info("WDC Store backend context initialized with database {}", dataSourceSupport.jdbcUrl)
         } catch (e: Exception) {
-            throw IllegalStateException("Failed to initialize the store backend context", e)
+            throw IllegalStateException("Failed to configure store backend context", e)
         }
     }
 
@@ -173,17 +174,12 @@ class BusinessContext(private val config: AppConfig) {
      * run, always secure. A key of one work directory is no other instance's, so `cluster.peers` needs the secret set.
      */
     internal fun requireSecret() {
-        val jwtSecret = StoreConfig.jwtSecret
-        if (!jwtSecret.isNullOrBlank()) {
-            JwtSecretRule.require(jwtSecret)
-            return
-        }
-        check(peers.isEmpty()) {
+        val configured = config.get("security.jwt.secret")
+        check(peers.isEmpty() || !configured.isNullOrBlank()) {
             "cluster.peers needs security.jwt.secret, the same on every instance: the instances prove to each other a " +
                 "key derived from it"
         }
-        val configDir = checkNotNull(StoreConfig.configDir) { "Work directory not given" }
-        StoreConfig.Internals.setJwtSecret(JwtSecretFile.ofConfigFolder(configDir))
+        StoreConfig.Internals.setJwtSecret(JwtSecretRule.require(JwtSecretFile.ensure(config)))
     }
 
     /**

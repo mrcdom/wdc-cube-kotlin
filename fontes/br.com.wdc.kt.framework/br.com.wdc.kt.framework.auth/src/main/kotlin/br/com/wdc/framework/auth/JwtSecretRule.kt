@@ -3,49 +3,38 @@ package br.com.wdc.framework.auth
 import java.nio.charset.StandardCharsets
 
 /**
- * What a `security.jwt.secret` must be to protect the tokens, the sessions and what an application derives from it:
- * at least [MIN_BYTES] bytes of its UTF-8 text, and none of the texts this framework's configurations show, which are
- * public ([PUBLIC_TEXTS]). [AuthSettings] applies it, so every application that signs in gets it; one whose own
- * configurations show other examples refuses them too, with [require]'s `alsoPublic`.
- *
- * A short secret can be guessed from one captured token, off line; an example's text is known to everyone who has read
- * it. Neither is a secret, and a sign-in made with one would look protected without being so.
+ * What a `security.jwt.secret` must be to protect the tokens, the sessions and what an application derives from it: at
+ * least [MIN_BYTES] bytes, and none of the texts this framework's configurations show, which are public. [AuthSettings]
+ * applies it, so every application that signs in gets it; one whose own configurations show other examples refuses
+ * them too, with [require]'s `alsoPublic`.
  */
 object JwtSecretRule {
 
-    /** The least a secret may be, in bytes of its UTF-8 text: the size of the HMAC-SHA256 key it is used as. */
+    /** The shortest secret accepted, in UTF-8 bytes: the key of HMAC-SHA256. */
     const val MIN_BYTES = 32
 
     /**
-     * The texts this framework's configurations show, the example configuration's among them: public, so they protect
-     * nothing. Refused as written, spaces around them included.
+     * The texts the configurations of this framework's repository show, the example's (`a-long-random-secret`) among
+     * them: public, so they protect nothing. Refused as written, spaces around them included.
      */
-    val PUBLIC_TEXTS: Set<String> = setOf("a-long-random-secret")
-
-    private const val HOW_TO = "set a random value of at least $MIN_BYTES bytes (for example, the output of " +
-        "`openssl rand -hex 32`)"
+    internal val PUBLIC_TEXTS: Set<String> = setOf("a-long-random-secret")
 
     /**
-     * Why [secret] is refused, or `null` when it is accepted; [alsoPublic] are the examples the application's own
-     * configurations show. The text names the key and the rule, never the value: it goes to the log.
-     */
-    fun refusalOf(secret: String?, vararg alsoPublic: String): String? = when {
-        secret.isNullOrBlank() -> "security.jwt.secret is not set: $HOW_TO"
-        secret.trim() in PUBLIC_TEXTS || secret.trim() in alsoPublic ->
-            "security.jwt.secret is the text of the example configuration, which is no secret: $HOW_TO"
-        secret.toByteArray(StandardCharsets.UTF_8).size < MIN_BYTES ->
-            "security.jwt.secret is too short: it must be at least $MIN_BYTES bytes long (for example, the output of " +
-                "`openssl rand -hex 32`)"
-        else -> null
-    }
-
-    /**
-     * Gives back [secret] when it follows the rule ([refusalOf]), refusing also [alsoPublic].
-     *
-     * @throws IllegalStateException when it does not, saying how to make one
+     * Gives back [secret] when it follows the rule; otherwise throws, saying how to make one. Refuses also
+     * [alsoPublic]: the examples an application's own configurations show.
      */
     fun require(secret: String?, vararg alsoPublic: String): String {
-        refusalOf(secret, *alsoPublic)?.let { throw IllegalStateException(it) }
-        return secret!!
+        val howTo = ": set [security] jwt.secret in config/application.local.toml, for example with the output of " +
+            "`openssl rand -hex 32`"
+        if (secret.isNullOrBlank()) {
+            throw IllegalStateException("security.jwt.secret is not set$howTo")
+        }
+        if (secret.trim() in PUBLIC_TEXTS || secret.trim() in alsoPublic) {
+            throw IllegalStateException("security.jwt.secret is the example's, which is public$howTo")
+        }
+        if (secret.toByteArray(StandardCharsets.UTF_8).size < MIN_BYTES) {
+            throw IllegalStateException("security.jwt.secret is shorter than $MIN_BYTES bytes$howTo")
+        }
+        return secret
     }
 }

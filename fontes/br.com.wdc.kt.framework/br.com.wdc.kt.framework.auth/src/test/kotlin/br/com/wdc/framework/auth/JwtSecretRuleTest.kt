@@ -7,68 +7,56 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** A JWT secret is one: at least 32 bytes, and none of the examples' texts; the sign-in's settings refuse any other. */
+/** A JWT secret is at least 32 bytes and none of the public texts, and the sign-in's settings refuse another. */
 class JwtSecretRuleTest {
 
     @Test
-    fun aSecretOfThirtyTwoBytesOrMore_isAccepted() {
-        assertNull(JwtSecretRule.refusalOf("0123456789abcdef0123456789abcdef"))
-        assertNull(JwtSecretRule.refusalOf("f".repeat(64)))
-        // bytes, not characters: sixteen two-byte letters are enough
-        assertNull(JwtSecretRule.refusalOf("é".repeat(16)))
-        assertEquals("f".repeat(64), JwtSecretRule.require("f".repeat(64)), "given back as it is")
-    }
+    fun aJwtSecret_mustBeLongEnough_andNotThePublicTexts() {
+        assertFailsWith<IllegalStateException> { JwtSecretRule.require(null) }
+        assertFailsWith<IllegalStateException> { JwtSecretRule.require("  ") }
+        assertFailsWith<IllegalStateException> { JwtSecretRule.require("x".repeat(31)) }
+        // the example the configuration shows, with the spaces a copy may bring: refused as the example's
+        val example = assertFailsWith<IllegalStateException> { JwtSecretRule.require("  a-long-random-secret ") }
+        assertTrue("the example's" in example.message!!, example.message)
+        val secret = "x".repeat(JwtSecretRule.MIN_BYTES)
+        assertEquals(secret, JwtSecretRule.require(secret))
 
-    @Test
-    fun aShorterSecret_isRefused_namingTheKeyAndTheRule_notTheValue() {
-        for (short in listOf("s3cret", "0123456789abcdef0123456789abcde", "é".repeat(15) + "x")) {
-            val refusal = assertNotNull(JwtSecretRule.refusalOf(short), short)
-            assertTrue("security.jwt.secret" in refusal, refusal)
-            assertTrue("32 bytes" in refusal, refusal)
-            assertFalse(short in refusal, "the value does not go to the log")
-        }
-    }
-
-    @Test
-    fun noSecret_isRefused() {
+        // none: said so, whether absent, empty or blank
         for (none in listOf(null, "", "   ")) {
             val refused = assertFailsWith<IllegalStateException> { JwtSecretRule.require(none) }
             assertTrue("is not set" in refused.message!!, refused.message)
         }
-    }
-
-    @Test
-    fun theTextOfAnExample_isRefused_asWhatItIs() {
-        for (example in JwtSecretRule.PUBLIC_TEXTS) {
-            val refusal = assertNotNull(JwtSecretRule.refusalOf(example))
-            assertTrue("example" in refusal, refusal)
-            assertNotNull(JwtSecretRule.refusalOf("  $example "), "spaces around it change nothing")
+        // bytes, not characters: sixteen two-byte letters are enough, fifteen and one more are not
+        assertEquals("é".repeat(16), JwtSecretRule.require("é".repeat(16)))
+        for (short in listOf("s3cret", "0123456789abcdef0123456789abcde", "é".repeat(15) + "x")) {
+            val refused = assertFailsWith<IllegalStateException>(short) { JwtSecretRule.require(short) }
+            assertTrue("security.jwt.secret" in refused.message!!, refused.message)
+            assertTrue("32 bytes" in refused.message!!, refused.message)
+            assertFalse(short in refused.message!!, "the value does not go to the log")
         }
     }
 
     @Test
-    fun anApplicationsOwnExample_isRefusedWhenItSaysSo() {
-        val own = "the-application-s-own-example-of-a-secret"
-        assertNull(JwtSecretRule.refusalOf(own))
-        val refusal = assertNotNull(JwtSecretRule.refusalOf(own, own))
-        assertTrue("example" in refusal, refusal)
+    fun anApplicationsOwnExample_isRefusedToo() {
+        val own = "petshop-example-secret-0123456789abcdef"
+        assertEquals(own, JwtSecretRule.require(own))
+        val failure = assertFailsWith<IllegalStateException> { JwtSecretRule.require(" $own", own) }
+        assertTrue("the example's" in failure.message!!, failure.message)
     }
 
     @Test
-    fun theSignInsSettings_applyTheRule() {
+    fun theSignInSettings_refuseAWeakSecret() {
         val users = object : AuthUsers {
             override fun byLogin(login: String): AuthUser? = null
             override fun byId(userId: Long): AuthUser? = null
         }
-        for (none in listOf("short", JwtSecretRule.PUBLIC_TEXTS.first())) {
-            assertFailsWith<IllegalStateException>(none) {
-                AuthSettings(users, none, { error("no database") }, NeverScheduled)
-            }
+        assertFailsWith<IllegalStateException> { AuthSettings(users, "short", { error("no database") }, NeverScheduled) }
+        assertFailsWith<IllegalStateException> {
+            AuthSettings(users, "a-long-random-secret", { error("no database") }, NeverScheduled)
         }
+        // and take one that follows the rule
         AuthSettings(users, "0123456789abcdef0123456789abcdef", { error("no database") }, NeverScheduled)
     }
 }

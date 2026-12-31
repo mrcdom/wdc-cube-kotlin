@@ -182,8 +182,6 @@ public final class br/com/wdc/framework/auth/JwtSecretFile {
 public final class br/com/wdc/framework/auth/JwtSecretRule {
 	public static final field INSTANCE Lbr/com/wdc/framework/auth/JwtSecretRule;
 	public static final field MIN_BYTES I
-	public final fun getPUBLIC_TEXTS ()Ljava/util/Set;
-	public final fun refusalOf (Ljava/lang/String;[Ljava/lang/String;)Ljava/lang/String;
 	public final fun require (Ljava/lang/String;[Ljava/lang/String;)Ljava/lang/String;
 }
 

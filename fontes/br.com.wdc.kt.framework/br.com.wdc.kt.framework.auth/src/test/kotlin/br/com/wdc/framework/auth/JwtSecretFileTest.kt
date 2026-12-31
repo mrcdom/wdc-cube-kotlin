@@ -8,7 +8,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Without a configured secret, a work directory keeps its own, made once and read on every start after. */
@@ -36,7 +35,7 @@ class JwtSecretFileTest {
     @Test
     fun withoutOne_aKeyIsMadeOnce_ownerOnly_andKeptForTheNextStarts() {
         val made = JwtSecretFile.ensure(configWith())
-        assertNull(JwtSecretRule.refusalOf(made))
+        JwtSecretRule.require(made)
         val file = configDir.resolve(JwtSecretFile.FILE_NAME)
         assertEquals(made, Files.readString(file).trim(), "written to config/jwt.secret")
         if ("posix" in file.fileSystem.supportedFileAttributeViews()) {
@@ -54,16 +53,6 @@ class JwtSecretFileTest {
     fun aKeyFileWrittenByHand_isReadAsItIs() {
         Files.writeString(configDir.resolve(JwtSecretFile.FILE_NAME), "0123456789abcdef0123456789abcdef\r\n")
         assertEquals("0123456789abcdef0123456789abcdef", JwtSecretFile.ofConfigFolder(configDir))
-    }
-
-    @Test
-    fun aKeyFileThatIsNoSecret_isRefused_namingTheFile() {
-        val file = configDir.resolve(JwtSecretFile.FILE_NAME)
-        for (none in listOf("short\n", "", JwtSecretRule.PUBLIC_TEXTS.first())) {
-            Files.writeString(file, none)
-            val refused = assertFailsWith<IllegalStateException> { JwtSecretFile.ofConfigFolder(configDir) }
-            assertTrue(file.toString() in refused.message!!, refused.message)
-        }
     }
 
     @Test

@@ -22,7 +22,7 @@ import java.util.Base64
  * Base64. The next starts read it there, so the sessions and tokens made before go on being accepted.
  *
  * A secret made here is this instance's alone: the instances that accept each other's tokens must all have the same
- * one configured. A key the file holds follows the rule of a configured one ([JwtSecretRule]).
+ * one configured.
  */
 object JwtSecretFile {
 
@@ -40,8 +40,7 @@ object JwtSecretFile {
      * The configured `security.jwt.secret`, trimmed; when it is absent or blank, the work directory's own
      * ([ofConfigFolder] of the folder [config] was read from).
      *
-     * @throws IllegalStateException when the configuration was read from no file, or the key the file holds breaks
-     * the rule
+     * @throws IllegalStateException when the configuration was read from no file
      * @throws UncheckedIOException when the secret cannot be kept: one that would not survive the restart is not used
      */
     fun ensure(config: AppConfig): String {
@@ -56,7 +55,7 @@ object JwtSecretFile {
      * is used, readable by its owner only where the file system has POSIX permissions. The file appears at once, whole,
      * and only if there was none: two starts at once keep the one written first.
      *
-     * @throws IllegalStateException when the name is taken by something that is not a file, or its key breaks the rule
+     * @throws IllegalStateException when the name is taken by something that is not a file
      * @throws UncheckedIOException when the file cannot be read or written
      */
     fun ofConfigFolder(configDir: Path): String {
@@ -103,11 +102,6 @@ object JwtSecretFile {
         check(Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
             "$file is not a file: remove it, or set security.jwt.secret"
         }
-        val secret = Files.readString(file).trim()
-        JwtSecretRule.refusalOf(secret)?.let {
-            throw IllegalStateException("The key in $file is refused: ${it.replace("security.jwt.secret", "it")}")
-        }
-        LOG.info("No security.jwt.secret: the sessions are signed with the work directory's key ({})", file)
-        return secret
+        return Files.readString(file).trim()
     }
 }
