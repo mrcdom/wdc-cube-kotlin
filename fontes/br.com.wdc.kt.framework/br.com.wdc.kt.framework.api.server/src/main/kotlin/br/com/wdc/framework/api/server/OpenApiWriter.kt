@@ -330,12 +330,12 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
 
     private fun taskFailures(responses: MutableMap<String, Any?>) {
         val failures = listOf(
-            Api.Error.INVALID_INPUT to "an `${Api.CLIENT_ID_HEADER}` longer than ${Api.CLIENT_ID_MAX_LENGTH}",
-            Api.Error.SESSION_EXPIRED to Api.Error.SESSION_EXPIRED.message,
-            Api.Error.NOT_FOUND to "no such task of the caller's, or no longer kept",
+            Api.Error.INVALID_INPUT to "`${Api.Error.INVALID_INPUT.code}`: an `${Api.CLIENT_ID_HEADER}` longer than ${Api.CLIENT_ID_MAX_LENGTH}",
+            Api.Error.SESSION_EXPIRED to Api.Error.SESSION_EXPIRED.code,
+            Api.Error.NOT_FOUND to "No such task of the caller's (or no longer kept): ${Api.Error.NOT_FOUND.code}",
         )
         for ((error, text) in failures) {
-            merge(responses, error.status.toString(), OpenApiDocument.failure("`${error.code}`: $text"))
+            merge(responses, error.status.toString(), OpenApiDocument.failure(text))
         }
     }
 
@@ -367,16 +367,14 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
         /** The tag of the tasks' routes. */
         const val TASKS_TAG = "task"
 
-        val FOLLOW_DESCRIPTION = "While it runs, `202` with its last report. Once done, the answer of its action, " +
-            "success or failure, as it would have come without `${Api.PREFER_HEADER}`, kept for " +
-            "${ApiTasks.KEPT.inWholeMinutes} minutes"
+        val FOLLOW_DESCRIPTION = "While it runs, `202` with its last report; once done, the answer of its action, as it " +
+            "would have come without `${Api.PREFER_HEADER}`, kept for ${ApiTasks.KEPT.inWholeMinutes} minutes"
 
         val STRING: Map<String, Any?> = mapOf("type" to "string")
         val BINARY: Map<String, Any?> = mapOf("type" to "string", "format" to "binary")
 
         val ACTION_TIMING: Map<String, Any?> = mapOf(
-            "description" to "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by " +
-                "the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
+            "description" to "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
             "schema" to STRING,
         )
 

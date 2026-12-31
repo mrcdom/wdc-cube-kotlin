@@ -114,11 +114,15 @@ internal class OpenApiSchemas {
             entries[key] = created // placeholder: recursive types stop here
             val bindings = type.typeParameters.map { it.name }.zip(args).toMap()
             val properties = LinkedHashMap<String, Any?>()
+            val required = ArrayList<String>()
             for (field in fieldsOf(type)) {
                 properties[jsonName(field)] = documented(schemaOf(field.genericType, bindings), field.getAnnotation(ApiDoc::class.java))
+                // what the codec refuses when it is missing ([JsonField.required])
+                if (field.getAnnotation(JsonField::class.java)?.required == true) required += jsonName(field)
             }
             created.schema = linkedMapOf<String, Any?>("type" to "object").apply {
                 type.getAnnotation(ApiDoc::class.java)?.let { put("description", it.value) }
+                if (required.isNotEmpty()) put("required", required)
                 put("properties", properties)
             }
         }

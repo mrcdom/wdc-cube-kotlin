@@ -81,7 +81,11 @@ object StoreApiDocs {
         )
         tag("purchase", "The caller's purchases: the statement, a receipt, a checkout.")
         tag("session", "Signing in (SCRAM-SHA-256 challenge and proof), resuming, renewing and ending a session; who it is for.")
-        tag("task", "Following an action that reports how far it got, asked with `Prefer: respond-async`.")
+        tag(
+            "task",
+            "Following the task of an action that reports how far it got, asked with `Prefer: respond-async`, and " +
+                "saying it is no longer wanted",
+        )
         customize { document -> document.path(IMAGE_PATH, imageRoute(root.ifEmpty { "/" })) }
     }
 

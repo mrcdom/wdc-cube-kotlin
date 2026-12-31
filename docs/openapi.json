@@ -29,7 +29,7 @@
     },
     {
       "name": "task",
-      "description": "Following an action that reports how far it got, asked with `Prefer: respond-async`."
+      "description": "Following the task of an action that reports how far it got, asked with `Prefer: respond-async`, and saying it is no longer wanted"
     }
   ],
   "paths": {
@@ -39,7 +39,7 @@
           "task"
         ],
         "summary": "Follows a task",
-        "description": "While it runs, `202` with its last report. Once done, the answer of its action, success or failure, as it would have come without `Prefer`, kept for 2 minutes",
+        "description": "While it runs, `202` with its last report; once done, the answer of its action, as it would have come without `Prefer`, kept for 2 minutes",
         "operationId": "TaskFollow",
         "parameters": [
           {
@@ -79,7 +79,7 @@
             "description": "Done; no answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -117,7 +117,7 @@
             }
           },
           "404": {
-            "description": "`product.NOT_FOUND`: No such product.\n\n`api.NOT_FOUND`: no such task of the caller's, or no longer kept",
+            "description": "`product.NOT_FOUND`: No such product.\n\nNo such task of the caller's (or no longer kept): api.NOT_FOUND",
             "content": {
               "application/json": {
                 "schema": {
@@ -194,7 +194,7 @@
             }
           },
           "401": {
-            "description": "`api.SESSION_EXPIRED`: The session is over. Sign in again to go on.",
+            "description": "api.SESSION_EXPIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -204,7 +204,7 @@
             }
           },
           "404": {
-            "description": "`api.NOT_FOUND`: no such task of the caller's, or no longer kept",
+            "description": "No such task of the caller's (or no longer kept): api.NOT_FOUND",
             "content": {
               "application/json": {
                 "schema": {
@@ -246,7 +246,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -337,7 +337,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -437,7 +437,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -520,7 +520,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -615,7 +615,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -691,7 +691,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -782,7 +782,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -873,7 +873,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -964,7 +964,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -1055,7 +1055,7 @@
             "description": "Done; no answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -1117,7 +1117,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -1193,7 +1193,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -1300,7 +1300,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -1438,7 +1438,7 @@
             "description": "Done; no answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -1587,7 +1587,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`, followed by the whole answer's when the web server adds it (`action;dur=12.345, total;dur=13.456`)",
+                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
                 "schema": {
                   "type": "string"
                 }
@@ -1865,6 +1865,9 @@
       "Checkout": {
         "type": "object",
         "description": "A checkout: the lines to buy, under an id the client chose for this attempt",
+        "required": [
+          "checkoutId"
+        ],
         "properties": {
           "checkoutId": {
             "type": "string",
@@ -1910,6 +1913,9 @@
       "UserName": {
         "type": "object",
         "description": "Who a sign-in is for, in a request body",
+        "required": [
+          "userName"
+        ],
         "properties": {
           "userName": {
             "type": "string",
@@ -1943,6 +1949,11 @@
       "Credentials": {
         "type": "object",
         "description": "A user's answer to the challenge: the proof that they know the password, which itself never leaves the client",
+        "required": [
+          "userName",
+          "proof",
+          "nonce"
+        ],
         "properties": {
           "userName": {
             "type": "string",
@@ -2017,6 +2028,9 @@
       "SessionToken": {
         "type": "object",
         "description": "A token of a session, in a request body: the refresh token or the persistent one",
+        "required": [
+          "token"
+        ],
         "properties": {
           "token": {
             "type": "string",
