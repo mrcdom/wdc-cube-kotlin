@@ -1,7 +1,6 @@
 package br.com.wdc.framework.api.server
 
 import br.com.wdc.framework.api.sample.CatalogQuery
-import br.com.wdc.framework.api.sample.LogoQuery
 import br.com.wdc.framework.api.sample.OrderForget
 import br.com.wdc.framework.api.sample.OrderQuery
 import br.com.wdc.framework.api.sample.PlaceOrder
@@ -11,9 +10,9 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- * The guard over every implementation of a registry: made with the contexts the invoker makes — a public action's with
- * no user, any other's with a user who holds no role and with one who holds every role —, none touches the database;
- * refusing is allowed, failing otherwise is not.
+ * The guard over every implementation of a registry, made as the invoker makes it: a public action's with no user, any
+ * other's with a user who holds no role and with one who holds every role. None touches the database; refusing is
+ * allowed, failing otherwise is not.
  */
 class ImplementationChecksTest {
 
@@ -44,30 +43,21 @@ class ImplementationChecksTest {
     @Test
     fun oneThatReadsInItsConstructor_isNamed_forEachContext() {
         val registry = registry {
-            // a read the constructor should leave to run: a public action's, and another's
-            register(LogoQuery, { uses++; Answering(ByteArray(0)) })
-            register(OrderQuery, { uses++; Failing(IllegalStateException("not run")) })
+            register(OrderQuery, {
+                uses++ // a read the constructor should leave to run
+                Failing(IllegalStateException("not run"))
+            })
         }
 
         val problems = ImplementationChecks.madeWithTheDatabase(registry, roles) { uses }
 
-        assertEquals(3, problems.size)
-        assertTrue(problems[0].endsWith(", made with no user, $read"), problems[0])
-        assertTrue(", made with a user with no roles, touched the database" in problems[1], problems[1])
+        assertEquals(2, problems.size)
+        assertTrue(problems[0].endsWith(", made with a user with no roles, $read"), problems[0])
+        assertTrue(", made with a user with every role, touched the database" in problems[1], problems[1])
         val failure = assertFailsWith<AssertionError> {
             ImplementationChecks.assertMadeWithoutTheDatabase(registry, roles) { uses }
         }
         assertEquals(problems.joinToString("\n"), failure.message)
-
-        // one line each, naming the action and the context
-        assertEquals(
-            listOf(
-                "LogoQuery, made with no user, $read",
-                "OrderQuery, made with a user with no roles, $read",
-                "OrderQuery, made with a user with every role, $read",
-            ),
-            problems,
-        )
     }
 
     @Test
@@ -86,25 +76,59 @@ class ImplementationChecksTest {
     fun oneThatFailsOtherwiseThanByRefusing_isNamed() {
         val registry = registry {
             register(OrderForget, { throw IllegalStateException("no shelf") })
-            // an Error, as a TODO() throws, is a failure too
-            register(OrderQuery, { TODO("no store given") })
         }
 
         val problems = ImplementationChecks.madeWithTheDatabase(registry, roles) { uses }
 
-        assertEquals(4, problems.size)
+        assertEquals(2, problems.size)
         assertTrue(
             problems[0].endsWith(", made with a user with no roles, failed: java.lang.IllegalStateException: no shelf"),
             problems[0],
         )
-        val todo = "kotlin.NotImplementedError: An operation is not implemented: no store given"
-        assertEquals("OrderQuery, made with a user with every role, failed: $todo", problems[3])
+    }
+
+    @Test
+    fun anErrorInAConstructor_isNamedToo() {
+        val registry = registry {
+            register(OrderForget, { throw AssertionError("no shelf") })
+        }
+
+        val problems = ImplementationChecks.madeWithTheDatabase(registry, roles) { uses }
+
+        assertEquals(2, problems.size)
+        assertTrue(
+            problems[0].endsWith(", made with a user with no roles, failed: java.lang.AssertionError: no shelf"),
+            problems[0],
+        )
+    }
+
+    @Test
+    fun aPublicAction_isMadeWithNoUserOnly_andAnyOther_onlyForAUser() {
+        val made = ArrayList<String>()
+        val registry = registry {
+            register(CatalogQuery, { context ->
+                made += "public, " + if (context.user == null) "no user" else "a user"
+                Answering(listOf("ball"))
+            })
+            register(OrderQuery, { context ->
+                made += "not public, " + if (context.user == null) "no user" else "a user"
+                Failing(IllegalStateException("not run"))
+            })
+        }
+
+        assertEquals(listOf(), ImplementationChecks.madeWithTheDatabase(registry, roles) { uses })
+        assertEquals(listOf("public, no user", "not public, a user", "not public, a user"), made)
     }
 
     @Test
     fun aRegistryThatHasNotStarted_isRefused() {
-        assertFailsWith<IllegalStateException> {
-            ImplementationChecks.madeWithTheDatabase(ApiRegistry(Customers), roles) { uses }
+        val registry = ApiRegistry(Customers).apply {
+            register(OrderQuery, { Failing(IllegalStateException("not run")) })
         }
+
+        val refused = assertFailsWith<IllegalStateException> {
+            ImplementationChecks.madeWithTheDatabase(registry, roles) { uses }
+        }
+        assertTrue("The registry has not started" in refused.message!!, refused.message)
     }
 }

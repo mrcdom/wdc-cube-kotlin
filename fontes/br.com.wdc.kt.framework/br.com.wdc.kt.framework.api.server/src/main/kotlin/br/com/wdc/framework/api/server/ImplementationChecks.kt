@@ -13,7 +13,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * it: a public action's with no user (the invoker gives it none); any other's with a user who holds no role, and with
  * a user who holds every role of the application, who goes past each role check to the end of the constructor (the
  * invoker refuses a call with no user before it makes the implementation). It may refuse (an [ApiException]) or be
- * made, and each time `databaseUses` must not move.
+ * made, and each time `databaseUses` must not move. The registry must have started ([ApiRegistry.requireExactly]), so
+ * every implementation the application declares is checked.
  *
  * ```
  * ImplementationChecks.assertMadeWithoutTheDatabase(registry, Role.entries.map { it.name }) {
@@ -48,10 +49,13 @@ object ImplementationChecks {
      * the contexts the invoker makes ([ImplementationChecks]), [everyRole] being the application's roles: one line
      * each, naming the action and the context.
      *
-     * @throws IllegalStateException when [registry] has not started: what it holds is not checked yet
+     * @throws IllegalStateException when [registry] has not started
      */
     fun madeWithTheDatabase(registry: ApiRegistry, everyRole: Collection<String>, databaseUses: () -> Long): List<String> {
-        check(registry.isStarted) { "The registry has not started: requireExactly was not called" }
+        check(registry.isStarted) {
+            "The registry has not started: requireExactly was not called, so it may hold fewer implementations than " +
+                "the application declares"
+        }
         val public = listOf<Pair<String, SecurityContext?>>("no user" to null)
         val signedIn = listOf<Pair<String, SecurityContext?>>(
             "a user with no roles" to Holding(emptySet()),
@@ -81,9 +85,13 @@ object ImplementationChecks {
         } catch (_: ApiException) {
             // refusing who asks is what the constructor is for
         } catch (e: CancellationException) {
+            // the coroutine's, not the implementation's
+            throw e
+        } catch (e: OutOfMemoryError) {
+            // the JVM's, not the implementation's
             throw e
         } catch (e: Throwable) {
-            // an Error (a TODO(), an assertion) is a failure of the constructor too, and the others are still checked
+            // an Error too (an assert, a class that cannot load, a TODO()): named with its action, as any other failure
             out += "$action, made with $who, failed: $e"
             return
         }
