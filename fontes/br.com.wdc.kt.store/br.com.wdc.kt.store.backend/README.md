@@ -35,7 +35,7 @@ The backend reads `config/application.toml` in the work directory, and does not 
 - **Management** — with `management.token`, the metrics at `/metrics` (see below).
 - **Cluster** — with `cluster.peers`, the other instances of this backend, to tell them of the sessions that end, the users whose sessions were ended, the images that change and the remote view sessions that move ([running-several-instances.md](../../../docs/running-several-instances.md)). Needs `security.jwt.secret`.
 
-The log is configured by `config/logback.xml` and written to `log/`, with rotation.
+The log is configured by `config/logback.xml` and written to `log/`, with rotation (`LoggingSupport`; the repository's `work/` has one); without it, a built-in configuration logs to the console only, at the same levels, and nothing is written to the work directory. The first line of the log says which (`Logging configured from …`). A start that fails prints why and ends the process with 1; a work directory that is missing ends it with 2.
 
 `H2ServerMain` (same module; run it from the IDE with the same `--workdir`) serves the work directory's H2 files over TCP (port 9092) with H2's web console (port 9093), to look at the data with another tool. An embedded H2 file is opened by one process at a time: stop the backend first, or point its `database.url` at the server (the JDBC URL it prints). The user and password are the backend's (`database.username`/`database.password`, `sa`/`sa` by default).
 

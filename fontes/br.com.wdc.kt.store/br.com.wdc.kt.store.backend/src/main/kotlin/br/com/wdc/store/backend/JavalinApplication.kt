@@ -150,9 +150,11 @@ class JavalinApplication(
                 exitProcess(2)
             }
             val folders = WorkDir.at(workDir)
-            if (LoggingSupport.configure(folders.configDir, folders.logDir)) {
-                LOG.info("Logging configured from {}", folders.configDir.resolve(LoggingSupport.CONFIG_FILE_NAME))
-            }
+            val logging = LoggingSupport.configure(folders.configDir, folders.logDir)
+            LOG.info(
+                "Logging configured from {}",
+                logging ?: "the built-in configuration, to the console: there is no config/${LoggingSupport.CONFIG_FILE_NAME}",
+            )
 
             val config = StoreConfig.Internals.load(workDir)
             LOG.info("Work directory: {}", workDir)

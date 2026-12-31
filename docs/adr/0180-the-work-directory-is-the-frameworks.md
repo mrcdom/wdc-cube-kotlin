@@ -23,4 +23,4 @@ ADR 0014 gave the backend an explicit work directory, with fixed folders: `confi
 
 - An application gets the work directory, its folders, its configuration and the kept secret from the framework, under the Store's names.
 - `deployment/` and `config/` are no longer made: `config/` has to be there with the configuration, and a missing `deployment/` serves no context.
-- The backend configures its log from `config/logback.xml` before it reads its configuration, so the lines that name the configuration files go to the configured log; Logback makes `log/` when it writes there first.
+- The backend configures its log from `config/logback.xml` before it reads its configuration, so the lines that name the configuration files go to the configured log; Logback makes `log/` when it writes there first. Without the file, a built-in configuration logs to the console only, at the same levels, and nothing is written to the work directory; the first line of the log says which (`Logging configured from …`).
