@@ -89,6 +89,10 @@ class NoTransactionForARefusalTest {
         assertEquals(before, begun(), "no transaction for a refusal")
     }
 
+    /**
+     * A call with no user of an action that needs one is refused by the invoker, before it makes the implementation
+     * (ADR 0182): what a constructor checks of the user is for a context the invoker never makes.
+     */
     @Test
     fun aWriteForItsUser_opensNone_withNoUser() {
         val before = begun()

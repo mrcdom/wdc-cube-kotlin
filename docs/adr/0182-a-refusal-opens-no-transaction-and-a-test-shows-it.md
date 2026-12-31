@@ -10,7 +10,7 @@ ADR 0163 made every implementation an object made for each call, before the call
 ## Decision
 
 - **`TransactionServiceImpl.transactionsBegun`** counts the physical transactions the service opened since it was made: one per `required` with no transaction around it, and one per `requiresNew`. A block that joins the current transaction, and one run without a transaction, open none.
-- **The Store shows the rule** (`NoTransactionForARefusalTest`, with its users signed in through the session's actions): a price change by a customer opens no transaction, and the same change by an admin opens one; checking the role in `run` makes the test fail. A purchase with no user opens none either, but that one is the invoker's own guard: it refuses a call with no user to an action that is not public before it makes the implementation.
+- **The Store shows the rule** (`NoTransactionForARefusalTest`, with its users signed in through the session's actions): a price change by a customer opens no transaction, and the same change by an admin opens one; checking the role in `run` makes the test fail. A purchase with no user opens none either, but that one is the invoker's own guard: it refuses a call with no user to an action that is not public before it makes the implementation (`api.SESSION_EXPIRED`), so `requireUser()` in a constructor gives the user the invoker already made sure of. The count itself is shown on the module's transactions (`TransactionServiceImplTest`): nested blocks that join begin one, one beside them one more, and the blocks without a transaction none.
 
 ## Consequences
 
