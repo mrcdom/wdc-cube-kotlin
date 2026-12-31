@@ -34,7 +34,7 @@ import kotlin.time.Instant
  *   value cut, so it reads back as it was written. The values of a batch are checked, not cut. The guard cuts no
  *   value at the digits of a column that keeps fewer (`TIMESTAMP(0)`): a value compared with the column must stay
  *   whole, or `AT >= 10:00:00.5` would become `AT >= 10:00:00` and find the row of 10:00:00. A value written to such
- *   a column is cut at its digits where the write is made: [ChangedColumns] and [JsonQuery.insert] do it, and a write
+ *   a column is cut at its digits where the write is made: [NewColumns] and [ChangedColumns] do it, and a write
  *   made by hand passes its value through [cut] with the column;
  * - a change the data refuses (SQLState class 23: a reference to a row that does not exist, a required field without a
  *   value, a value already taken) becomes a [ConstraintViolationException]: the request is wrong, not the server.
@@ -151,7 +151,7 @@ class DataGuard : ExecuteListener {
          * declares (`TIMESTAMP(0)`: the second; `TIME(3)`: the millisecond; the microsecond when it declares none, and
          * at most), never rounded; any other value as it is.
          *
-         * For a value written to the column. The writes the framework makes ([ChangedColumns], [JsonQuery.insert]) cut
+         * For a value written to the column. The writes the framework makes ([NewColumns], [ChangedColumns]) cut
          * their values so; a write made by hand with jOOQ to a column that keeps fewer than six digits passes its value
          * through it (`.set(VISIT.ARRIVED, DataGuard.cut(at, VISIT.ARRIVED))`), or the database rounds it, and rounds
          * `23:59:59.7` in a `TIMESTAMP(0)` into the next day. Never for a value compared with the column: the database

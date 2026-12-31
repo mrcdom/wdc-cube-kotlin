@@ -19,7 +19,6 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
-import org.jooq.InsertReturningStep
 import java.util.UUID
 import java.time.format.DateTimeParseException
 import java.util.Base64
@@ -29,7 +28,6 @@ import kotlin.time.Instant
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
-import org.jooq.Param
 import org.jooq.Record1
 import org.jooq.SelectJoinStep
 import org.jooq.SelectQuery
@@ -50,8 +48,8 @@ import org.jooq.impl.DSL
  * - **[lazy]:** defers registering relations until first use, which breaks the circular dependency between
  *   the mappings of two entities that refer to each other.
  *
- * For writing, [JsonQuery.insert] builds the `INSERT` from the same fields ([JsonQuery.fields]) and reads the
- * inserted row back through this projection. `UPDATE` and `DELETE` use jOOQ directly.
+ * The mapping reads. A repository writes with jOOQ: an `INSERT` through [NewColumns], an `UPDATE` through
+ * [ChangedColumns], a `DELETE` directly.
  * ```
  * val QUERY: JsonQuery<User, EnUser> = JsonQueryBuilder<User, EnUser>()
  *     .setAlias("u").setBeanFactory(::User).setTableFactory(EN_USER::`as`).setDSLContextSupplier(::dsl)
@@ -82,7 +80,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
     /** How to read each field from JSON. */
     private val fieldReaders = HashMap<String, (bean: B, reader: JsonReader) -> Unit>()
 
-    /** The fields the insert sees ([JsonQuery.fields]), in declaration order. */
+    /** The fields of the mapping ([JsonQuery.fields]), in declaration order. */
     private val queryFields = ArrayList<JsonQueryField<B, T>>()
 
     /** How to ask a projection bean whether each field was requested — scalar or relation. */
@@ -158,8 +156,8 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
     //
     // Each kind of field has two forms: the column of the table (`{ it.NAME }`), and the column read in the query's
     // context (`{ t, ctx -> … }`): a translated column picked by the ambient, a column of a join on demand. A field of
-    // the second form is an expression to the writes (JsonQueryField.isColumnOf is false): the insert leaves it out,
-    // even when the column it picks is a column of the table (see JsonQuery.insert).
+    // the second form is an expression to the writes (JsonQueryField.isColumnOf is false), even when the column it
+    // picks is a column of the table.
 
     /** `Long` field (BIGINT). */
     fun addI64(fn: String, getter: (B) -> Long?, setter: (B, Long) -> Unit, column: (T) -> Field<out Number?>) =
@@ -235,7 +233,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
      * @param sentinel any constant of the enum, used to mark the field in the projection
      * @param parser   text → constant; must return `null` for an unknown value, never throw
      * @param toColumn constant → text written to the column (the inverse of [parser]); by default, the constant's name.
-     *                 It is what [JsonQuery.insert] writes and what [JsonQueryField.toColumn] returns
+     *                 It is what [JsonQueryField.toColumn] returns
      */
     fun <E : Enum<E>> addEnm(
         fn: String,
@@ -339,8 +337,8 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
 
     /**
      * [LocalDateTime] field (TIMESTAMP without time zone): the wall-clock time, with no zone, read and written as it
-     * is to the microsecond. The insert cuts it to the microsecond, and to the digits of a column that keeps fewer
-     * (`TIMESTAMP(0)`: the second), and refuses a year outside 1 to 9999 ([DataGuard.timestamp], [DataGuard.cut]);
+     * is to the microsecond. [JsonQueryField.toColumn] cuts it to the microsecond and refuses a year outside 1 to 9999
+     * ([DataGuard.timestamp]), and a write cuts it to the digits of a column that keeps fewer ([DataGuard.cut]);
      * the JSON is the ISO form (`2026-01-15T09:30:00.000001`; H2's space before the time is accepted), read back
      * exactly.
      */
@@ -365,9 +363,9 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
     }
 
     /**
-     * [LocalTime] field (TIME): a time of day, with no date and no zone (opening hours). The insert cuts it to the
-     * microsecond, and to the digits of a column that keeps fewer ([DataGuard.time], [DataGuard.cut]), so the column
-     * never rounds it up to `24:00:00`; the JSON is the ISO form (`08:30:00`, `08:30:15.000001`), read back exactly
+     * [LocalTime] field (TIME): a time of day, with no date and no zone (opening hours). [JsonQueryField.toColumn]
+     * cuts it to the microsecond ([DataGuard.time]), and a write to the digits of a column that keeps fewer
+     * ([DataGuard.cut]), so the column never rounds it up to `24:00:00`; the JSON is the ISO form (`08:30:00`, `08:30:15.000001`), read back exactly
      * to the microsecond.
      */
     fun addTim(
@@ -767,58 +765,6 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
 
         override fun fields(): List<JsonQueryField<B, T>> = fieldList
 
-        override fun insert(bean: B, projection: B?, onConflictDoNothing: Boolean): Boolean {
-            val dsl = dsl()
-            val inserted = tables()(INSERTED_ALIAS)
-            val target = unaliased(inserted)
-            val identity = target.identity?.field?.name
-            val primaryKey = target.primaryKey?.fields.orEmpty().map { it.name }.toSet()
-            val columns = fields().filter { it.isColumnOf(inserted) }
-
-            // What goes into the INSERT: what the projection marks (without one, what has a value) and the given primary key.
-            // Never the identity: the database generates it. Two declarations of the same column: the first with a value wins.
-            val values = LinkedHashMap<Field<*>, Any?>()
-            for (field in columns) {
-                val name = field.column(inserted).name
-                if (name == identity) continue
-                val value = field.get(bean)
-                val wanted = if (projection != null) field.projected(projection) else value != null
-                if (!wanted && !(name in primaryKey && value != null)) continue
-                val column = target.field(name) ?: continue
-                if (values[column] != null) continue
-                values[column] = value?.let {
-                    // a moment or a time of day cut at the digits the column keeps, never rounded by the database
-                    // (23:59:59.7 into the next day in a TIMESTAMP(0)); a day or a wall-clock time bound as it is
-                    // (Zoneless): jOOQ's own binding passes it through the JVM's zone
-                    when (val written = DataGuard.cut(DSL.`val`(field.toColumn(it), column).value, column)) {
-                        is LocalDateTime, is LocalDate -> DSL.`val`(written, Zoneless.of(column))
-                        else -> written
-                    }
-                }
-            }
-
-            // Back to the bean goes every column, as the database holds it: column defaults, identity, triggers, and
-            // also what was written — a column keeps its own form of a value (a price at its scale, a date at its
-            // precision), and the bean would otherwise differ from the next read of the same row.
-            val readBack = newBean()
-            columns.forEach { it.mark(readBack) }
-
-            @Suppress("UNCHECKED_CAST")
-            val insert = (if (values.isEmpty()) dsl.insertInto(target).defaultValues() else dsl.insertInto(target).set(values as Map<Field<*>, *>))
-                .let { if (onConflictDoNothing) it.onConflictDoNothing() else it } as InsertReturningStep<*>
-            val ctx = QueryContext(dsl, ambient)
-            val row = projection(ctx, inserted, readBack)
-            val writtenKey = values.entries.filter { it.key.name in primaryKey }
-                .associate { (column, value) -> column.name to if (value is Param<*>) value.value else value }
-            val json = JsonDialect.of(dsl.dialect()).insertAndSelect(dsl, insert, inserted, INSERTED_ALIAS, row, writtenKey)
-                ?: return false
-            val stored = parseJson(json)
-            for (field in columns) {
-                field.set(bean, field.get(stored))
-            }
-            return true
-        }
-
         override fun select(prjBean: B?, whereClause: JsonWhereClause<T>): SelectQuery<Record1<String>> {
             if (prjBean != null) projectionCheck?.invoke(prjBean)
             val ctx = newContext()
@@ -1197,12 +1143,6 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
          * @throws IllegalStateException if the table declares no primary key, or if it is composite — a
          *         single-column `IN` cannot express it, and approximate SQL would silently return the wrong collection
          */
-        /** The alias of the inserted row, in the query that reads it back. */
-        private const val INSERTED_ALIAS = "inserted"
-
-        /** The table behind an aliased instance (the `INSERT` goes to the table, not the alias). */
-        private fun unaliased(table: Table<*>): Table<*> = (table as? org.jooq.impl.TableImpl<*>)?.`$aliased`() ?: table
-
         fun primaryKeyOf(table: Table<*>): Field<Any?> {
             val pk = table.primaryKey
             if (pk == null || pk.fields.isEmpty()) {

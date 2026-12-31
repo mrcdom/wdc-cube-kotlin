@@ -122,16 +122,6 @@ abstract class PersistenceParityTest(private val database: TestDatabase) {
         assertTrue(e.message!!.contains(CatalogAmbient::class.qualifiedName!!), e.message)
     }
 
-    @Test
-    fun insert_leavesAContextReadFieldOut() {
-        val bean = Title(id = 7, name = "Dusk", genre = "novel", city = "Santos")
-        assertTrue(query.insert(bean, Title(id = 0, name = "", genre = "", city = "")))
-        // the name is read in the query's context (the ambient's language): an expression, never written
-        val stored = dsl.select(TITLE.NAME, TITLE.GENRE).from(TITLE).where(TITLE.ID.eq(7L)).fetchOne()!!
-        assertNull(stored.value1())
-        assertEquals("novel", stored.value2())
-    }
-
     // :: Folded text and words
 
     private fun cities(criteria: TitleCriteria): List<String?> =

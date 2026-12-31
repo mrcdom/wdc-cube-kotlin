@@ -602,127 +602,15 @@ abstract class JsonQueryContractTest(private val database: TestDatabase) {
         }
     }
 
-    // :: insert by projection
-
-    private fun couponByCode(code: String): Coupon? =
-        library.couponQuery.fetchOne(null) { t, q -> q.where(t.CODE.eq(code)) }
-
-    @Test
-    fun insert_withoutProjection_writesWhatHasValue_andFillsDefaultsAndIdentity() {
-        val coupon = Coupon(code = "A1", label = "ignored")
-        assertTrue(library.couponQuery.insert(coupon))
-        assertNotNull(coupon.id, "the identity comes back")
-        assertEquals("NEW", coupon.status, "the column default comes back")
-        assertEquals(10.0, coupon.discount)
-        assertNull(coupon.created)
-        assertEquals("ignored", coupon.label, "the derived field is not a column: it neither goes in nor comes back")
-
-        val stored = couponByCode("A1")!!
-        assertEquals(coupon.id, stored.id)
-        assertEquals("A1:NEW", stored.label)
-    }
-
-    @Test
-    fun insert_withProjection_leftOutGetsTheDefault_markedNullIsWrittenNull() {
-        val coupon = Coupon(code = "P1", status = "USED", discount = null)
-        val projection = Coupon(code = "", discount = 0.0)
-        assertTrue(library.couponQuery.insert(coupon, projection))
-        assertEquals("NEW", coupon.status, "outside the projection: the column default, and the bean gets it")
-        assertNull(coupon.discount, "marked and null: writes NULL, not the default")
-        assertEquals("NEW", couponByCode("P1")!!.status)
-        assertNull(couponByCode("P1")!!.discount)
-    }
-
-    @Test
-    fun insert_failingOnAConstraint_leavesNoRow() {
-        // on H2, SELECT … FROM FINAL TABLE (INSERT …) would leave the row written; the dialect does not use that form
-        assertFailsWith<org.jooq.exception.DataAccessException> {
-            library.couponQuery.insert(Coupon(code = "F1", author = Author(id = 999L)))
-        }
-        assertNull(couponByCode("F1"))
-    }
-
-    @Test
-    fun insert_neverWritesTheIdentity() {
-        val coupon = Coupon(id = 999_999L, code = "I1")
-        assertTrue(library.couponQuery.insert(coupon))
-        assertTrue(coupon.id != 999_999L, "the identity belongs to the database: ${coupon.id}")
-        assertEquals(coupon.id, couponByCode("I1")!!.id)
-    }
-
-    @Test
-    fun insert_associationKey_andConvertedTypes() {
-        val created = Instant.parse("2025-03-04T05:06:07Z")
-        val coupon = Coupon(code = "K1", created = created, author = Author(id = 2L))
-        assertTrue(library.couponQuery.insert(coupon))
-        val stored = library.couponQuery.fetchOne(Coupon(code = "", created = Instant.DISTANT_PAST, author = Author(id = 0L))) { t, q ->
-            q.where(t.CODE.eq("K1"))
-        }!!
-        assertEquals(created, stored.created)
-        assertEquals(2L, stored.author?.id)
-    }
-
-    @Test
-    fun insert_leavesTheBeanAsTheColumnsKeepIt() {
-        // the column keeps two decimal places and microseconds: the bean says what a read of the row will say
-        val coupon = Coupon(code = "N1", discount = 2.676, created = Instant.parse("2025-03-04T05:06:07.123456789Z"))
-        assertTrue(library.couponQuery.insert(coupon))
-        assertEquals(2.68, coupon.discount)
-        assertEquals(Instant.parse("2025-03-04T05:06:07.123456Z"), coupon.created)
-
-        val stored = couponByCode("N1")!!
-        assertEquals(stored.discount, coupon.discount)
-        assertEquals(stored.created, coupon.created)
-    }
-
-    @Test
-    fun insert_missingAssociation_comesBackAsNothing() {
-        val coupon = Coupon(code = "K2")
-        assertTrue(library.couponQuery.insert(coupon))
-        assertNull(coupon.author)
-    }
-
-    @Test
-    fun insert_conflictOnThePrimaryKeyDiscarded_isFalse_andLeavesTheBeanAlone() {
-        val again = Book(id = 10L, title = "Other")
-        assertFalse(library.bookQuery.insert(again, onConflictDoNothing = true))
-        assertEquals("Other", again.title)
-        assertNull(again.price, "nothing comes back to the bean")
-        assertEquals("Dom Casmurro", bookById(10L)!!.title)
-    }
-
-    @Test
-    fun insert_withoutOnConflict_failsOnConflict() {
-        assertTrue(library.couponQuery.insert(Coupon(code = "C2")))
-        assertFailsWith<org.jooq.exception.DataAccessException> { library.couponQuery.insert(Coupon(code = "C2")) }
-    }
-
-    @Test
-    fun insert_everyScalarType_roundTrips() {
-        val published = Instant.parse("2023-07-08T09:10:11.123456Z")
-        val book = Book(
-            id = 99L, title = "New", price = 12.34, pages = 7, active = false, published = published,
-            released = java.time.LocalDate.of(2023, 7, 8), catalog = java.util.UUID(5L, 6L), cover = byteArrayOf(9, 8, 7),
-            kind = Kind.ESSAY, author = Author(id = 1L),
-        )
-        assertTrue(library.bookQuery.insert(book))
-        val stored = bookById(99L, library.bookQuery.newProjectionBean { it.author = Author(id = 0L) })!!
-        assertEquals("New", stored.title)
-        assertEquals(12.34, stored.price)
-        assertEquals(7, stored.pages)
-        assertEquals(false, stored.active)
-        assertEquals(published, stored.published)
-        assertEquals(java.time.LocalDate.of(2023, 7, 8), stored.released)
-        assertEquals(java.util.UUID(5L, 6L), stored.catalog)
-        assertContentEquals(byteArrayOf(9, 8, 7), stored.cover)
-        assertEquals(Kind.ESSAY, stored.kind)
-        assertEquals(1L, stored.author?.id)
-    }
+    // :: The mapping's fields, for a tool of its own
 
     @Test
     fun fields_markAndToColumn_buildAnUpdateOfTheMarkedColumns() {
         val coupon = Coupon(code = "U1", status = "OPEN", discount = 1.5, created = Instant.parse("2025-01-01T00:00:00Z"))
-        assertTrue(library.couponQuery.insert(coupon))
+        coupon.id = dsl.insertInto(COUPON)
+            .set(COUPON.CODE, coupon.code).set(COUPON.STATUS, coupon.status).set(COUPON.DISCOUNT, BigDecimal("1.50"))
+            .set(COUPON.CREATED, java.time.LocalDateTime.of(2025, 1, 1, 0, 0))
+            .returning(COUPON.ID).fetchOne()!!.get(COUPON.ID)
         val projection = Coupon()
         val fields = library.couponQuery.fields()
         fields.filter { it.name in setOf("discount", "created", "author.id") }.forEach { it.mark(projection) }
@@ -761,17 +649,6 @@ abstract class JsonQueryContractTest(private val database: TestDatabase) {
 class H2JsonQueryTest : JsonQueryContractTest(TestDatabase.h2())
 
 class PostgresJsonQueryTest : JsonQueryContractTest(TestDatabase.postgres()) {
-
-    @Test
-    fun insert_conflictOnAUniqueColumnDiscarded_isFalse() {
-        // on H2 jOOQ emulates ON CONFLICT DO NOTHING with a MERGE by the primary key, which does not see CODE's UNIQUE
-        assertTrue(library.couponQuery.insert(Coupon(code = "C1")))
-        val again = Coupon(code = "C1")
-        assertFalse(library.couponQuery.insert(again, onConflictDoNothing = true))
-        assertNull(again.id)
-        assertNull(again.status)
-        assertEquals(1, dsl.fetchCount(COUPON, COUPON.CODE.eq("C1")))
-    }
 
     @Test
     fun runsAgainstARealPostgres() {

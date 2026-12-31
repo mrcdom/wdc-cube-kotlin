@@ -5,7 +5,6 @@ import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
 import org.jooq.Table
-import org.jooq.impl.DSL
 
 /**
  * The columns of one `update(newBean, oldBean, projection)`, each set only when its field changed, and the `UPDATE`
@@ -14,7 +13,8 @@ import org.jooq.impl.DSL
  * A field changed when the [projection] marks it (a non-null value there) and, when there is an [oldBean], its new
  * value differs from the old one (an array by content). Without [oldBean], every field the projection marks is written,
  * even a `null`, which clears the column: a repository that takes neither a projection nor an old state passes the
- * empty entity as [oldBean], so that only the fields with a value go in, as in an insert.
+ * empty entity as [oldBean], so that only the fields with a value go in, as in an insert. [NewColumns] is its sibling,
+ * the list of an insert's columns.
  *
  * A repository's update is the list of its columns, one call each, with no `if` per column and no flag of its own:
  *
@@ -36,7 +36,8 @@ import org.jooq.impl.DSL
  *
  * A value is bound with its column's type, a day or a wall-clock time as it is ([Zoneless]) even when the column was
  * declared with jOOQ's own types, and a moment or a time of day cut at the digits its column keeps ([DataGuard.cut]):
- * `23:59:59.7` set in a `TIMESTAMP(0)` is written `23:59:59`, never rounded into the next day. An expression is set apart, by [putExpression], so no value is taken for one. The
+ * `23:59:59.7` set in a `TIMESTAMP(0)` is written `23:59:59`, never rounded into the next day; bytes are bound by
+ * `setBytes` ([WrittenValue.BYTES]). An expression is set apart, by [putExpression], so no value is taken for one. The
  * statement goes through the `DSLContext`'s listeners like any other, the [DataGuard] among them.
  *
  * @param E the entity
@@ -143,11 +144,8 @@ class ChangedColumns<E : Any>(
         return dsl.update(table).set(values).where(where).execute() > 0
     }
 
-    /**
-     * [value] as a bind value of [column]'s type, cut at the digits the column keeps ([DataGuard.cut]); a day or a
-     * wall-clock time bound as it is ([Zoneless]).
-     */
-    private fun <C> bound(column: Field<C>, value: C): Field<C> = DSL.`val`(DataGuard.cut(value, column), Zoneless.of(column))
+    /** [value] as a bind value of [column] ([WrittenValue]). */
+    private fun <C> bound(column: Field<C>, value: C): Field<C> = WrittenValue.of(column, value)
 
     /**
      * Equality of two field values; an array of any type (bytes of an image, a list of codes) by content, nested ones

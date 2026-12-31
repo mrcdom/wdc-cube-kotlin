@@ -9,6 +9,7 @@ import br.com.wdc.framework.jooq.CriterionTranslator
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
 import br.com.wdc.framework.jooq.JsonQuery
 import br.com.wdc.framework.jooq.JsonQueryBuilder
+import br.com.wdc.framework.jooq.NewColumns
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.framework.domain.security.LoginKey
 import br.com.wdc.store.domain.user.User
@@ -41,8 +42,10 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
     }
 
     /**
-     * The columns a login is written in: the login as it is typed, and its key — which goes wherever the login goes:
-     * it is what keeps the login one user's, and what a sign-in finds.
+     * The columns a login is written in, by an insert and an update alike: the login as it is typed, and its key
+     * ([LoginKey]) — which goes wherever the login goes and is never read into a user: it is what keeps the login one
+     * user's, and what a sign-in finds. The database keeps the key unique: a login that is another user's, however it
+     * is typed, is refused there (a value that is already taken).
      */
     private fun loginColumns(userName: String?): Map<Field<*>, Any?> {
         requireLoginThatSignsIn(userName)
@@ -50,11 +53,16 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
     }
 
     override suspend fun insert(bean: User, projection: User?): Boolean {
-        if (projection == null || projection.password != null) bean.password?.let(::requireVerifier)
-        requireLoginThatSignsIn(bean.userName)
+        val dsl = dsl()
         // the given id is kept (the demo data load writes fixed ids)
-        if (bean.id == null) bean.id = dsl().nextval(SQ_USER)
-        return INSERT.insert(bean, projection)
+        val id = bean.id ?: dsl.nextval(SQ_USER).also { bean.id = it }
+        return NewColumns(dsl, EN_USER, bean, projection)
+            .put(EN_USER.ID, id)
+            .setAll(User::userName, ::loginColumns)
+            .set(EN_USER.PASSWORD, User::password) { it?.also(::requireVerifier) }
+            .set(EN_USER.NAME, User::name)
+            .set(EN_USER.ROLES, User::roles)
+            .execute() > 0
     }
 
     override suspend fun update(newBean: User, oldBean: User?, projection: User?): Boolean {
@@ -138,7 +146,7 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
     }
 
     companion object {
-        private fun mapping(): JsonQueryBuilder<User, EnUser> = JsonQueryBuilder<User, EnUser>()
+        val QUERY: JsonQuery<User, EnUser> = JsonQueryBuilder<User, EnUser>()
             .setAlias("u")
             .setBeanFactory(::User)
             .setTableFactory { alias -> EN_USER.`as`(alias) }
@@ -149,16 +157,6 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
             .addStr("password", { it.password }, { b, v -> b.password = v }, { it.PASSWORD })
             .addStr("name", { it.name }, { b, v -> b.name = v }, { it.NAME })
             .addStr("roles", { it.roles }, { b, v -> b.roles = v }, { it.ROLES })
-
-        val QUERY: JsonQuery<User, EnUser> = mapping().build()
-
-        /**
-         * The mapping an insert goes through: [QUERY] and the login's key ([LoginKey]), worked out from the login —
-         * written whenever the login is, and never read into a user. The database keeps the key unique: a login that
-         * is another user's, however it is typed, is refused there (a value that is already taken).
-         */
-        private val INSERT: JsonQuery<User, EnUser> = mapping()
-            .addStr("userNameKey", { user -> user.userName?.let(LoginKey::of) }, { _, _ -> }, { it.USERNAME_KEY })
             .build()
 
         /**

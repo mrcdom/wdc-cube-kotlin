@@ -1,7 +1,7 @@
 # 0170. The review of the deviations, in the persistence and the texts
 
 - **Date:** 2026-12-30
-- **Status:** Accepted. Amends [0113](0113-small-choices-settled-by-the-better-form.md) (a delete of products removes the rows it read) and [0158](0158-an-update-sets-the-columns-whose-fields-changed.md) (`setIf`, and a change seen by `deepEquals`).
+- **Status:** Accepted. Amends [0113](0113-small-choices-settled-by-the-better-form.md) (a delete of products removes the rows it read) and [0158](0158-an-update-sets-the-columns-whose-fields-changed.md) (`setIf`, and a change seen by `deepEquals`). Amended by [0177](0177-an-insert-writes-the-fields-it-carries.md): the inserts no longer go through the mapping; the product and the item take their price back through `RETURNING`, the purchase its date as written, and `insertForCheckout` shares the purchase's list of columns.
 
 ## Context
 

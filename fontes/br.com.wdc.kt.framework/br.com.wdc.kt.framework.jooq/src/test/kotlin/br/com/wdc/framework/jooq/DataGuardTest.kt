@@ -26,8 +26,8 @@ import org.jooq.impl.DefaultConfiguration
 import org.jooq.impl.SQLDataType
 
 /**
- * What [DataGuard] refuses and how it names it — by itself, on a statement that goes through jOOQ, and on the insert
- * by projection of H2, which runs straight on JDBC and applies the guard by hand.
+ * What [DataGuard] refuses and how it names it — by itself, and on a statement that goes through jOOQ. An insert
+ * through [NewColumns] goes through it as any other statement ([NewColumnsTest]).
  */
 class DataGuardTest {
 
@@ -260,30 +260,5 @@ class DataGuardTest {
             .withTitle { it.containing("😀") }
         val found = library.bookQuery.fetchToList(null) { t, q -> q.where(Library.bookConditions(t, fine)) }
         assertEquals(emptyList(), found)
-    }
-
-    // :: Past jOOQ: the insert by projection, on H2
-
-    @Test
-    fun anInsertByProjection_ofAGuardedContext_isRefusedBeforeItRuns_orHasItsFailureNamed() {
-        assertTrue(library.couponQuery.insert(Coupon(code = "D1")))
-
-        // the code is unique
-        assertFailsWith<ConstraintViolationException> { library.couponQuery.insert(Coupon(code = "D1")) }
-        // an author that does not exist
-        assertFailsWith<ConstraintViolationException> {
-            val orphan = Coupon(
-                code = "D2",
-                author = Author(id = 999L),
-            )
-            library.couponQuery.insert(orphan)
-        }
-        // a code longer than the column
-        val tooLong = assertFailsWith<InvalidRequestException> { library.couponQuery.insert(Coupon(code = "x".repeat(21))) }
-        assertFalse(tooLong is ConstraintViolationException, "$tooLong")
-        // half of a pair
-        assertFailsWith<InvalidRequestException> { library.couponQuery.insert(Coupon(code = "half \uD83D")) }
-
-        assertEquals(1, plain.fetchCount(COUPON), "only the first went in")
     }
 }

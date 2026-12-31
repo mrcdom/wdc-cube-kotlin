@@ -1,7 +1,7 @@
 # 0158. An update sets the columns whose fields changed, in a list with no condition per column
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amended by [0167](0167-a-day-and-a-wall-clock-time-bind-with-no-zone-by-the-columns-type.md) (a conversion receives null; `putExpression`); amended by [0170](0170-the-review-of-the-deviations-in-the-persistence-and-the-texts.md) (`setIf(column, field, accepts[, convert])`, of which `setIfNotNull` is the common case; a change is seen by `deepEquals`)
+- **Status:** Accepted; amended by [0167](0167-a-day-and-a-wall-clock-time-bind-with-no-zone-by-the-columns-type.md) (a conversion receives null; `putExpression`); amended by [0170](0170-the-review-of-the-deviations-in-the-persistence-and-the-texts.md) (`setIf(column, field, accepts[, convert])`, of which `setIfNotNull` is the common case; a change is seen by `deepEquals`); amended by [0177](0177-an-insert-writes-the-fields-it-carries.md) (`NewColumns`, the insert's list of columns, beside it; bytes bound by `setBytes`)
 
 ## Context
 

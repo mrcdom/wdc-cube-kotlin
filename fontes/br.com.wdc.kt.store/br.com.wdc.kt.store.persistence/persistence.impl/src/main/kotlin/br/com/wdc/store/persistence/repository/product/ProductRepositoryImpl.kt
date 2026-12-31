@@ -10,6 +10,7 @@ import br.com.wdc.framework.jooq.DataGuard
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
 import br.com.wdc.framework.jooq.JsonQuery
 import br.com.wdc.framework.jooq.JsonQueryBuilder
+import br.com.wdc.framework.jooq.NewColumns
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.product.ProductCriteria
 import br.com.wdc.store.domain.product.ProductCriteria.OrderBy
@@ -27,11 +28,26 @@ import org.jooq.impl.DSL
 class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
 
     override suspend fun insert(bean: Product, projection: Product?): Boolean {
-        if (bean.image?.isEmpty() == true) bean.image = null // an empty image is no image
+        val dsl = dsl()
         // the given id is kept (the demo data load writes fixed ids)
-        if (bean.id == null) bean.id = dsl().nextval(SQ_PRODUCT)
+        val id = bean.id ?: dsl.nextval(SQ_PRODUCT).also { bean.id = it }
+        // the bean keeps what is recorded: an empty image is no image, and the description is the one sanitized
+        if (bean.image?.isEmpty() == true) bean.image = null
         bean.description = ProductDescriptions.sanitized(bean.description)
-        return QUERY.insert(bean, projection)
+
+        // the price as the column keeps it (2.675 is recorded as 2.68), so the bean holds what a fetch reads; like
+        // every write, in a transaction (see PurchaseItemRepositoryImpl.insertRow on RETURNING in H2)
+        val inserted = NewColumns(dsl, EN_PRODUCT, bean, projection)
+            .put(EN_PRODUCT.ID, id)
+            .set(EN_PRODUCT.NAME, Product::name)
+            .set(EN_PRODUCT.PRICE, Product::price) { it?.let(DataGuard::decimal) }
+            .set(EN_PRODUCT.DESCRIPTION, Product::description)
+            .set(EN_PRODUCT.IMAGE, Product::image)
+            .insert()
+            .returning(EN_PRODUCT.PRICE)
+            .fetchOne() ?: return false
+        bean.price = inserted.get(EN_PRODUCT.PRICE)?.toDouble()
+        return true
     }
 
     override suspend fun update(newBean: Product, oldBean: Product?, projection: Product?): Boolean {

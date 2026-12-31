@@ -31,8 +31,8 @@ import org.jooq.impl.SQLDataType
  * class, which take no zone, on H2 and on PostgreSQL alike.
  *
  * `GenerateJooqSchema` gives every `DATE` and `TIMESTAMP` column these types, so whatever uses a generated column binds
- * through them: an insert, an update, [ChangedColumns], a criterion, a condition written by hand. The mapping's insert,
- * [ChangedColumns], [CriterionTranslator] and an aggregate take a column made another way through [of]; a value with
+ * through them: an insert, an update, a criterion, a condition written by hand. [NewColumns], [ChangedColumns],
+ * [CriterionTranslator] and an aggregate take a column made another way through [of]; a value with
  * no column (`DSL.val(at)`) binds through jOOQ's own unless it is made with [value]
  * (`t.CATALOGUED.eq(Zoneless.value(at))`).
  */

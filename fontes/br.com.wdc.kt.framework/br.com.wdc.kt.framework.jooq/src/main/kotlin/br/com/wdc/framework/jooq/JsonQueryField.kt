@@ -5,10 +5,10 @@ import org.jooq.Table
 import org.jooq.TableField
 
 /**
- * A mapping field, as [JsonQueryBuilder] knows it: the name, the column, how to read and write it on the bean. It is
- * what [JsonQuery.insert] uses to build the `INSERT` without the repository repeating the mapping, and what a repository
- * uses to build its own writes (an `UPDATE` by the columns the projection marks, for example): [projected] says whether
- * the field was requested, [mark] requests it on a projection bean and [toColumn] gives the value in the column type.
+ * A mapping field, as [JsonQueryBuilder] knows it: the name, the column, how to read and write it on the bean. What a
+ * tool over the mapping uses: [projected] says whether the field was requested, [mark] requests it on a projection bean
+ * and [toColumn] gives the value in the column type. A repository writes its columns by name, through [NewColumns] and
+ * [ChangedColumns].
  *
  * Associations declared with a key (`addBeanField(…, key = …)`) appear once per key part, named
  * `association.part` (`author.id`) and with the foreign key column of **this** table. Collections are left out.

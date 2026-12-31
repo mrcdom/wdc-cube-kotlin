@@ -122,25 +122,6 @@ interface JsonQuery<B : Any, T : Table<*>> {
      */
     fun fields(): List<JsonQueryField<B, T>>
 
-    /**
-     * Inserts [bean] and completes it with what the database filled in, in a single round trip.
-     *
-     * The `INSERT` takes the fields that are table columns (not the derived ones) and that [projection] marks;
-     * without a projection, those with a value in the bean. A field whose column is read in the query's context
-     * (`{ t, ctx -> … }`) is an expression, not a column, and is never written: a mapping that makes the column of a
-     * required field context-read (`NAME` picked by the language) stops writing it, and an insert of a `NOT NULL`
-     * column without a default then fails. A field left out gets the column default. A given
-     * primary key always goes in; the identity column never does. Then every column comes back to the bean through
-     * the same mapping as the fetch: the identity, the defaults, what a trigger changed, and what was written, in the
-     * form the column keeps it (a number at the column's scale, a date at its precision) — the bean equals the next
-     * read of the row. What comes back null is not written to the bean (the mapping setters take no null).
-     *
-     * @param onConflictDoNothing discards the conflicting row (`ON CONFLICT DO NOTHING`) instead of failing. On H2
-     *   jOOQ emulates it with a `MERGE` by the primary key: there, only a primary key conflict is discarded
-     * @return `true` if the row went in; `false` if the conflict discarded it, and then the bean stays as it was
-     */
-    fun insert(bean: B, projection: B? = null, onConflictDoNothing: Boolean = false): Boolean
-
     /** Reads a bean from a JSON text. */
     fun parseJson(json: String): B
 

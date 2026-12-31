@@ -109,7 +109,6 @@ public final class br/com/wdc/framework/jooq/JsonChildQueryBuilder {
 public abstract interface class br/com/wdc/framework/jooq/JsonDialect {
 	public static final field Companion Lbr/com/wdc/framework/jooq/JsonDialect$Companion;
 	public fun initialize (Ljava/sql/Connection;)V
-	public fun insertAndSelect (Lorg/jooq/DSLContext;Lorg/jooq/InsertReturningStep;Lorg/jooq/Table;Ljava/lang/String;Lorg/jooq/Field;Ljava/util/Map;)Ljava/lang/String;
 	public abstract fun jsonArrayAgg (Lorg/jooq/Field;)Lorg/jooq/Field;
 	public fun jsonArrayAgg (Lorg/jooq/Field;Ljava/util/List;)Lorg/jooq/Field;
 	public abstract fun jsonObject (Ljava/util/List;)Lorg/jooq/Field;
@@ -123,7 +122,6 @@ public final class br/com/wdc/framework/jooq/JsonDialect$Companion {
 
 public final class br/com/wdc/framework/jooq/JsonDialect$DefaultImpls {
 	public static fun initialize (Lbr/com/wdc/framework/jooq/JsonDialect;Ljava/sql/Connection;)V
-	public static fun insertAndSelect (Lbr/com/wdc/framework/jooq/JsonDialect;Lorg/jooq/DSLContext;Lorg/jooq/InsertReturningStep;Lorg/jooq/Table;Ljava/lang/String;Lorg/jooq/Field;Ljava/util/Map;)Ljava/lang/String;
 	public static fun jsonArrayAgg (Lbr/com/wdc/framework/jooq/JsonDialect;Lorg/jooq/Field;Ljava/util/List;)Lorg/jooq/Field;
 	public static fun supportsCorrelatedDerivedTable (Lbr/com/wdc/framework/jooq/JsonDialect;)Z
 	public static fun supportsOrderedAggregation (Lbr/com/wdc/framework/jooq/JsonDialect;)Z
@@ -188,8 +186,6 @@ public abstract interface class br/com/wdc/framework/jooq/JsonQuery {
 	public abstract fun fields ()Ljava/util/List;
 	public abstract fun getAmbient ()Lbr/com/wdc/framework/domain/repository/QueryAmbient;
 	public abstract fun hasOrdering ()Z
-	public abstract fun insert (Ljava/lang/Object;Ljava/lang/Object;Z)Z
-	public static synthetic fun insert$default (Lbr/com/wdc/framework/jooq/JsonQuery;Ljava/lang/Object;Ljava/lang/Object;ZILjava/lang/Object;)Z
 	public abstract fun newBean ()Ljava/lang/Object;
 	public abstract fun newContext ()Lbr/com/wdc/framework/jooq/QueryContext;
 	public abstract fun newProjectionBean (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
@@ -210,7 +206,6 @@ public abstract interface class br/com/wdc/framework/jooq/JsonQuery {
 
 public final class br/com/wdc/framework/jooq/JsonQuery$DefaultImpls {
 	public static synthetic fun fetchAndCount$default (Lbr/com/wdc/framework/jooq/JsonQuery;Ljava/lang/Object;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;IIILjava/lang/Object;)Lbr/com/wdc/framework/domain/pagination/Counted;
-	public static synthetic fun insert$default (Lbr/com/wdc/framework/jooq/JsonQuery;Ljava/lang/Object;Ljava/lang/Object;ZILjava/lang/Object;)Z
 	public static synthetic fun newProjectionBean$default (Lbr/com/wdc/framework/jooq/JsonQuery;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/Object;
 	public static fun orderingOf (Lbr/com/wdc/framework/jooq/JsonQuery;Lorg/jooq/Table;Ljava/lang/Object;)Ljava/util/List;
 }
@@ -323,6 +318,20 @@ public final class br/com/wdc/framework/jooq/Measure$Function : java/lang/Enum {
 	public static fun values ()[Lbr/com/wdc/framework/jooq/Measure$Function;
 }
 
+public final class br/com/wdc/framework/jooq/NewColumns {
+	public fun <init> (Lorg/jooq/DSLContext;Lorg/jooq/Table;Ljava/lang/Object;Ljava/lang/Object;)V
+	public final fun carries (Lkotlin/jvm/functions/Function1;)Z
+	public final fun execute ()I
+	public final fun insert ()Lorg/jooq/InsertSetMoreStep;
+	public final fun marks (Lkotlin/jvm/functions/Function1;)Z
+	public final fun put (Lorg/jooq/Field;Ljava/lang/Object;)Lbr/com/wdc/framework/jooq/NewColumns;
+	public final fun putExpression (Lorg/jooq/Field;Lorg/jooq/Field;)Lbr/com/wdc/framework/jooq/NewColumns;
+	public final fun set (Lorg/jooq/Field;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/jooq/NewColumns;
+	public final fun set (Lorg/jooq/Field;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/jooq/NewColumns;
+	public final fun setAll (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/jooq/NewColumns;
+	public final fun setNull (Lorg/jooq/Field;)Lbr/com/wdc/framework/jooq/NewColumns;
+}
+
 public final class br/com/wdc/framework/jooq/QueryContext {
 	public fun <init> (Lorg/jooq/DSLContext;Lbr/com/wdc/framework/domain/repository/QueryAmbient;)V
 	public synthetic fun <init> (Lorg/jooq/DSLContext;Lbr/com/wdc/framework/domain/repository/QueryAmbient;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -393,7 +402,6 @@ public final class br/com/wdc/framework/jooq/Zoneless$WallClockBinding : br/com/
 public final class br/com/wdc/framework/jooq/dialect/H2JsonDialect : br/com/wdc/framework/jooq/JsonDialect {
 	public static final field INSTANCE Lbr/com/wdc/framework/jooq/dialect/H2JsonDialect;
 	public fun initialize (Ljava/sql/Connection;)V
-	public fun insertAndSelect (Lorg/jooq/DSLContext;Lorg/jooq/InsertReturningStep;Lorg/jooq/Table;Ljava/lang/String;Lorg/jooq/Field;Ljava/util/Map;)Ljava/lang/String;
 	public fun jsonArrayAgg (Lorg/jooq/Field;)Lorg/jooq/Field;
 	public fun jsonArrayAgg (Lorg/jooq/Field;Ljava/util/List;)Lorg/jooq/Field;
 	public fun jsonObject (Ljava/util/List;)Lorg/jooq/Field;
@@ -405,7 +413,6 @@ public final class br/com/wdc/framework/jooq/dialect/H2JsonDialect : br/com/wdc/
 public final class br/com/wdc/framework/jooq/dialect/PostgresJsonDialect : br/com/wdc/framework/jooq/JsonDialect {
 	public static final field INSTANCE Lbr/com/wdc/framework/jooq/dialect/PostgresJsonDialect;
 	public fun initialize (Ljava/sql/Connection;)V
-	public fun insertAndSelect (Lorg/jooq/DSLContext;Lorg/jooq/InsertReturningStep;Lorg/jooq/Table;Ljava/lang/String;Lorg/jooq/Field;Ljava/util/Map;)Ljava/lang/String;
 	public fun jsonArrayAgg (Lorg/jooq/Field;)Lorg/jooq/Field;
 	public fun jsonArrayAgg (Lorg/jooq/Field;Ljava/util/List;)Lorg/jooq/Field;
 	public fun jsonObject (Ljava/util/List;)Lorg/jooq/Field;

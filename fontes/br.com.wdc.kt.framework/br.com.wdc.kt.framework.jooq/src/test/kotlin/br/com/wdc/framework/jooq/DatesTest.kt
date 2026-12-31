@@ -198,21 +198,32 @@ abstract class DatesTest(private val database: TestDatabase) {
             id = 7, name = "Noon", released = day, catalogued = day.atTime(23, 59, 59, 999_999_000),
             signing = LocalTime.of(0, 0, 0, 1_000),
         )
-        query.insert(bean, Title(id = 0, released = day, catalogued = LocalDateTime.MIN, signing = LocalTime.MIN))
+        insert(bean, Title(released = day, catalogued = LocalDateTime.MIN, signing = LocalTime.MIN))
         val read = query.fetchToList(null) { t, q -> q.where(t.ID.eq(7L)) }.single()
         assertEquals(day, read.released)
         assertEquals(day.atTime(23, 59, 59, 999_999_000), read.catalogued)
         assertEquals(LocalTime.of(0, 0, 0, 1_000), read.signing)
     }
 
-    // :: What the insert writes
+    // :: What an insert writes
+
+    /** A title's insert, as its repository would list it, through the guard ([guarded]). */
+    private fun insert(bean: Title, projection: Title?) = NewColumns(guarded, TITLE, bean, projection)
+        .put(TITLE.ID, bean.id)
+        .set(TITLE.NAME, Title::name)
+        .set(TITLE.RELEASED, Title::released)
+        .set(TITLE.CATALOGUED, Title::catalogued)
+        .set(TITLE.SIGNING, Title::signing)
+        // an instant kept in UTC, as the mapping's addUtc reads it
+        .set(TITLE.STOCKED, Title::stocked) { it?.withOffsetSameInstant(ZoneOffset.UTC)?.toLocalDateTime() }
+        .execute()
 
     private fun insertAndRead(bean: Title, projection: Title): Title {
-        query.insert(bean, projection)
+        insert(bean, projection)
         return query.fetchToList(null) { t, q -> q.where(t.ID.eq(bean.id)) }.single()
     }
 
-    private val dated = Title(id = 0, catalogued = LocalDateTime.MIN, signing = LocalTime.MIN)
+    private val dated = Title(catalogued = LocalDateTime.MIN, signing = LocalTime.MIN)
 
     @Test
     fun anInsert_cutsToTheMicrosecond_neverRoundingUp() {
@@ -244,7 +255,7 @@ abstract class DatesTest(private val database: TestDatabase) {
     fun anInsert_refusesAYearOutOfOneTo9999() {
         for (year in listOf(0, 10_000)) {
             val e = assertFailsWith<InvalidRequestException> {
-                query.insert(Title(id = 10, catalogued = LocalDateTime.of(year, 1, 1, 0, 0)), dated)
+                insert(Title(id = 10, catalogued = LocalDateTime.of(year, 1, 1, 0, 0)), dated)
             }
             assertTrue(e.message!!.contains("out of the years 1 to 9999"), e.message)
         }
@@ -301,17 +312,18 @@ abstract class DatesTest(private val database: TestDatabase) {
     }
 
     @Test
-    fun theMappingsInsert_cutsAMomentAndATimeAtTheirColumnsDigits_neverRoundingIntoTheNextDay() {
-        // on H2, past jOOQ (straight JDBC), with the guard applied by hand
+    fun newColumns_cutsAMomentAndATimeAtTheirColumnsDigits_neverRoundingIntoTheNextDay() {
         val visit = Visit(id = 2, arrived = lastSecond, closes = LocalTime.MAX)
-        assertTrue(Catalog { guarded }.visitQuery.insert(visit))
+        val inserted = NewColumns(guarded, VISIT, visit, null)
+            .put(VISIT.ID, visit.id)
+            .set(VISIT.ARRIVED, Visit::arrived)
+            .set(VISIT.CLOSES, Visit::closes)
+            .execute()
+        assertEquals(1, inserted)
 
         val row = visitRead(2)
         assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59), row.value1(), "the same day, at its last second")
         assertEquals(LocalTime.of(23, 59, 59, 999_000_000), row.value2())
-        // the bean reads back what the row holds
-        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59), visit.arrived)
-        assertEquals(LocalTime.of(23, 59, 59, 999_000_000), visit.closes)
         // what was asked to be written is not what the row holds: a comparison with it does not find the row
         assertEquals(0, guarded.fetchCount(VISIT, VISIT.ARRIVED.eq(lastSecond)))
         assertEquals(1, guarded.fetchCount(VISIT, VISIT.ARRIVED.eq(LocalDateTime.of(2026, 12, 30, 23, 59, 59))))
@@ -334,7 +346,7 @@ abstract class DatesTest(private val database: TestDatabase) {
     fun theFirstDay_isWrittenAndReadAsItIs() {
         // counted in the Julian calendar, as java.sql.Date counts it, 0001-01-01 would come back as 0000-12-29
         val first = LocalDate.of(1, 1, 1)
-        val read = insertAndRead(Title(id = 13, released = first), Title(id = 0, released = LocalDate.MIN))
+        val read = insertAndRead(Title(id = 13, released = first), Title(released = LocalDate.MIN))
         assertEquals(first, read.released)
         assertEquals(first, fixture.dsl.select(TITLE.RELEASED).from(TITLE).where(TITLE.ID.eq(13L)).fetchOne()!!.value1())
 
@@ -352,7 +364,12 @@ abstract class DatesTest(private val database: TestDatabase) {
     fun aTableDeclaredByHand_writesAndReadsItsDatesAsTheyAre() = inBerlin {
         val byHand = fixture.catalog.byHandQuery
         val first = LocalDate.of(1, 1, 1)
-        byHand.insert(Title(id = 14, released = first, catalogued = BERLIN_GAP), null)
+        val bean = Title(id = 14, released = first, catalogued = BERLIN_GAP)
+        NewColumns(guarded, TITLE_BY_HAND, bean, null)
+            .put(TITLE_BY_HAND.ID, bean.id)
+            .set(TITLE_BY_HAND.RELEASED, Title::released)
+            .set(TITLE_BY_HAND.CATALOGUED, Title::catalogued)
+            .execute()
         val read = byHand.fetchToList(null) { t, q -> q.where(t.ID.eq(14L)) }.single()
         assertEquals(first, read.released)
         assertEquals(BERLIN_GAP, read.catalogued)
@@ -385,10 +402,10 @@ abstract class DatesTest(private val database: TestDatabase) {
     // :: An instant kept in UTC, and a relation keyed by a day and a time
 
     @Test
-    fun addUtc_writesTheInstantInUtc_andReadsItBackInUtc() {
+    fun addUtc_readsBackInUtc_anInstantWrittenInUtc() {
         val dated = fixture.catalog.datedQuery
         val atNoonInSaoPaulo = OffsetDateTime.of(2026, 1, 15, 12, 0, 0, 0, ZoneOffset.ofHours(-3))
-        dated.insert(Title(id = 12, stocked = atNoonInSaoPaulo), Title(id = 0, stocked = OffsetDateTime.MIN))
+        insert(Title(id = 12, stocked = atNoonInSaoPaulo), Title(stocked = OffsetDateTime.MIN))
         val column = fixture.dsl.select(TITLE.STOCKED).from(TITLE).where(TITLE.ID.eq(12L)).fetchOne()!!.value1()
         assertEquals(LocalDateTime.of(2026, 1, 15, 15, 0), column)
         val read = dated.fetchToList(null) { t, q -> q.where(t.ID.eq(12L)) }.single()

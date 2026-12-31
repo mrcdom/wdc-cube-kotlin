@@ -1,7 +1,6 @@
 package br.com.wdc.store.persistence.repository.purchase
 
 import br.com.wdc.framework.domain.pagination.Counted
-import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.domain.exception.ConstraintViolationException
 import br.com.wdc.framework.domain.exception.InvalidRequestException
@@ -11,6 +10,7 @@ import br.com.wdc.framework.jooq.DataGuard
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
 import br.com.wdc.framework.jooq.JsonQuery
 import br.com.wdc.framework.jooq.JsonQueryBuilder
+import br.com.wdc.framework.jooq.NewColumns
 import br.com.wdc.store.domain.model.PlatformDateTime
 import br.com.wdc.store.domain.purchase.Purchase
 import br.com.wdc.store.domain.purchase.PurchaseCriteria
@@ -35,26 +35,9 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
 
     /**
      * Inserts the purchase and, if it went in, the items it carries (each with the item's default projection). A
-     * purchase without a date is dated now, when it is recorded: the date written goes into the projection too. The
-     * mapping's insert reads the row back, so the bean carries the date as the column keeps it (cut to the
-     * microsecond), as a read of the row would give it, the same as [insertForCheckout].
+     * purchase without a date is dated now, when it is recorded.
      */
-    override suspend fun insert(bean: Purchase, projection: Purchase?): Boolean {
-        if (bean.id == null) bean.id = dsl().nextval(SQ_PURCHASE)
-        if (bean.buyDate == null) {
-            bean.buyDate = Clock.System.now()
-            projection?.buyDate = PV.instant
-        }
-        val inserted = QUERY.insert(bean, projection)
-
-        if (inserted) {
-            bean.items?.forEach { item ->
-                item.purchase = bean
-                PurchaseItemRepositoryImpl.insertRow(item)
-            }
-        }
-        return inserted
-    }
+    override suspend fun insert(bean: Purchase, projection: Purchase?): Boolean = insertUnder(bean, projection, null)
 
     override suspend fun idOfCheckout(userId: Long, checkoutId: String): Long? =
         dsl().select(EN_PURCHASE.ID).from(EN_PURCHASE)
@@ -68,33 +51,48 @@ class PurchaseRepositoryImpl : BaseRepositoryImpl(), PurchaseRepository {
      */
     override suspend fun insertForCheckout(purchase: Purchase, checkoutId: String): Long {
         val userId = purchase.user?.id ?: throw InvalidRequestException("a purchase for a checkout without its user")
+        if (insertUnder(purchase, null, checkoutId)) return checkNotNull(purchase.id)
+        return idOfCheckout(userId, checkoutId) ?: error("The checkout $checkoutId conflicted, and no purchase of the user has it")
+    }
+
+    /**
+     * Inserts the purchase and its items; with a [checkoutId], under it, and only when no purchase of the user has it:
+     * a conflict on the checkout records nothing. The date is the purchase's own, or now; it is written whatever the
+     * projection says, since a purchase is dated when it is recorded, and the bean carries it as the column keeps it
+     * (to the microsecond), as a read of the row would give it.
+     *
+     * @return whether the purchase was recorded
+     */
+    private fun insertUnder(purchase: Purchase, projection: Purchase?, checkoutId: String?): Boolean {
         val dsl = dsl()
         val id = purchase.id ?: dsl.nextval(SQ_PURCHASE).also { purchase.id = it }
         val buyDate = toColumn(purchase.buyDate ?: Clock.System.now())
-        // the bean carries the instant as the column keeps it (to the microsecond), as a read of the row would give it
         purchase.buyDate = fromColumn(buyDate)
-        val insert = dsl.insertInto(EN_PURCHASE)
-            .set(EN_PURCHASE.ID, id)
-            .set(EN_PURCHASE.USERID, userId)
-            .set(EN_PURCHASE.BUYDATE, buyDate)
-            .set(EN_PURCHASE.CHECKOUT_ID, checkoutId)
-            .onConflict(EN_PURCHASE.USERID, EN_PURCHASE.CHECKOUT_ID).doNothing()
-        val inserted = try {
-            insert.execute() > 0
-        } catch (caught: ConstraintViolationException) {
-            // H2 runs the clause as a MERGE, which fails on a copy committed while it waited instead of doing nothing;
-            // there a failed statement leaves the transaction going, and the copy is read next
-            if (dsl.dialect().family() != SQLDialect.H2) throw caught
-            false
+
+        val columns = NewColumns(dsl, EN_PURCHASE, purchase, projection)
+            .put(EN_PURCHASE.ID, id)
+            .set(EN_PURCHASE.USERID, Purchase::userId)
+            .put(EN_PURCHASE.BUYDATE, buyDate)
+            .put(EN_PURCHASE.CHECKOUT_ID, checkoutId)
+        val inserted = if (checkoutId == null) {
+            columns.execute() > 0
+        } else {
+            try {
+                columns.insert().onConflict(EN_PURCHASE.USERID, EN_PURCHASE.CHECKOUT_ID).doNothing().execute() > 0
+            } catch (caught: ConstraintViolationException) {
+                // H2 runs the clause as a MERGE, which fails on a copy committed while it waited instead of doing
+                // nothing; there a failed statement leaves the transaction going, and the copy is read next
+                if (dsl.dialect().family() != SQLDialect.H2) throw caught
+                false
+            }
         }
-        if (!inserted) {
-            return idOfCheckout(userId, checkoutId) ?: error("The checkout $checkoutId conflicted, and no purchase of the user has it")
+        if (inserted) {
+            purchase.items?.forEach { item ->
+                item.purchase = purchase
+                PurchaseItemRepositoryImpl.insertRow(item, null)
+            }
         }
-        purchase.items?.forEach { item ->
-            item.purchase = purchase
-            PurchaseItemRepositoryImpl.insertRow(item)
-        }
-        return id
+        return inserted
     }
 
     /** Updates the purchase; the items are not touched — they have their own repository. */
