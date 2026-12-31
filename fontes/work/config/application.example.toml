@@ -90,6 +90,10 @@
 # connection's address is the client's. None by default. The per-address limit of the sign-in counts this address.
 # trustedProxies = ["172.30.0.0/24"]
 
+# The hosts the web cache (/web-cache/<host>/<path>) fetches from; any other is 404, and a redirect goes only to one
+# of them. Default: the hosts the Store's pages load from.
+# webCache.hosts = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com", "jspm.dev"]
+
 [security]
 # JWT secret: the key that signs the sessions; the actions (but the public ones) require authentication. The remote
 # view's session ids and the instances' shared key are derived from it too. Without it, the backend uses the key of

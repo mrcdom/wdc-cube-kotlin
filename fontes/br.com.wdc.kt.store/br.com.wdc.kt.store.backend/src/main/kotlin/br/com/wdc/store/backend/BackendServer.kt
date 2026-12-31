@@ -20,6 +20,7 @@ import br.com.wdc.store.backend.controller.DevDbResetController
 import br.com.wdc.store.backend.controller.DevGcController
 import br.com.wdc.store.backend.controller.DevHeapController
 import br.com.wdc.store.backend.controller.DevReloadController
+import br.com.wdc.store.backend.controller.WebCacheController
 import br.com.wdc.store.view.remote.RemoteHostBootstrap
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
@@ -359,6 +360,7 @@ class BackendServer(
         // the products' images, at the root and under any context: before the deployed contexts' files, whose route
         // would take `/<context>/image/…` first
         ImageController.configure(config)
+        WebCacheController.configure(config, StoreConfig.config?.getList("server.webCache.hosts") ?: listOf())
 
         // Remote host: the id each tab asks for before it opens the socket, the socket, the files of the sessions and
         // the client's page, at the root and under each remote context (deployment/remote.*). Before the API: its session id route is
