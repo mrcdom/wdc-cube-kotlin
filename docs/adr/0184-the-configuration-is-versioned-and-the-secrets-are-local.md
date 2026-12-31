@@ -9,9 +9,9 @@ Until now `config/application.toml` was local and ignored by git, because it was
 
 ## Decision
 
-- **`config/application.toml` is versioned.** It holds the development configuration and nothing that must stay out of git: no password, no `security.jwt.secret`, no path of one machine.
-- **`config/application.local.toml` holds the secrets** and whatever belongs to one machine. It is read over `application.toml`, its keys win, and git ignores it.
-- **`config/application.example.toml` stays versioned, as the reference.** It lists every key with its default and explains it.
+- **`config/application.toml` is versioned.** It holds the configuration the repository runs with and nothing that must stay out of git: no password, no `security.jwt.secret`, no token, no path of one machine. It turns no development setting on.
+- **`config/application.local.toml` holds the secrets,** what belongs to one machine, and the development settings (`server.cors.allowAll`, `server.sessionTtlSeconds = 0`). It is read over `application.toml`, its keys win, and git ignores it.
+- **`config/application.example.toml` stays versioned, as the reference.** It lists every key with its default and explains it; no host reads it.
 - The backend still does not start without `application.toml`, and every key still has a default.
 
 ## Consequences

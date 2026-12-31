@@ -47,7 +47,8 @@ cd fontes
 # React client bundle, served by the backend (not versioned: build it once, and again after changing the client)
 pnpm install && pnpm --filter wdc-store-react run build
 
-# Configuration: work/config/application.toml is versioned, with no secret. Without security.jwt.secret, the first
+# Configuration: work/config/application.toml is versioned, with no secret and no development setting; those go in
+# work/config/application.local.toml (ignored by git). Without security.jwt.secret, the first
 # start makes a key and keeps it in work/config/jwt.secret. For several instances, set [security] jwt.secret in
 # work/config/application.local.toml (ignored by git): 32 bytes or more (openssl rand -hex 32)
 
