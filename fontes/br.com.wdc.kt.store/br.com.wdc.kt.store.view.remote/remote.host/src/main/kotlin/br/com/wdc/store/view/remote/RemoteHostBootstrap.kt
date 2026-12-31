@@ -68,8 +68,9 @@ class RemoteHostBootstrap {
      */
     fun configureHosting(): RemoteApplicationRegistry {
         hosting?.let { return it.registry() }
-        val appConfig = StoreConfig.config!!
+        // The key that signs session ids and addresses: derived from the JWT secret, the same on every instance
         val security = RemoteAppSecurity(RemoteSigningKey.from(StoreConfig.jwtSecret))
+        val appConfig = StoreConfig.config!!
         val made = RemoteStoreApplication.hosting(security)
             .withLimits(appConfig.getInt("server.maxSessions", -1), appConfig.getInt("server.sessionTtlSeconds", -1))
             // one client address fills its own share of the sessions, not the host
@@ -93,8 +94,8 @@ class RemoteHostBootstrap {
      * @param allowedOrigins the origins of other sites whose pages may open a socket (a page of this host always may)
      */
     fun configure(config: JavalinConfig, proxies: TrustedProxies, allowedOrigins: (String) -> Boolean) {
-        val appConfig = StoreConfig.config!!
         val registry = configureHosting()
+        val appConfig = StoreConfig.config!!
         val contextPaths = RemoteHostModule.contextPathsUnder(
             checkNotNull(StoreConfig.deploymentDir) { "Work directory not set" },
             "remote.",

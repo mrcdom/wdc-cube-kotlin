@@ -338,9 +338,6 @@ class RemoteApplicationRegistry(
     fun scheduler(): ScheduledExecutor =
         work?.scheduler ?: throw IllegalStateException("the registry is not started: init(scheduler, cleanUp) starts it")
 
-    /** The scheduler of the start in force, for what the host runs later (a socket's wait for its handshake). */
-    internal val schedulerOrNull: ScheduledExecutor? get() = work?.scheduler
-
     /** One start: its scheduler and its two tasks. A start's clean-up stops that start only. */
     private class Work(val scheduler: ScheduledExecutor, val sweeping: Registration, val expiring: Registration)
 

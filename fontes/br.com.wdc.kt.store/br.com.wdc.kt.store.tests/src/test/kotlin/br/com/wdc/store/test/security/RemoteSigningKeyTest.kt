@@ -1,10 +1,15 @@
 package br.com.wdc.store.test.security
 
+import br.com.wdc.framework.commons.net.TrustedProxies
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
+import br.com.wdc.store.domain.StoreConfig
+import br.com.wdc.store.view.remote.RemoteHostBootstrap
 import br.com.wdc.store.view.remote.RemoteSigningKey
+import io.javalin.Javalin
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -29,5 +34,22 @@ class RemoteSigningKeyTest {
 
         // instance B, with the same configuration as A, accepts it
         assertTrue(RemoteAppSecurity(RemoteSigningKey.from("the-deployment-secret")).isSessionId(id))
+    }
+
+    @Test
+    fun withoutAJwtSecret_theRemoteHostDoesNotStart() {
+        val before = StoreConfig.jwtSecret
+        try {
+            StoreConfig.Internals.setJwtSecret(null)
+            var refused: Throwable = assertFailsWith<RuntimeException> {
+                Javalin.create { config -> RemoteHostBootstrap().configure(config, TrustedProxies.NONE) { false } }
+            }
+            while (refused !is IllegalStateException && refused.cause != null) {
+                refused = refused.cause!!
+            }
+            assertTrue(refused.message.toString().contains("security.jwt.secret"), refused.message.toString())
+        } finally {
+            StoreConfig.Internals.setJwtSecret(before)
+        }
     }
 }

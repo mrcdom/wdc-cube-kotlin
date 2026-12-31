@@ -96,7 +96,11 @@ class RemoteDispatcher(private val registry: RemoteApplicationRegistry) {
 
     /** The close of [connection] if no handshake comes in time; none while the registry is not started. */
     private fun closeUnlessHandshaken(connection: WebSocketConnection): Registration {
-        val scheduler = registry.schedulerOrNull ?: return Registration.noop()
+        val scheduler = try {
+            registry.scheduler()
+        } catch (_: IllegalStateException) {
+            return Registration.noop()
+        }
         return scheduler.schedule({
             if (waiting.remove(connection) != null) {
                 LOG.debug("WebSocket closed: no handshake in {}", HANDSHAKE_TIMEOUT)
