@@ -45,7 +45,9 @@ class AppConfigTest {
     }
 
     @Test
-    fun aByteOrderMarkAtTheStartOfTheFile_isNotPartOfItsFirstLine() {
+    fun aByteOrderMarkAtTheStart_isNotPartOfTheFirstKey() {
+        assertEquals("store", configOf("\uFEFFname = \"store\"\n").get("name"))
+
         val config = configOf("\uFEFF[security]\njwt.secret = \"s3cret\"\n")
 
         assertEquals("s3cret", config.get("security.jwt.secret"))
@@ -119,6 +121,30 @@ class AppConfigTest {
             defaultValue = "localhost",
         )
         assertEquals("localhost", missing)
+    }
+
+    @Test
+    fun listOnOneLine() {
+        val config = configOf(
+            """
+            [cluster]
+            peers = ["ws://store-a:8080", 'ws://store-b:8080' ,"ws://store-c:8080"]
+            """.trimIndent(),
+        )
+        assertEquals(listOf("ws://store-a:8080", "ws://store-b:8080", "ws://store-c:8080"), config.getList("cluster.peers"))
+    }
+
+    @Test
+    fun listAsCommaSeparatedString() {
+        val config = configOf("peers = \"ws://a:8080, ws://b:8080\"\n")
+        assertEquals(listOf("ws://a:8080", "ws://b:8080"), config.getList("peers"))
+    }
+
+    @Test
+    fun missingOrEmptyList() {
+        val config = configOf("empty = []\n")
+        assertEquals(emptyList(), config.getList("empty"))
+        assertEquals(emptyList(), config.getList("missing"))
     }
 
     @Test

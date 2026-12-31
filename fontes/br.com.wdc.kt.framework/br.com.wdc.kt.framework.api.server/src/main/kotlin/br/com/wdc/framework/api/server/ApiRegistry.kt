@@ -116,8 +116,8 @@ class ApiContext(
  * makes of the context and reads nothing from the database; the reads are [run]'s. [ImplementationChecks] holds it for
  * every implementation of a registry, in one test. A write (an action called with `POST`, `PUT`, `PATCH` or `DELETE`)
  * runs inside the module's transaction, opened by whoever runs the implementation, unless it was registered as keeping
- * its own ([ApiRegistry.register]'s `ownTransactions`). It answers the body of the action's answer alone; the action's
- * contract makes its outcome of it.
+ * its own ([ApiRegistry.register]'s `ownTransactions`). It answers the body of the action's answer alone (`null` for an
+ * action that answers none); the action's contract makes its outcome of it.
  *
  * Each action has a class of its own, never a lambda: the class names the action it does, holds the call's state in
  * its fields and is found by its name.

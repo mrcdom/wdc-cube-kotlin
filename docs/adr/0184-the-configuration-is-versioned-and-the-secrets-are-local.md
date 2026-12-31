@@ -1,7 +1,7 @@
 # 0184. The configuration is versioned, and the secrets are local
 
 - **Date:** 2026-12-31
-- **Status:** Accepted. Amends [0180](0180-the-work-directory-is-the-frameworks.md), [0176](0176-what-the-platform-shapes-after-the-review-of-the-deviations.md), [0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md) and [0014](0014-explicit-work-directory.md): `config/application.toml` is versioned.
+- **Status:** Accepted. Amends [0180](0180-the-work-directory-is-the-frameworks.md), [0067](0067-a-work-directory-keeps-its-own-key.md), [0176](0176-what-the-platform-shapes-after-the-review-of-the-deviations.md), [0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md) and [0014](0014-explicit-work-directory.md): `config/application.toml` is versioned.
 
 ## Context
 
