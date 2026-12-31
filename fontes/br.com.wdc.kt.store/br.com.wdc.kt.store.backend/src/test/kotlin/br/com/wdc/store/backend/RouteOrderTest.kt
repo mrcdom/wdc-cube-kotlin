@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 /**
  * The whole backend, whose API answers every path under `/api` that no action has, at the root and under each deployed
  * context: the remote host's own route under it, where a remote page asks for its session id, is still the remote
- * host's, in both places.
+ * host's, in both places. The fallback comes last: an unknown path inside a context goes to the context's page.
  */
 class RouteOrderTest {
 
@@ -76,6 +76,21 @@ class RouteOrderTest {
                 assertEquals(404, none.statusCode(), "$prefix: ${none.body()}")
                 assertTrue(none.body().contains("\"api.NOT_FOUND\""), "$prefix: ${none.body()}")
             }
+        }
+    }
+
+    @Test
+    fun anUnknownPathInsideAContext_goesToItsPage_andOneAtTheRoot_doesNot() {
+        HttpClient.newHttpClient().use { http ->
+            val inside = get(http, "/remote.react.kotlin/cart/42")
+            assertEquals(302, inside.statusCode(), inside.body())
+            assertEquals("/remote.react.kotlin/index.html", inside.headers().firstValue("Location").orElse(null))
+
+            val page = get(http, "/remote.react.kotlin/index.html")
+            assertEquals(200, page.statusCode(), page.body())
+
+            val atTheRoot = get(http, "/no-such-page")
+            assertEquals(404, atTheRoot.statusCode(), atTheRoot.body())
         }
     }
 }

@@ -1,7 +1,7 @@
 # 0187. The remote host is a module, and finds its contexts
 
 - **Date:** 2026-12-31
-- **Status:** Accepted. Amends [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md) (the remote contexts are the folders of `deployment/` named `remote.*`) and [0185](0185-the-backend-starts-in-the-reference-shape.md) (`RemoteHostBootstrap` registers its routes through `RemoteHostModule`).
+- **Status:** Accepted. Amends [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md) (the remote contexts are the folders of `deployment/` named `remote.*`) and [0185](0185-the-backend-starts-in-the-reference-shape.md) (`RemoteHostBootstrap` registers its routes through `RemoteHostModule`). The fallback to the landing page is gone: [0189](0189-an-unknown-path-inside-a-context-goes-to-its-page.md).
 
 ## Context
 

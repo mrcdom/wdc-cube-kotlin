@@ -431,19 +431,28 @@ class BackendServer(
         // The mesh between instances (cluster.peers): its route, and the remote view sessions it tells
         businessContext.configureCluster(config, cleanUp)
 
+        // SPA fallback: redirect unmatched paths within a frontend context to its index.html.
+        // This must be last, after all specific routes are defined.
         config.routes.before { ctx ->
             val path = ctx.path()
+            // Exclude API, WebSocket, health, and static resources from SPA redirect
             if (!path.startsWith("/api/")
+                && !path.contains("/api/")
+                && !path.startsWith("/ws/")
                 && !path.startsWith("/health")
-                && path != "/metrics"
                 && !path.startsWith("/dispatcher")
-                && path != "/index.html"
+                && !path.startsWith("/web-cache/")
+                && !path.startsWith("/__dev/")
                 && path != "/"
                 && !isStaticResource(path)
-                && deployedContexts.none { path.startsWith("/$it/") || path == "/$it" }
             ) {
-                LOG.debug("Unknown path, to the landing page: {}", path)
-                ctx.redirect("/")
+                // Resolve context-aware SPA fallback: /<context>/anything -> /<context>/index.html
+                val secondSlash = path.indexOf('/', 1)
+                if (secondSlash > 0) {
+                    val contextPath = path.substring(0, secondSlash)
+                    LOG.debug("SPA fallback for path: {} -> {}/index.html", path, contextPath)
+                    ctx.redirect("$contextPath/index.html")
+                }
             }
         }
     }

@@ -194,5 +194,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0186](0186-the-registry-owns-the-invoker.md) | The registry owns the invoker | Accepted; amends [0173](0173-one-authenticator-in-the-registry-and-the-session-in-the-transport.md), [0174](0174-the-framework-serves-the-actions-and-no-rest-toolkit.md), [0169](0169-small-forms-settled-by-the-review-of-the-deviations.md) and [0185](0185-the-backend-starts-in-the-reference-shape.md) |
 | [0187](0187-the-remote-host-is-a-module-and-finds-its-contexts.md) | The remote host is a module, and finds its contexts | Accepted; amends [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md) and [0185](0185-the-backend-starts-in-the-reference-shape.md) |
 | [0188](0188-the-image-route-is-the-image-controller.md) | The image route is the `ImageController` | Accepted; amends [0047](0047-the-repositories-are-not-served-over-http.md) and [0094](0094-the-stores-rest-takes-the-better-form.md) |
+| [0189](0189-an-unknown-path-inside-a-context-goes-to-its-page.md) | An unknown path inside a context goes to its page | Accepted; amends [0187](0187-the-remote-host-is-a-module-and-finds-its-contexts.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.
