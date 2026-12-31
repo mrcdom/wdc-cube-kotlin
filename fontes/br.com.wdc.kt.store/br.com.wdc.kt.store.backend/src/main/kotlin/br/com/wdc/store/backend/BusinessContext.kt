@@ -33,6 +33,20 @@ class BusinessContext(private val config: AppConfig) {
 
     companion object {
         private val LOG = Log.getLogger("BusinessContext")
+
+        /**
+         * The secret the server signs with: the configured one, or the work directory's own, made on the first start
+         * ([JwtSecretFile]) — but not for a mesh (`cluster.peers`), whose instances must all have the same one. A weak
+         * one is refused ([JwtSecretRule]): anyone could make tokens.
+         */
+        internal fun jwtSecretOf(config: AppConfig): String {
+            val configured = config.get("security.jwt.secret")
+            check(config.getList("cluster.peers").isEmpty() || !configured.isNullOrBlank()) {
+                "cluster.peers needs security.jwt.secret, the same on every instance: the instances accept each " +
+                    "other's tokens and prove to each other a key derived from it"
+            }
+            return JwtSecretRule.require(JwtSecretFile.ensure(config))
+        }
     }
 
     private val cleanUp = Defer()
@@ -93,8 +107,8 @@ class BusinessContext(private val config: AppConfig) {
 
     fun start() {
         try {
-            // before the database: a backend whose secret is refused opens nothing
-            requireSecret()
+            // before anything opens: a server that would refuse its secret stops without touching the database
+            val jwtSecret = jwtSecretOf(config)
             CryptoProvider.BEAN.set(JceCryptoProvider())
 
             // one scheduler for the server's background work, handed to each part, and the presenters' timers'
@@ -116,8 +130,7 @@ class BusinessContext(private val config: AppConfig) {
 
             StoreRepositoryBootstrap.initialize(dataSource, dataSourceSupport.logSql, dataSourceSupport.dialect, cleanUp)
 
-            // set, or the work directory's own ([requireSecret]): security is always on
-            val jwtSecret = checkNotNull(StoreConfig.jwtSecret) { "security.jwt.secret was neither set nor read" }
+            StoreConfig.Internals.setJwtSecret(jwtSecret)
             remoteHosting = RemoteStoreApplication.hosting(RemoteAppSecurity(RemoteSigningKey.from(jwtSecret)))
                 .withLimits(config.getInt("server.maxSessions", -1), config.getInt("server.sessionTtlSeconds", -1))
                 // one client address fills its own share of the sessions, not the host
@@ -162,24 +175,6 @@ class BusinessContext(private val config: AppConfig) {
         } catch (e: Exception) {
             throw IllegalStateException("Failed to configure store backend context", e)
         }
-    }
-
-    /**
-     * The key everything the backend proves hangs on: `security.jwt.secret`, which has to be a secret
-     * ([JwtSecretRule], the framework's sign-in's) — too short, or the example's text, and the backend does not start:
-     * checked here before the mesh's keys are derived from it, and again by the sign-in's settings.
-     *
-     * Without it, the backend uses the key of its work directory, `config/jwt.secret` ([JwtSecretFile], the framework's),
-     * made and written there on the first start without one: the sessions outlive a restart, and there is one way to
-     * run, always secure. A key of one work directory is no other instance's, so `cluster.peers` needs the secret set.
-     */
-    internal fun requireSecret() {
-        val configured = config.get("security.jwt.secret")
-        check(peers.isEmpty() || !configured.isNullOrBlank()) {
-            "cluster.peers needs security.jwt.secret, the same on every instance: the instances accept each other's " +
-                "tokens and prove to each other a key derived from it"
-        }
-        StoreConfig.Internals.setJwtSecret(JwtSecretRule.require(JwtSecretFile.ensure(config)))
     }
 
     /**
