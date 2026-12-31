@@ -7,11 +7,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/**
- * A deployed context serves only the files inside its own directory, and the backend's parts stop one by one, in
- * order, whatever happens to one of them.
- */
-class DeployedFilesAndStopTest {
+/** A deployed context serves only the files inside its own directory. */
+class DeployedFilesTest {
 
     private val deployment: File = Files.createTempDirectory("deployment").toFile()
 
@@ -52,21 +49,5 @@ class DeployedFilesAndStopTest {
         val context = File(deployment, "native")
 
         assertNull(deployedFile(contextBaseDir = context, requestedPath = "../native-old/secret.txt"))
-    }
-
-    @Test
-    fun everyPart_isStoppedInOrder_whateverHappensToOneOfThem() {
-        val stopped = mutableListOf<String>()
-
-        stopEach(
-            "first" to { stopped += "first" },
-            "second" to {
-                stopped += "second"
-                throw IllegalStateException("the second one cannot stop")
-            },
-            "third" to { stopped += "third" },
-        )
-
-        assertEquals(listOf("first", "second", "third"), stopped)
     }
 }

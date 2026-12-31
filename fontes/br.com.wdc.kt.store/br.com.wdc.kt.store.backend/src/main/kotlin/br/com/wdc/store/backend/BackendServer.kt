@@ -6,18 +6,17 @@ import br.com.wdc.framework.commons.net.TrustedProxies
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
-import br.com.wdc.framework.cube.remote.javalin.DispatcherController
-import br.com.wdc.framework.cube.remote.javalin.DownloadController
-import br.com.wdc.framework.cube.remote.javalin.IndexHtmlController
 import br.com.wdc.framework.cube.remote.javalin.SessionInitController
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.rest.ClientAddress
 import br.com.wdc.framework.rest.Cors
 import br.com.wdc.framework.rest.JavalinApiRoutes
+import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.framework.domain.config.AppConfig
-import br.com.wdc.store.api.rest.StoreApiRoutes
+import br.com.wdc.store.view.remote.RemoteHostBootstrap
+import br.com.wdc.store.view.remote.RemoteHostBootstrap.Companion.REMOTE_KOTLIN_CONTEXT
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import io.javalin.Javalin
@@ -33,8 +32,12 @@ import java.nio.file.Paths
 import java.time.Duration
 import kotlin.system.exitProcess
 
-class JavalinApplication(
-    config: AppConfig,
+/**
+ * The Javalin HTTP server of the WDC Store: serves the web frontends from `work/deployment`, the remote host's
+ * WebSocket sessions, the REST API of the actions (`/api`, with its `/openapi.json`) and the product images. Its
+ * configuration is the work directory's ([StoreConfig.config]), loaded before it is made.
+ */
+class BackendServer(
     private val port: Int = DEFAULT_PORT,
     private val cors: CorsSettings = CorsSettings.DEFAULT,
 ) {
@@ -82,14 +85,11 @@ class JavalinApplication(
         private const val STATIC_FILES_EXTERNAL_DIR_PROPERTY = "store.staticFilesDir"
         private const val STATIC_HOSTED_IMAGE_PATH = "/images"
 
-        /** The deployment context of the remote view's Kotlin client (`remote.react.kotlin`). */
-        private const val REMOTE_KOTLIN_CONTEXT = "remote-kotlin"
-
         private const val DEFAULT_PORT = 8080
 
         init {
             Log.setFactory(Slf4jLogFactory())
-            LOG = Log.getLogger("JavalinApplication")
+            LOG = Log.getLogger("BackendServer")
         }
 
         private fun isStaticResource(path: String): Boolean {
@@ -127,9 +127,14 @@ class JavalinApplication(
 
         @JvmStatic
         fun main(args: Array<String>) {
+            // a server shows nothing: the product images are scaled without a display
+            if (System.getProperty("java.awt.headless") == null) {
+                System.setProperty("java.awt.headless", "true")
+            }
             try {
                 doMain(args)
             } catch (t: Throwable) {
+                // a start that fails ends the process: a thread it started would keep it alive, serving nothing
                 t.printStackTrace(System.err)
                 System.exit(1)
             }
@@ -186,8 +191,9 @@ class JavalinApplication(
                 LOG.info("CORS: allowed origins {}", cors.allowedHosts)
             }
 
-            val server = JavalinApplication(config, port, cors)
+            val server = BackendServer(port, cors)
 
+            // Graceful shutdown on JVM termination: also of a start that failed, which the clean-up undoes
             Runtime.getRuntime().addShutdownHook(Thread {
                 LOG.info("Shutdown signal received")
                 server.stop()
@@ -206,29 +212,20 @@ class JavalinApplication(
 
     private data class StaticFilesSettings(val directory: String, val location: Location)
 
-    private val businessContext = BusinessContext(config)
+    private val cleanUp = Defer()
+
+    /** The remote views' host of this server. */
+    private val remoteHost = RemoteHostBootstrap()
+    private val businessContext = BusinessContext(remoteHost)
 
     /**
      * The proxies in front whose `X-Real-IP` names the client (`server.trustedProxies`: addresses and CIDR ranges),
-     * for the REST and the remote view alike; none by default, and then the connection's address is the client's.
+     * for the REST and the remote views alike; none by default, and then the connection's address is the client's.
      */
-    private val trustedProxies = TrustedProxies(config.getList("server.trustedProxies"))
-
-    /**
-     * Whether a remote view's socket must come over TLS (`server.requireTls`, off by default): its own, or a trusted
-     * proxy's that ended it (`X-Forwarded-Proto: https`); a client on this machine may always come. A host in
-     * production turns it on.
-     */
-    private val requireTls = config.getBoolean("server.requireTls", false)
+    private val trustedProxies = TrustedProxies(StoreConfig.config?.getList("server.trustedProxies") ?: listOf())
     private val staticFilesSettings = resolveStaticFilesSettings()
-    private val deployedContexts: List<String>
-    private val app: Javalin
-
-    init {
-        businessContext.start()
-        deployedContexts = detectDeployedContexts()
-        app = createJavalinApp()
-    }
+    private val deployedContexts: List<String> = detectDeployedContexts()
+    private var app: Javalin? = null
 
     /** The directory of the deployed frontends: `deployment/` under the work directory. */
     private fun deploymentDir(): File =
@@ -345,16 +342,16 @@ class JavalinApplication(
             if ("/dispatcher/" !in ctx.path()) LOG.debug("HTTP {} {}", ctx.method(), ctx.path())
         }
 
-        // the id each tab asks for before it opens the socket, at the root and under the Kotlin client's context:
-        // before the deployed contexts' files, whose route would take `/<context>/api/session/init` first
-        SessionInitController.configure(
-            config, businessContext.remoteApps, REMOTE_KOTLIN_CONTEXT, trustedProxies = trustedProxies,
-        )
+        // Remote host: the id each tab asks for before it opens the socket, the socket, the files of the sessions and
+        // the client's page, at the root and under the Kotlin client's context. Before the API: its session id route is
+        // under /api, and the web server takes the first route that matches, where the API answers every path no action
+        // has; and before the deployed contexts' files, whose route would take `/<context>/api/session/init` first. A
+        // page of another site opens a socket only from an origin CORS allows
+        remoteHost.configure(config, trustedProxies) { origin -> cors.allowAll || Cors.allows(origin, cors.allowedHosts) }
 
         // the actions, the products' images and the document under each deployed context too, so its pages reach them
-        // by a relative address: after the session's id, whose route the API's own answer for an unknown path under
-        // /<context>/api would take, and before the context's files, whose route would take theirs
-        for (context in deployedContexts) StoreApiRoutes.configure(config, context, tasks = businessContext.apiTasks)
+        // by a relative address: before the context's files, whose route would take theirs
+        for (context in deployedContexts) businessContext.configureApi(config, "/$context")
 
         // Serve deployed frontend files with correct MIME types and optional gzip pre-compression
         for (context in deployedContexts) {
@@ -410,7 +407,7 @@ class JavalinApplication(
         businessContext.observability.configure(config)
 
         // the actions and the products' images; an action that reports may be followed as a task
-        StoreApiRoutes.configure(config, tasks = businessContext.apiTasks)
+        businessContext.configureApi(config, "")
 
         // the landing page: what the demo is, and which client to open
         val landing = LandingPage(availableClients())
@@ -422,22 +419,8 @@ class JavalinApplication(
             config.routes.get("/$context/") { ctx -> ctx.redirect("/$context/index.html") }
         }
 
-        // the remote clients' socket, at the root and under the Kotlin client's context: a page of another site opens
-        // one only from an origin CORS allows
-        DispatcherController.configure(
-            config,
-            businessContext.remoteApps,
-            REMOTE_KOTLIN_CONTEXT,
-            trustedProxies = trustedProxies,
-            allowedOrigins = { origin -> cors.allowAll || Cors.allows(origin, cors.allowedHosts) },
-            requireTls = requireTls,
-        )
-        // the files the sessions offer their clients, by the signed addresses they wrote
-        DownloadController.configure(config, businessContext.remoteApps, REMOTE_KOTLIN_CONTEXT)
-        // the other instances' connections, with cluster.peers
-        businessContext.cluster?.mesh?.configure(config)
-        // the TypeScript client at the root, the Kotlin one under its context
-        IndexHtmlController.configure(config, REMOTE_KOTLIN_CONTEXT)
+        // The mesh between instances (cluster.peers): its route, and the remote view sessions it tells
+        businessContext.configureCluster(config, cleanUp)
 
         config.routes.before { ctx ->
             val path = ctx.path()
@@ -458,9 +441,19 @@ class JavalinApplication(
         }
     }
 
+    /**
+     * Starts the HTTP server. What it starts is pushed on the server's clean-up as it goes, so a start that fails is
+     * undone by [stop], which the shutdown hook runs.
+     */
     fun start() {
         try {
-            businessContext.startRemoteViews()
+            businessContext.configure(cleanUp)
+            val app = createJavalinApp()
+            this.app = app
+            cleanUp.push { app.stop() }
+
+            businessContext.start(cleanUp)
+
             app.start(port)
             LOG.info("Javalin server started on port {}", port)
             businessContext.startCluster()
@@ -475,18 +468,17 @@ class JavalinApplication(
     }
 
     /**
-     * The HTTP server stops first, so no request is being answered when what answers it (the database, the
-     * sessions, the mesh) goes away; and each part stops whatever happened to the one before it.
+     * Stops the HTTP server and cleans up resources gracefully: what was started stops in the reverse order, the
+     * remote views' work and then the HTTP server first, so no request is being answered when what answers it (the
+     * database, the sessions, the mesh) goes away; and each part stops whatever happened to the one before it.
      */
     fun stop() {
-        stopEach(
-            "remote views" to { businessContext.stopRemoteViews() },
-            "HTTP server" to {
-                app.stop()
-                LOG.info("Javalin server stopped")
-            },
-            "business context" to { businessContext.stop() },
-        )
+        try {
+            cleanUp.run()
+            LOG.info("Javalin server stopped")
+        } catch (e: Exception) {
+            LOG.error("Error stopping server", e)
+        }
     }
 }
 
@@ -499,16 +491,3 @@ internal fun deployedFile(contextBaseDir: File, requestedPath: String): File? {
     val file = File(contextBaseDir, requestedPath).canonicalFile
     return file.takeIf { it.toPath().startsWith(contextBaseDir.canonicalFile.toPath()) && it.isFile }
 }
-
-/** Runs every step, in order, each one whatever happened to the ones before it; a failure is logged. */
-internal fun stopEach(vararg steps: Pair<String, () -> Unit>) {
-    for ((name, stop) in steps) {
-        try {
-            stop()
-        } catch (e: Exception) {
-            STOP_LOG.error("Error stopping the {}", name, e)
-        }
-    }
-}
-
-private val STOP_LOG by lazy { org.slf4j.LoggerFactory.getLogger("JavalinApplication") }

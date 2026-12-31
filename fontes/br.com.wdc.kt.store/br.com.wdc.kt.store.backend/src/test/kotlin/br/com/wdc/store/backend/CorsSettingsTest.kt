@@ -1,6 +1,6 @@
 package br.com.wdc.store.backend
 
-import br.com.wdc.store.backend.JavalinApplication.CorsSettings
+import br.com.wdc.store.backend.BackendServer.CorsSettings
 import br.com.wdc.framework.domain.config.AppConfig
 import java.nio.file.Files
 import kotlin.test.Test

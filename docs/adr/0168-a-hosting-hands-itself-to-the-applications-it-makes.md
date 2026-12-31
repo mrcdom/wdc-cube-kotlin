@@ -1,7 +1,7 @@
 # 0168. A hosting hands itself to the applications it makes
 
 - **Date:** 2026-12-30
-- **Status:** Accepted. Amends [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md).
+- **Status:** Accepted. Amends [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md). Amended by [0185](0185-the-backend-starts-in-the-reference-shape.md): the hosting is built and held by `RemoteHostBootstrap`, which the server keeps.
 
 ## Context
 

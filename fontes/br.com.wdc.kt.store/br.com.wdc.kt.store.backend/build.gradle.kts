@@ -3,7 +3,7 @@ plugins {
 }
 
 application {
-    mainClass.set("br.com.wdc.store.backend.JavalinApplication")
+    mainClass.set("br.com.wdc.store.backend.BackendServer")
 }
 
 // The backend requires the work directory; in development it is fontes/work (configuration, database, logs and

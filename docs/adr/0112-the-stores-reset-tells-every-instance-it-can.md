@@ -1,7 +1,7 @@
 # 0112. The Store's reset tells every instance it can
 
 - **Date:** 2026-12-24
-- **Status:** Accepted
+- **Status:** Accepted. Amended by [0185](0185-the-backend-starts-in-the-reference-shape.md): the reset runs in `BusinessContext.configure`.
 
 ## Context
 

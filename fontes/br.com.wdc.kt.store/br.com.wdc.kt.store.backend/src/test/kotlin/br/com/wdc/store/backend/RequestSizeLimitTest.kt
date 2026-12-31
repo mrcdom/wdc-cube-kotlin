@@ -26,7 +26,7 @@ import kotlin.test.assertEquals
 class RequestSizeLimitTest {
 
     private lateinit var workDir: Path
-    private lateinit var server: JavalinApplication
+    private lateinit var server: BackendServer
     private var port = 0
 
     @BeforeTest
@@ -46,7 +46,8 @@ class RequestSizeLimitTest {
             """.trimIndent(),
         )
         port = ServerSocket(0).use { it.localPort }
-        server = JavalinApplication(StoreConfig.Internals.load(workDir), port)
+        StoreConfig.Internals.load(workDir)
+        server = BackendServer(port)
         server.start()
     }
 

@@ -62,11 +62,19 @@ object StoreApiRoutes {
         invoker: ApiInvoker = StoreApiImpls.invoker,
         tasks: ApiTasks? = null,
     ) {
+        configure(config, context, ApiDispatcher(invoker, StoreApi.ALL, tasks))
+    }
+
+    /**
+     * Registers the API on the Javalin being configured, under `/<context>` when there is one, answered by
+     * [dispatcher], the server's: [configure], with the dispatcher the server keeps.
+     */
+    fun configure(config: JavalinConfig, context: String?, dispatcher: ApiDispatcher) {
         val root = rootOf(context)
         config.http.maxRequestSize = MAX_REQUEST_SIZE
-        JavalinApiRoutes.configure(config, ApiDispatcher(invoker, StoreApi.ALL, tasks), "$root/api")
+        JavalinApiRoutes.configure(config, dispatcher, "$root/api")
         ProductImageRoute.configure(config, root)
-        JavalinApiRoutes.document(config, "$root/openapi.json", openApi(context, tasks != null).toJson())
+        JavalinApiRoutes.document(config, "$root/openapi.json", openApi(context, dispatcher.followsTasks).toJson())
     }
 
     private fun rootOf(context: String?): String = context?.let { "/$it" } ?: ""

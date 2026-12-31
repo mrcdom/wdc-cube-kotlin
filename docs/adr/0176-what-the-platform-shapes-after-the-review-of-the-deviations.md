@@ -1,7 +1,7 @@
 # 0176. What the platform shapes, after the review of the deviations
 
 - **Date:** 2026-12-30
-- **Status:** Accepted. Supersedes [0098](0098-what-the-platform-shapes-and-what-is-kept-on-purpose.md), whose lists it replaces, with what [0169](0169-small-forms-settled-by-the-review-of-the-deviations.md) and [0175](0175-the-structures-of-the-actions-get-their-codecs-generated.md) changed in them; [ADR 0113](0113-small-choices-settled-by-the-better-form.md) still adds its forms. Amended by [0184](0184-the-configuration-is-versioned-and-the-secrets-are-local.md): `application.toml` is versioned, and the secrets go in `application.local.toml`.
+- **Status:** Accepted. Supersedes [0098](0098-what-the-platform-shapes-and-what-is-kept-on-purpose.md), whose lists it replaces, with what [0169](0169-small-forms-settled-by-the-review-of-the-deviations.md) and [0175](0175-the-structures-of-the-actions-get-their-codecs-generated.md) changed in them; [ADR 0113](0113-small-choices-settled-by-the-better-form.md) still adds its forms. Amended by [0184](0184-the-configuration-is-versioned-and-the-secrets-are-local.md): `application.toml` is versioned, and the secrets go in `application.local.toml`. Amended by [0185](0185-the-backend-starts-in-the-reference-shape.md): the server is `BackendServer`.
 
 ## Context
 

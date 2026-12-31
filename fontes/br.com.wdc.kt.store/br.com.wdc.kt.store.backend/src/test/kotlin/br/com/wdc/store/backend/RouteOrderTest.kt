@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
 class RouteOrderTest {
 
     private lateinit var workDir: Path
-    private lateinit var server: JavalinApplication
+    private lateinit var server: BackendServer
     private var port = 0
 
     @BeforeTest
@@ -48,7 +48,8 @@ class RouteOrderTest {
         val context = Files.createDirectories(workDir.resolve("deployment").resolve("remote-kotlin"))
         Files.writeString(context.resolve("index.html"), "<!doctype html><title>remote</title>")
         port = ServerSocket(0).use { it.localPort }
-        server = JavalinApplication(StoreConfig.Internals.load(workDir), port)
+        StoreConfig.Internals.load(workDir)
+        server = BackendServer(port)
         server.start()
     }
 

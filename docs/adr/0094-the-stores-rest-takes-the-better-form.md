@@ -1,7 +1,7 @@
 # 0094. The Store's REST takes the better form
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0185](0185-the-backend-starts-in-the-reference-shape.md): the server's registry is started into `StoreApiImpls.REGISTRY` (`start(cleanUp)`), `newInvoker` is gone, and a test server starts a registry of its own
 
 ## Context
 

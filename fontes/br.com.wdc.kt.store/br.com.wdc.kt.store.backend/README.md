@@ -9,7 +9,7 @@ It has five responsibilities:
 - **Landing page** (`/`) — what the demo is, a card per web client (a link when deployed, the command that deploys it when not), the demo users; unknown paths come back to it (`LandingPage`, `resources/landing/index.html`)
 - **Instance mesh** (`/cluster`, WebSocket) — only with `cluster.peers`: tells the other instances of a session that ended, a user whose sessions were ended (their remote views are signed out everywhere), a product image that changed, a remote view session that moved (`ClusterMesh`) — [several instances](../../../docs/running-several-instances.md)
 
-On startup, it builds the connection pool, creates the missing tables and runs the migrations. It does not start without `security.jwt.secret` (see Configuration).
+On startup (`BackendServer`, with its `BusinessContext` and the remote host's `RemoteHostBootstrap`), it builds the connection pool, creates the missing tables and runs the migrations. Everything it starts is pushed on one clean-up, which the shutdown hook runs, also after a start that failed ([ADR 0185](../../../docs/adr/0185-the-backend-starts-in-the-reference-shape.md)). It does not start without `security.jwt.secret` (see Configuration).
 
 ```bash
 cd fontes && ./gradlew :backend:run

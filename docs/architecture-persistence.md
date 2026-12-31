@@ -379,15 +379,20 @@ The backend runs on **H2** (default: a file in the data directory) or on **Postg
 
 The keys live in the `[database]` section of `config/application.toml` (or of `application.local.toml`, read over it), in the backend's working directory: `url`, `username`, `password`, `schema` (PostgreSQL only), `reset`, `logSql`, and `pool.*`. All of them, with their defaults, are in [`application.example.toml`](../fontes/work/config/application.example.toml).
 
-The startup order (`JavalinApplication`, then `BusinessContext`):
+The startup order (`BackendServer`, then `BusinessContext` with the remote host, `RemoteHostBootstrap`, [ADR 0185](adr/0185-the-backend-starts-in-the-reference-shape.md)):
 
-1. Working directory (required: `--workdir=<folder>` or `STORE_WORKDIR`; without it the backend prints why and exits with code 2), logging (`config/logback.xml`, or the console only without it), and configuration (`config/application.toml`, with an optional `application.local.toml` over it, whose reading makes `data/`, `log/` and `tmp/`); then the JWT secret, checked before the database is opened, cryptography and the scheduled executor.
+1. Working directory (required: `--workdir=<folder>` or `STORE_WORKDIR`; without it the backend prints why and exits with code 2), logging (`LogBootstrap`: `config/logback.xml`, or the console only without it), and configuration (`config/application.toml`, with an optional `application.local.toml` over it, whose reading makes `data/`, `log/` and `tmp/`; `StoreConfig.config`); then the JWT secret, checked before the database is opened, cryptography and the scheduled executor.
 2. `SqlDataSourceSupport` builds the pool.
-3. `DBCreate` creates what is missing and runs the migrations.
-4. `StoreRepositoryBootstrap.initialize(…)` registers the `DSLContext`, the `TransactionService`, and the repositories; then the metrics and health checks start (`Observability`).
-5. With the JWT secret — the configured one, or the work directory's (`config/jwt.secret`) —, the remote view's sessions: their registry (`RemoteStoreApplication.registry`), signing with a key derived from the secret (`RemoteSigningKey`, in a `RemoteAppSecurity`). Its background work (the flush, and the release of the sessions whose client went away) starts with the HTTP server, on the backend's one scheduler (`ThreadScheduledExecutor`, `RemoteApplicationRegistry.init`).
-6. The mesh to the other instances, if `cluster.peers` names them (`ClusterMesh`; the backend does not start with peers and no JWT secret). It connects once the server is up.
-7. With the same secret, `StoreRepositoryBootstrap.initializeSecurity(…)` registers the framework's authentication service (`framework-auth`, over the Store's users) — with the session-end notices going through the mesh or, without it, on PostgreSQL, through `LISTEN`/`NOTIFY` (`PostgresSessionEvents`) — which evicts expired sessions and persistent sign-ins, nonces and old failed sign-ins on the same scheduler, given in its `AuthSettings`, until the backend stops; the remote views start following the authentication service (`RemoteUserSessions.follow`): a user whose sessions are ended is signed out of them.
+3. `StoreRepositoryBootstrap.initialize(…)` registers the `DSLContext`, the `TransactionService`, and the repositories.
+4. `DBCreate` creates what is missing and runs the migrations; the seed writes through repositories of its own, over the same connection.
+5. The store's actions start (`StoreApiImpls.start`, which keeps the registry in `StoreApiImpls.REGISTRY`).
+6. With the JWT secret — the configured one, or the work directory's (`config/jwt.secret`) —, the remote view's sessions: their hosting (`RemoteHostBootstrap.configureHosting`), signing with a key derived from the secret (`RemoteSigningKey`, in a `RemoteAppSecurity`); then the metrics and health checks start (`Observability`), following them.
+7. The mesh to the other instances, if `cluster.peers` names them (`ClusterMesh`; the backend does not start with peers and no JWT secret). It connects once the server is up.
+8. With the same secret, `StoreRepositoryBootstrap.initializeSecurity(…)` registers the framework's authentication service (`framework-auth`, over the Store's users) — with the session-end notices going through the mesh or, without it, on PostgreSQL, through `LISTEN`/`NOTIFY` (`PostgresSessionEvents`) — which evicts expired sessions and persistent sign-ins, nonces and old failed sign-ins on the same scheduler, given in its `AuthSettings`, until the backend stops; the remote views start following the authentication service (`RemoteHostBootstrap.signOutUser`, `signOutChangedUsers`): a user whose sessions are ended is signed out of them.
+9. Last, the tasks of the actions that report (`ApiTasks`) and the dispatcher the API is served by (`ApiDispatcher`), which the context keeps: the tasks close first, while what they run on is still there.
+10. The routes (the remote host's, the API at the root and under each deployed context, the mesh's), then the remote sessions' background work (the flush, and the release of the sessions whose client went away, on the backend's one scheduler: `RemoteApplicationRegistry.init`), then the HTTP server, then the connections to the other instances.
+
+Every step pushes its undoing on the server's one clean-up (a `Defer`), which runs in the reverse order: the remote sessions' work and the HTTP server stop first, then the context. The shutdown hook is registered before the start, so a start that fails is undone too.
 
 ---
 

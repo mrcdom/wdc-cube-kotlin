@@ -2,8 +2,10 @@ package br.com.wdc.store.backend
 
 import br.com.wdc.framework.auth.JwtSecretFile
 import br.com.wdc.framework.auth.JwtSecretRule
+import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.framework.domain.config.AppConfig
+import br.com.wdc.store.view.remote.RemoteHostBootstrap
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.AfterTest
@@ -39,7 +41,8 @@ class BackendSecretTest {
     /** The backend's start over the work directory, with [secret] configured. */
     private fun start(secret: String?) {
         configWith(secret)
-        BusinessContext(StoreConfig.Internals.load(work)).start()
+        StoreConfig.Internals.load(work)
+        Defer().use { cleanUp -> BusinessContext(RemoteHostBootstrap()).configure(cleanUp) }
     }
 
     /** The work directory's configuration, with [secret] and the given lines after the `[security]` one. */

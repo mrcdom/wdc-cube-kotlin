@@ -1,4 +1,4 @@
-package br.com.wdc.store.backend
+package br.com.wdc.store.view.remote
 
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import kotlin.test.Test
