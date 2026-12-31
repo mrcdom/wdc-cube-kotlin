@@ -93,34 +93,44 @@ class ApiContext(
 }
 
 /**
- * The server's side of an action, for one call: what it does, for whom ([ApiContext.user]). It decides who may do
- * what for this use, and reaches the repositories and services directly. [run] answers the body of the action's
- * answer, and the action makes its outcome of it.
+ * The implementation of an action on the server, made for one call, from its context: registered by its factory,
+ * `register(ReceiptQuery, ::ReceiptQueryImpl)`, and made by whoever runs the action for each call. What belongs to the
+ * call (the context, the repositories made of it, the user, the clock) is kept in its final fields, made in its
+ * constructor, and its steps are its own functions that read them, with no parameter to hand them on.
  *
- * Every implementation is a class made for each call, by the factory it is registered with — its constructor, which
- * takes the call's [ApiContext]. It keeps what belongs to the call in final fields — the user, the repositories it
- * reaches, what it made of the request —, so that its steps, its own functions, read them instead of taking them as
- * parameters:
  * ```
- * register(ReceiptQuery, ::ReceiptQueryImpl)
- *
  * private class ReceiptQueryImpl(context: ApiContext) : ApiCall<ReceiptQuery, Receipt> {
  *     private val userId = context.requireUser().userId
  *     private val purchases by lazy { PurchaseRepository.BEAN.get() }
  *
  *     override suspend fun run(action: ReceiptQuery): Receipt {
- *         // reads the caller's purchase of that id, in steps over the fields
+ *         ...
  *     }
  * }
  * ```
- * The object is made before the call's transaction ([ApiInvoker]), and [run] runs in it. The constructor only keeps
- * what it makes of the context and reads nothing — it cannot suspend, and every read does —; a constructor that
- * refuses the call (no user, a role it lacks) refuses it before any transaction opens. Nothing of the registry or
- * the invoker keeps the object: it goes with the call.
+ *
+ * It decides who may do what, for this use, and reaches the repositories and services itself. **Who may is decided in
+ * the constructor**, which runs before the call's transaction is opened ([ApiInvoker]): an action for some roles starts
+ * it with `context.requireRole(Xxx.ROLES)`, and one that acts for its user keeps `context.requireUser().userId` in a
+ * final field made there, so a refusal opens no transaction. Both read only the context: the constructor keeps what it
+ * makes of the context and reads nothing from the database; the reads are [run]'s. [ImplementationChecks] holds it for
+ * every implementation of a registry, in one test. A write (an action called with `POST`, `PUT`, `PATCH` or `DELETE`)
+ * runs inside the module's transaction, opened by whoever runs the implementation, unless it was registered as keeping
+ * its own ([ApiRegistry.register]'s `ownTransactions`). It answers the body of the action's answer alone; the action's
+ * contract makes its outcome of it.
+ *
+ * Each action has a class of its own, never a lambda: the class names the action it does, holds the call's state in
+ * its fields and is found by its name.
+ *
+ * @param A the action of the contract
+ * @param B the body of the action's answer
  */
 interface ApiCall<in A, out B> {
 
-    /** Does [action] for the call this object was made for. */
+    /**
+     * Runs the action. An expected failure is an [ApiException]; anything else reaches the
+     * caller as [Api.Error.INTERNAL], with the detail only in the log.
+     */
     suspend fun run(action: A): B
 }
 
