@@ -18,6 +18,7 @@ public final class br/com/wdc/framework/persistence/transaction/TransactionScope
 public final class br/com/wdc/framework/persistence/transaction/TransactionServiceImpl : br/com/wdc/framework/domain/transaction/TransactionService {
 	public fun <init> (Lkotlin/jvm/functions/Function0;)V
 	public fun afterCommit (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getTransactionsBegun ()J
 	public fun mandatory (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun never (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun notSupported (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

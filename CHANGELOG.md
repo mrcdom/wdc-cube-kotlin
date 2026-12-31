@@ -8,6 +8,7 @@ Released versions are immutable.
 
 Breaking changes; see the [0.6.0 release notes](fontes/br.com.wdc.kt.framework/README.md#060-release-notes). 0.5.1 was never published: what it held comes with 0.6.0.
 
+- `framework-persistence`: `TransactionServiceImpl.transactionsBegun` (new) counts the physical transactions the service opened ([ADR 0182](docs/adr/0182-a-refusal-opens-no-transaction-and-a-test-shows-it.md)).
 - `framework-cube`: a scope refuses a field name declared twice, as an override of a declared property does ([ADR 0181](docs/adr/0181-a-prop-is-named-by-its-property-once.md)).
 - `framework-domain`, `framework-auth`: the work directory is the framework's ([ADR 0180](docs/adr/0180-the-work-directory-is-the-frameworks.md)). `WorkDir` (new, JVM): `of(args, env, envName)`, `withoutArg`, `at`, the fixed folders and `load()`; `AppConfig` (new here, from the Store), with `file`; `JwtSecretFile` (new): the configured secret, or the work directory's own, `config/jwt.secret`, made on the first start.
 - `framework-auth`: the JWT secret's rule is the sign-in's ([ADR 0179](docs/adr/0179-the-jwt-secrets-rule-is-the-sign-ins.md)). `JwtSecretRule` (new): at least 32 bytes, not blank and none of the examples' texts (`PUBLIC_TEXTS`); `require(secret, *alsoPublic)` refuses an application's own examples too. **Breaking:** `AuthSettings` refuses a secret that breaks it.

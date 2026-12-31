@@ -6,6 +6,7 @@ import br.com.wdc.framework.domain.transaction.TransactionNotAllowedException
 import br.com.wdc.framework.domain.transaction.TransactionRequiredException
 import br.com.wdc.framework.domain.transaction.TransactionService
 import br.com.wdc.framework.domain.transaction.TransactionSystemException
+import java.util.concurrent.atomic.AtomicLong
 import javax.sql.DataSource
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -40,6 +41,15 @@ import kotlinx.coroutines.withContext
  *                   injects it in the module bootstrap
  */
 class TransactionServiceImpl(private val dataSource: () -> DataSource?) : TransactionService {
+
+    private val begun = AtomicLong()
+
+    /**
+     * How many physical transactions this service opened, since it was made: one per `required` with no transaction
+     * around it, and one per `requiresNew`. A block that joins the current transaction opens none. For a test that
+     * shows that a call opened none (a refusal, decided before the transaction).
+     */
+    val transactionsBegun: Long get() = begun.get()
 
     override suspend fun <T> required(work: suspend (TransactionContext) -> T): T {
         val ambient = TransactionScope.current()
@@ -85,6 +95,7 @@ class TransactionServiceImpl(private val dataSource: () -> DataSource?) : Transa
         } catch (e: Exception) {
             throw TransactionSystemException(openFailure, e)
         }
+        begun.incrementAndGet()
         try {
             return withTransaction(scope) { finish(scope, work) }
         } finally {

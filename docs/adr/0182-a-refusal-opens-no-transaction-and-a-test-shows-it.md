@@ -1,0 +1,18 @@
+# 0182. A refusal opens no transaction, and a test shows it
+
+- **Date:** 2026-12-31
+- **Status:** Accepted. Amends [0163](0163-every-implementation-is-an-object-made-for-each-call.md): what showed the rule was the invoker's order alone.
+
+## Context
+
+ADR 0163 made every implementation an object made for each call, before the call's transaction, and wrote the rule in `ApiCall`'s KDoc: the constructor decides who may (`context.requireRole(Xxx.ROLES)`, `context.requireUser().userId` kept in a field) and reads nothing, so a refused call is refused before any transaction opens. Nothing showed it held. An implementation that checked the role in `run` would still refuse the caller, with the same code, but only after the invoker had opened a transaction and taken a connection from the pool: every test would pass.
+
+## Decision
+
+- **`TransactionServiceImpl.transactionsBegun`** counts the physical transactions the service opened since it was made: one per `required` with no transaction around it, and one per `requiresNew`. A block that joins the current transaction, and one run without a transaction, open none.
+- **The Store shows the rule** (`NoTransactionForARefusalTest`): a price change by a customer opens no transaction, and neither does a purchase with no user; the same price change by an admin opens one. Checking the role in `run` makes the test fail.
+
+## Consequences
+
+- A test reads how many transactions a call opened, with no database of its own.
+- The test covers one implementation per kind of refusal; a guard over every implementation is [0183](0183-every-implementation-is-made-without-the-database.md).
