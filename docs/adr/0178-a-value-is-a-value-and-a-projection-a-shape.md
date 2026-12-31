@@ -26,9 +26,9 @@ A review of the framework against the rules its records state found five places 
 - **A projection is a shape.** `ProjectionList` is a read-only `List`, made with its one item by its constructor. A slice of its own is another `ProjectionList`. `withLimit` and `withOffset` still answer a copy, deprecated as before. The WDC Store's `Purchase.items` is a `List`. The Store's domain has relations by list only, so no set of its own is added.
 - **The client's text is quoted, cut short.** `FormParam` names a value it cannot read through one helper, used for a whole number (`asInt`, `asLong`), a day, a moment, a time, an enum and an order. The text goes in quotes, cut at `FormParam.QUOTED_MAX` (40) characters with `…` when it is longer. A short text goes whole. A whole number's failure does not keep the parser's own exception as its cause, since that exception's message carries the text whole; a test looks for the text along the whole chain of causes.
 - **Every blank of a type's name is `\s`.** `GenerateJooqSchema` keeps its three expressions in constants:
-  - `DATE_TYPES`;
-  - `TIMESTAMP_TYPES`, whose long form is `TIMESTAMP\s+WITHOUT\s+TIME\s+ZONE`;
-  - `BINARY_TYPES`.
+  - `DAY_TYPES`;
+  - `WALL_CLOCK_TYPES`, whose long form is `TIMESTAMP\s+WITHOUT\s+TIME\s+ZONE`;
+  - `BYTES_TYPES`.
   
   A test matches each constant, compiled with `COMMENTS` as jOOQ compiles it, against the long names. Another generates a PostgreSQL schema with a day, two wall-clock times, a moment with a time zone and a time of day, as one already does on H2. The day and the two wall-clock times take the zoneless bindings, and the other two take none. That second test passes with either expression, since the first alternative takes the columns.
 - **A migration step's moment is cut at the microsecond**, in UTC, as the column keeps it.

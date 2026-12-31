@@ -40,15 +40,15 @@ class GenerateJooqSchemaTest {
         // jOOQ matches a forced type against each name of a column's type, with COMMENTS: a blank there is ignored
         fun matches(expression: String, type: String) = Pattern.compile(expression, Pattern.COMMENTS).matcher(type).matches()
         for (type in listOf("TIMESTAMP", "timestamp(6)", "timestamp without time zone", "TIMESTAMP(3) WITHOUT TIME ZONE")) {
-            assertTrue(matches(GenerateJooqSchema.TIMESTAMP_TYPES, type), type)
+            assertTrue(matches(GenerateJooqSchema.WALL_CLOCK_TYPES, type), type)
         }
         for (type in listOf("timestamp with time zone", "TIMESTAMP(6) WITH TIME ZONE", "time")) {
-            assertFalse(matches(GenerateJooqSchema.TIMESTAMP_TYPES, type), type)
+            assertFalse(matches(GenerateJooqSchema.WALL_CLOCK_TYPES, type), type)
         }
-        assertTrue(matches(GenerateJooqSchema.DATE_TYPES, "date"))
-        assertFalse(matches(GenerateJooqSchema.DATE_TYPES, "timestamp"))
+        assertTrue(matches(GenerateJooqSchema.DAY_TYPES, "date"))
+        assertFalse(matches(GenerateJooqSchema.DAY_TYPES, "timestamp"))
         for (type in listOf("BINARY VARYING", "binary large object", "bytea", "VARBINARY(1000)")) {
-            assertTrue(matches(GenerateJooqSchema.BINARY_TYPES, type), type)
+            assertTrue(matches(GenerateJooqSchema.BYTES_TYPES, type), type)
         }
     }
 

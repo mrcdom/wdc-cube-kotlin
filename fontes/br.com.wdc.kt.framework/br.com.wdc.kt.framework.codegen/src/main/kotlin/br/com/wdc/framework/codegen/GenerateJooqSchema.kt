@@ -88,17 +88,17 @@ object GenerateJooqSchema {
     private val counter = AtomicInteger()
 
     /** The type of a day. */
-    internal const val DATE_TYPES = "(?i)DATE"
+    internal const val DAY_TYPES = "(?i)DATE"
 
     /**
      * The types of a wall-clock time, with or without their digits. jOOQ reads an expression of types with `COMMENTS`,
      * so a blank in it is ignored: a blank in a name is `\s`.
      */
-    internal const val TIMESTAMP_TYPES =
+    internal const val WALL_CLOCK_TYPES =
         "(?i)TIMESTAMP(\\s*\\(\\d+\\))?|TIMESTAMP(\\s*\\(\\d+\\))?\\s+WITHOUT\\s+TIME\\s+ZONE"
 
     /** The binary types, as H2 2.x and PostgreSQL name them, with or without their length; blanks as above. */
-    internal const val BINARY_TYPES =
+    internal const val BYTES_TYPES =
         "(?i)(BINARY|VARBINARY|BINARY\\sVARYING|LONGVARBINARY|BLOB|BINARY\\sLARGE\\sOBJECT|BYTEA)(\\s*\\(\\d+\\))?"
 
     /** The classes of the package, by their path from the configuration's base. */
@@ -136,18 +136,18 @@ object GenerateJooqSchema {
                     ForcedType()
                         .withUserType("java.time.LocalDateTime")
                         .withBinding("br.com.wdc.framework.jooq.Zoneless.WallClockBinding")
-                        .withIncludeTypes(TIMESTAMP_TYPES)
+                        .withIncludeTypes(WALL_CLOCK_TYPES)
                         .withIgnoreUnused(true),
                     ForcedType()
                         .withUserType("java.time.LocalDate")
                         .withBinding("br.com.wdc.framework.jooq.Zoneless.DayBinding")
-                        .withIncludeTypes(DATE_TYPES)
+                        .withIncludeTypes(DAY_TYPES)
                         .withIgnoreUnused(true),
                     // bytes bound by setBytes (framework-jooq's Binary): jOOQ's own makes a Blob on H2's connection
                     ForcedType()
                         .withUserType("kotlin.ByteArray")
                         .withBinding("br.com.wdc.framework.jooq.Binary.BytesBinding")
-                        .withIncludeTypes(BINARY_TYPES)
+                        .withIncludeTypes(BYTES_TYPES)
                         .withIgnoreUnused(true),
                 )
             val generate = Generate()
