@@ -46,7 +46,7 @@ class NoTransactionForARefusalTest {
 
         /** The actions in the process for [session]: through their codecs, as over the network. */
         private fun actions(session: UserSession? = null) =
-            LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true, session = { session ?: ApiSession.ANONYMOUS })
+            LocalActionRunner(StoreApiImpls.REGISTRY.get()!!.invoker(), throughCodecs = true, session = { session ?: ApiSession.ANONYMOUS })
 
         private fun signIn(userName: String): UserSession {
             val session = UserSession { actions() }

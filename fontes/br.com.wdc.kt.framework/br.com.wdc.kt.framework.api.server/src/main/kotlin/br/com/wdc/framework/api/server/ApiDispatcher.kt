@@ -50,36 +50,31 @@ import kotlin.coroutines.cancellation.CancellationException
  *   renews it and asks again. Without [tasks], or without the preference or an owner, the action answers when it is
  *   done.
  *
- * Fails at once if [contracts] is not exactly what [invoker] does, or one is not sound.
+ * The registry must have started ([ApiRegistry.requireExactly]): it answers the registry's contracts, done by its
+ * invoker ([ApiRegistry.invoker]).
  */
 class ApiDispatcher internal constructor(
-    private val invoker: ApiInvoker,
-    contracts: Collection<ActionContract<*, *, *>>,
-    private val tasks: ApiTasks?,
+    registry: ApiRegistry,
     private val idempotent: IdempotentWrites,
+    private val tasks: ApiTasks?,
 ) {
 
     /**
-     * A dispatcher of [contracts], done by [invoker]. With [tasks], an action that reports how far it got may be
-     * followed as a task; without, it answers when it is done.
+     * A dispatcher of [registry]'s actions, a registry that has started ([ApiRegistry.requireExactly]). With [tasks],
+     * where an action that reports runs when the request prefers a task ([Api.PREFER_HEADER]: [Api.RESPOND_ASYNC]),
+     * and where its client follows it ([Api.TASKS_ROUTE]); without, an action that reports how far it got answers
+     * when it is done, whatever the request prefers.
      */
-    constructor(
-        invoker: ApiInvoker,
-        contracts: Collection<ActionContract<*, *, *>>,
-        tasks: ApiTasks? = null,
-    ) : this(invoker, contracts, tasks, IdempotentWrites())
+    constructor(registry: ApiRegistry, tasks: ApiTasks? = null) : this(registry, IdempotentWrites(), tasks)
 
     /** A contract with its route, read once. */
     private class Route(val contract: ActionContract<*, *, *>, val pattern: RoutePattern)
 
-    private val routes: List<Route>
+    private val invoker: ApiInvoker = registry.invoker()
 
-    init {
-        invoker.requireExactly(contracts)
-        routes = contracts.map { Route(it, RoutePattern(it.route)) }
-    }
+    private val routes: List<Route> = registry.contracts.map { Route(it, RoutePattern(it.route)) }
 
-    /** The contracts it answers, in the order given (for the web server's routes and the API's document). */
+    /** The contracts it answers, in the order they were registered (for the web server's routes and the API's document). */
     val contracts: List<ActionContract<*, *, *>> get() = routes.map { it.contract }
 
     /** Whether it follows the tasks of the actions that report ([ApiTasks]). */

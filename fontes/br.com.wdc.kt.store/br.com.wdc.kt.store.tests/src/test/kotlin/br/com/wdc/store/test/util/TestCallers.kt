@@ -5,6 +5,7 @@ import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
+import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.framework.domain.security.SecurityContext
 import br.com.wdc.store.api.impl.StoreApiImpls
 import java.util.concurrent.ConcurrentHashMap
@@ -12,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * The callers a test names by hand — a user's id and roles — for the actions in the server's process, without signing
  * in. Each goes with a token of its own that names it, and the invoker's authenticator tells the caller from the
- * token, as the server's tells a signed-in user from a session's ([StoreApiImpls.AUTHENTICATOR], which tells any other
+ * token, as the server's tells a signed-in user from a session's (the `AuthenticationService`'s, which tells any other
  * token here too): the actions run for whom a token names, as they always do.
  */
 object TestCallers {
@@ -36,9 +37,8 @@ object TestCallers {
 
     /** The invoker of the Store's actions whose tokens name the tests' callers, or the server's users. */
     val invoker: ApiInvoker by lazy {
-        StoreApiImpls.invokerOf(
-            StoreApiImpls.registry { token -> named[token] ?: StoreApiImpls.AUTHENTICATOR.resolve(token) },
-        )
+        StoreApiImpls.registry { token -> named[token] ?: AuthenticationService.BEAN.getOrNull()?.resolveToken(token) }
+            .invoker()
     }
 
     /** The token that names the user [userId] with [roles]. */

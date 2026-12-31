@@ -77,7 +77,7 @@ class IntentSignKeyTest {
 
     @Test
     fun theKey_isOnlyForASignedInCaller(): Unit = runBlocking {
-        val anonymous = LocalActionRunner(StoreApiImpls.invoker)
+        val anonymous = LocalActionRunner(StoreApiImpls.REGISTRY.get()!!.invoker())
 
         val e = assertThrows<ApiException> { runBlocking { anonymous.run(IntentKeyQuery()) } }
 

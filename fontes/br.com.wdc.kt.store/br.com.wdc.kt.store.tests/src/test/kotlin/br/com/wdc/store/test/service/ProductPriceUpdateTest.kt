@@ -41,7 +41,7 @@ class ProductPriceUpdateTest {
     private val admin = runnerOf("ADMIN")
     private val manager = runnerOf("MANAGER", "CUSTOMER")
     private val customer = runnerOf("CUSTOMER") { DBReset.JOHN_DOE_ID }
-    private val nobody = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true)
+    private val nobody = LocalActionRunner(StoreApiImpls.REGISTRY.get()!!.invoker(), throughCodecs = true)
 
     private fun errorOf(runner: LocalActionRunner, action: ApiAction<*>): ApiError =
         assertThrows(ApiException::class.java) { runBlocking { runner.run(action) } }.error

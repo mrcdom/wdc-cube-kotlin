@@ -147,7 +147,7 @@ class RestTestEnvironment(
                 ctx.status(500).json(mapOf("error" to (e.message ?: "Internal error")))
             }
             // the server's registry; tasks for the actions that report, as the backend has
-            StoreApiRoutes.configure(config, invoker = StoreApiImpls.invokerOf(registry), tasks = tasks)
+            StoreApiRoutes.configure(config, registry = registry, tasks = tasks)
         }.start("127.0.0.1", 0)
 
         port = javalin.port()

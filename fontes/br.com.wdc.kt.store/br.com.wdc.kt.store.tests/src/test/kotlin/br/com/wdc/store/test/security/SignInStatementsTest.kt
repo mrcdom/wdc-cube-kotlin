@@ -37,7 +37,7 @@ class SignInStatementsTest {
         private val USER_READ = Regex("""^select .* from (\S+\.)?"?EN_USER"? where """, RegexOption.IGNORE_CASE)
     }
 
-    private val actions = LocalActionRunner(StoreApiImpls.invoker)
+    private val actions = LocalActionRunner(StoreApiImpls.REGISTRY.get()!!.invoker())
 
     /** What [work] answered, and the statements it sent the database, in their order. */
     private class Ran<T>(val result: T, val sql: List<String>)

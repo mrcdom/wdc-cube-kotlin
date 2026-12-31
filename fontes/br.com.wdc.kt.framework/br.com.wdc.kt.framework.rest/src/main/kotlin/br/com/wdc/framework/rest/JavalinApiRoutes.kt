@@ -4,6 +4,7 @@ import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.HttpActionRunner
 import br.com.wdc.framework.api.server.ApiDispatcher
+import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.api.server.ApiRequest
 import br.com.wdc.framework.api.server.ApiResponse
 import br.com.wdc.framework.commons.log.Log
@@ -15,15 +16,15 @@ import java.util.Locale
 import kotlinx.coroutines.runBlocking
 
 /**
- * Publishes the actions of an [ApiDispatcher] on a Javalin, at their base (`/api`, or `/<context>/api`): one route of
+ * Publishes the actions of an [ApiRegistry] on a Javalin, at `<prefix>/api` (`/api`, or `/<context>/api`): one route of
  * the web server per action, as its contract declares it, the tasks' when the dispatcher follows them, and one for
- * every other path under the base, each handed to the dispatcher, whose answer goes out as it is.
+ * every other path under the base, each handed to the [ApiDispatcher], whose answer goes out as it is.
  *
  * ```kotlin
  * Javalin.create { config ->
  *     ClientAddress.install(config, TrustedProxies(listOf("172.30.0.10")))
  *     Cors.install(config) { allowOrigins("https://shop.example"); exposedHeaders += Api.SERVER_TIMING_HEADER }
- *     JavalinApiRoutes.configure(config, ApiDispatcher(invoker, ShopApi.ALL, tasks))
+ *     JavalinApiRoutes.configure(config, "", registry, ApiDispatcher(registry, tasks))
  *     JavalinApiRoutes.document(config, "/openapi.json", OpenApiWriter(ShopApi.ALL).toJson())
  * }
  * ```
@@ -54,15 +55,21 @@ object JavalinApiRoutes {
     private val FALLBACK_METHODS = listOf(HandlerType.GET, HandlerType.POST, HandlerType.PUT, HandlerType.PATCH, HandlerType.DELETE)
 
     /**
-     * Publishes [dispatcher]'s actions at [base]. A path under it that no action has is answered by the dispatcher,
-     * with the API's failure body (404, or 405 with the methods the path has in `Allow`).
+     * Publishes the actions at `<prefix>/api`. A path under it that no action has is answered by the dispatcher, with
+     * the API's failure body (404, or 405 with the methods the path has in `Allow`), and the web server takes the first
+     * route that matches: another route under `<prefix>/api` is registered before this one.
+     *
+     * @param prefix `""` or a frontend context (`/react`)
+     * @param registry a registry that has started ([ApiRegistry.requireExactly])
+     * @param dispatcher its dispatcher
      */
-    fun configure(config: JavalinConfig, dispatcher: ApiDispatcher, base: String = HttpActionRunner.DEFAULT_BASE_PATH) {
+    fun configure(config: JavalinConfig, prefix: String, registry: ApiRegistry, dispatcher: ApiDispatcher) {
+        val base = prefix + HttpActionRunner.DEFAULT_BASE_PATH
         beside(config, "$base/*")
         val handler = { ctx: Context -> answer(ctx, base, dispatcher) }
         // a fixed segment goes before a variable one (/products/prices before /products/{productId}), as the
         // dispatcher matches them
-        for (contract in dispatcher.contracts.sortedBy { it.routeVariables.size }) {
+        for (contract in registry.contracts.sortedBy { it.routeVariables.size }) {
             config.routes.addHttpHandler(HandlerType.findOrCreate(contract.method.name), base + contract.route, handler)
         }
         if (dispatcher.followsTasks) {

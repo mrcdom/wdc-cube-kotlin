@@ -1,6 +1,5 @@
 package br.com.wdc.framework.rest
 
-import br.com.wdc.framework.api.sample.ORDER_CONTRACTS
 import br.com.wdc.framework.api.server.ApiDispatcher
 import br.com.wdc.framework.api.server.Shop
 import br.com.wdc.framework.rest.testing.RestTestServer
@@ -41,7 +40,7 @@ class CorsTest {
         // the browser sends the preflight without a credential
         RestTestServer { config ->
             Cors.install(config) { anyOrigin() }
-            JavalinApiRoutes.configure(config, ApiDispatcher(Shop().invoker, ORDER_CONTRACTS))
+            Shop().registry.let { JavalinApiRoutes.configure(config, "", it, ApiDispatcher(it)) }
         }.use { server ->
             val preflight = server.client().send(
                 "OPTIONS", "/api/orders/mine",

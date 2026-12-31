@@ -13,7 +13,6 @@ import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.domain.config.AppConfig
 import br.com.wdc.framework.domain.security.AuthenticationService
-import br.com.wdc.store.api.StoreApi
 import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.api.rest.StoreApiRoutes
 import br.com.wdc.store.backend.cluster.ClusterKey
@@ -83,7 +82,7 @@ class BusinessContext(private val remoteHost: RemoteHostBootstrap) {
      * [configure].
      */
     fun configureApi(config: JavalinConfig, prefix: String) {
-        StoreApiRoutes.configure(config, prefix.removePrefix("/").ifEmpty { null }, apiDispatcher!!)
+        StoreApiRoutes.configure(config, prefix.removePrefix("/").ifEmpty { null }, apiRegistry!!, apiDispatcher!!)
     }
 
     fun configure(cleanUp: Defer) {
@@ -157,7 +156,7 @@ class BusinessContext(private val remoteHost: RemoteHostBootstrap) {
             // repositories, the authentication and the scheduler they run on are still there
             val tasks = ApiTasks(scheduler)
             cleanUp.push { tasks.close() }
-            this.apiDispatcher = ApiDispatcher(StoreApiImpls.invokerOf(apiRegistry), StoreApi.ALL, tasks)
+            this.apiDispatcher = ApiDispatcher(apiRegistry, tasks)
             cleanUp.push {
                 this.apiRegistry = null
                 this.apiDispatcher = null

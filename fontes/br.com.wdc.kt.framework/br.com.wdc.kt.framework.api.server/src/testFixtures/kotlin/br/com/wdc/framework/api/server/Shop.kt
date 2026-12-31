@@ -7,6 +7,7 @@ import br.com.wdc.framework.api.sample.OrderForget
 import br.com.wdc.framework.api.sample.OrderQuery
 import br.com.wdc.framework.api.sample.OrdersQuery
 import br.com.wdc.framework.api.sample.PlaceOrder
+import br.com.wdc.framework.domain.transaction.TransactionService
 
 /**
  * The shop of the tests put together: its orders, an implementation for each of its actions, and the invoker that
@@ -18,6 +19,8 @@ class Shop(
     placeOrder: ApiCallFactory<PlaceOrder, Long>? = null,
     /** Who the tokens name: the tests' customers, unless a test says otherwise. */
     authenticator: ApiAuthenticator = Customers,
+    /** The transactions the writes run in: none of their own, unless a test counts them. */
+    transactions: TransactionService = DirectTransactions,
 ) {
 
     val orders = OrderStore()
@@ -31,7 +34,7 @@ class Shop(
     @Volatile
     var lastContext: ApiContext? = null
 
-    val registry = ApiRegistry(authenticator).apply {
+    val registry = ApiRegistry({ transactions }, authenticator).apply {
         register(PlaceOrder, { context ->
             placeOrderCalls++
             placeOrder?.invoke(context) ?: PlaceOrderImpl(context, orders)
@@ -44,5 +47,5 @@ class Shop(
         requireExactly(ORDER_CONTRACTS)
     }
 
-    val invoker = ApiInvoker(registry) { DirectTransactions }
+    val invoker = registry.invoker()
 }

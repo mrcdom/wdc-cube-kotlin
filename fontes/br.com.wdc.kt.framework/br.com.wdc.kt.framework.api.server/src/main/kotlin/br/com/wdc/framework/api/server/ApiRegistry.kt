@@ -7,6 +7,7 @@ import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.concurrent.ProgressSink
 import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.domain.security.SecurityContext
+import br.com.wdc.framework.domain.transaction.TransactionService
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -138,61 +139,73 @@ interface ApiCall<in A, out B> {
 typealias ApiCallFactory<A, B> = (context: ApiContext) -> ApiCall<A, B>
 
 /**
- * The implementations of the server's actions, one per action. It is the only place that does an action: the
- * server's presenters ([LocalActionRunner]) and its REST routes ([ApiDispatcher]) both come here, through
- * [ApiInvoker].
+ * The implementations of the server's actions, one per action's contract. It is the only place that does an action:
+ * the presenters that run in the server's process ([LocalActionRunner]) and the REST routes ([ApiDispatcher]) both
+ * come here, through its [invoker].
  *
  * ```
- * val registry = ApiRegistry { token -> sessions.userOf(token) }.apply {
- *     register(ProductQuery, ::ProductQueryImpl)
- *     register(PurchaseCreate, ::PurchaseCreateImpl)
- *     requireExactly(StoreApi.ALL)
- * }
+ * val registry = ApiRegistry({ StoreTransactions.BEAN.get() }, authenticator)
+ *     .register(ProductQuery, ::ProductQueryImpl)
+ *     .register(PurchaseCreate, ::PurchaseCreateImpl)
+ * registry.requireExactly(StoreApi.ALL)
  * ```
  *
+ * An implementation is registered by its factory, which makes an [ApiCall] for each call from its context.
+ * [requireExactly] starts it: from then on it takes no more implementations.
+ *
+ * @param transactions the transactions of the module the implementations write to
  * @param authenticator what tells the user of an access token: the invoker asks it for every call that is not public,
  *   over REST and in the process alike
  */
-class ApiRegistry(val authenticator: ApiAuthenticator) {
+class ApiRegistry(
+    private val transactions: () -> TransactionService,
+    private val authenticator: ApiAuthenticator,
+) {
 
     private val impls = LinkedHashMap<ActionContract<*, *, *>, Entry>()
 
-    /** Set by the first [requireExactly] that passes: from then on, the actions are what they are. */
+    /** Made by the first [requireExactly] that passes: from then on, the actions are what they are. */
     @Volatile
-    private var started = false
+    private var invoker: ApiInvoker? = null
 
-    /** The contracts with an implementation, in registration order. */
-    val contracts: List<ActionContract<*, *, *>> get() = impls.keys.toList()
+    /** The contracts it does, in the order they were registered. */
+    val contracts: List<ActionContract<*, *, *>>
+        @Synchronized get() = impls.keys.toList()
 
     /**
-     * What the action of [contract] does: [factory] makes its implementation for each call, with that call's context
-     * (`register(ReceiptQuery, ::ReceiptQueryImpl)`). One implementation per contract, registered before the registry
-     * starts ([requireExactly]): one that comes later is refused, so what the server does is what it checked at start.
+     * Registers what the action of [contract] does, by a factory that makes its implementation for each call from the
+     * call's context: `register(ReceiptQuery, ::ReceiptQueryImpl)`. What every call shares (a limit, a service) goes
+     * in the factory: `register(SignIn, { context -> SignInImpl(limit, context) })`. One implementation per contract.
+     * A write runs inside the module's transaction, opened before the implementation is made.
      *
-     * @param ownTransactions the implementation of a write runs in no transaction of the invoker's: it opens its own,
-     *   because some of its work must stay even when it fails (a refused sign-in still counts the failure and spends
-     *   the nonce)
+     * @param ownTransactions the implementation of a write keeps its own transactions and is run inside none: one whose
+     *   failure must leave records behind. A sign-in refused for a wrong password still counts the failure and spends
+     *   the nonce; a transaction around it would take both back. It is said here, where every action that keeps its
+     *   own is listed, because it is a fact of the action, known before its implementation is made
+     * @throws IllegalStateException when the contract already has one, or the registry has started
      */
     @Synchronized
     fun <A : ApiAction<O>, B, O> register(
         contract: ActionContract<A, B, O>,
         factory: ApiCallFactory<A, B>,
         ownTransactions: Boolean = false,
-    ) {
-        check(!started) { "The registry has started: $contract came too late" }
-        require(contract !in impls) { "$contract already has an implementation" }
+    ): ApiRegistry {
+        check(invoker == null) { "The registry has started: $contract came too late" }
+        check(contract !in impls) { "$contract already has an implementation" }
         @Suppress("UNCHECKED_CAST")
         impls[contract] = Entry(contract, factory as ApiCallFactory<Any?, Any?>, ownTransactions)
+        return this
     }
 
     /**
-     * Fails if one of [declared] has no implementation, an implementation is for a contract not declared there, a
-     * contract is not sound ([ActionContract.validate]), or two contracts take the same method and route: the server
-     * checks at start that it does every action its clients may call, and no other. Once it passes, the registry has
-     * started, and takes no other implementation.
+     * Checks that the registry does every action of [declared], and no other, and starts it. It fails when one of
+     * [declared] has no implementation, an implementation is for a contract not declared there, a contract is not
+     * sound ([ActionContract.validate]), or two contracts take the same method and route.
+     *
+     * @return this registry, started
      */
     @Synchronized
-    fun requireExactly(declared: Collection<ActionContract<*, *, *>>) {
+    fun requireExactly(declared: Collection<ActionContract<*, *, *>>): ApiRegistry {
         declared.forEach { it.validate() }
         val missing = declared.filter { it !in impls }.map { it.toString() }
         val extra = impls.keys.filter { it !in declared }.map { it.toString() }
@@ -218,8 +231,16 @@ class ApiRegistry(val authenticator: ApiAuthenticator) {
                 }
             }
         }
-        started = true
+        if (invoker == null) invoker = ApiInvoker(transactions, authenticator, LinkedHashMap(impls))
+        return this
     }
+
+    /**
+     * What runs the implementations; the registry must have started ([requireExactly]).
+     *
+     * @throws IllegalStateException before [requireExactly] passed
+     */
+    fun invoker(): ApiInvoker = checkNotNull(invoker) { "The registry has not started: requireExactly was not called" }
 
     /**
      * Whether [contract] and its action disagree on the reports: an [ApiAction.Reporting] (the class the contract is
@@ -232,7 +253,7 @@ class ApiRegistry(val authenticator: ApiAuthenticator) {
     }
 
     /** Whether [requireExactly] passed: what the registry holds is checked, and it takes no other implementation. */
-    internal val isStarted: Boolean get() = started
+    internal val isStarted: Boolean get() = invoker != null
 
     /**
      * The implementation of [contract], once the registry has started: what was not checked at start is done by none.
@@ -240,7 +261,7 @@ class ApiRegistry(val authenticator: ApiAuthenticator) {
      * @throws IllegalStateException before [requireExactly] passed, or for a contract with no implementation
      */
     internal fun entry(contract: ActionContract<*, *, *>): Entry {
-        check(started) { "The registry has not started: requireExactly was not called, so $contract is done by none" }
+        check(invoker != null) { "The registry has not started: requireExactly was not called, so $contract is done by none" }
         return impls[contract] ?: throw IllegalStateException("$contract has no implementation")
     }
 

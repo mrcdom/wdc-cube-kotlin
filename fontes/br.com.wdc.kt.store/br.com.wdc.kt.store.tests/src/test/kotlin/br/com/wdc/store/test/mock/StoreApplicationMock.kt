@@ -1,7 +1,7 @@
 package br.com.wdc.store.test.mock
 
 import br.com.wdc.framework.api.ActionRunner
-import br.com.wdc.framework.api.server.ApiInvoker
+import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
@@ -104,26 +104,27 @@ class StoreApplicationMock(
     suspend fun closeAlert(): AlertScope<*> = TestDialogs.closeAlert(dialogs)
 
     /**
-     * The server's actions, run here for the user the session's access token names, as a remote view runs them;
-     * through their codecs, as a client's would go: what an action answers is what crosses the network. A token
-     * refused as expired is renewed once by the runner, as by the app's ([runnerFor]).
+     * The server's actions, run here for the user the session's access token names, as a remote view runs them
+     * ([StoreApiImpls.actions]), once the test's environment started the server's registry. A token refused as expired
+     * is renewed once by the runner, as by the app's ([runnerFor]).
      */
-    public override var runner: ActionRunner
-        // made at the first action, once the test's environment started the server's registry
-        get() = ownRunner ?: runnerFor(StoreApiImpls.invoker).also { ownRunner = it }
-        set(value) {
-            ownRunner = value
-        }
-
-    private var ownRunner: ActionRunner? = null
+    public override var runner: ActionRunner = StoreApiImpls.actions(
+        session = { session },
+        // the client's address and locale the host stands for, as a remote view passes its client's, and the
+        // application's clock: an action's "now" is the presentation's, the test host's fixed moment
+        clientAddress = { clientAddress },
+        locale = { clientLocale },
+        clock = { clock },
+    )
 
     /**
-     * A runner like this app's, over this session, whose caller [invoker]'s authenticator tells from the token: a test
-     * that refuses a token gives an invoker of a registry of its own ([StoreApiImpls.registry], [StoreApiImpls.invokerOf]).
+     * A runner like this app's, over this session, whose caller [registry]'s authenticator tells from the token, through
+     * the actions' codecs, as a client's would go: a test that refuses a token gives a registry of its own
+     * ([StoreApiImpls.registry]).
      */
-    fun runnerFor(invoker: ApiInvoker): ActionRunner =
+    fun runnerFor(registry: ApiRegistry): ActionRunner =
         LocalActionRunner(
-            invoker,
+            registry.invoker(),
             throughCodecs = true,
             session = { session },
             // the client's address and locale the host stands for, as a remote view passes its client's, and the

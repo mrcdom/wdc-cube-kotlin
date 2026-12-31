@@ -1,7 +1,7 @@
 package br.com.wdc.store.api.rest
 
 import br.com.wdc.framework.api.server.ApiDispatcher
-import br.com.wdc.framework.api.server.ApiInvoker
+import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.api.server.ApiTasks
 import br.com.wdc.framework.api.server.OpenApiWriter
 import br.com.wdc.framework.rest.JavalinApiRoutes
@@ -17,8 +17,8 @@ import io.javalin.config.JavalinConfig
  * [JavalinApiRoutes]; the products' images ([ProductImageRoute]) beside them; and the API's document at
  * `/openapi.json` ([StoreApiDocs]).
  *
- * An action runs for the user the token (`Authorization: Bearer`) names, told by the invoker's registry
- * ([StoreApiImpls.AUTHENTICATOR], over the `AuthenticationService`), as for the remote views; one that is not public is
+ * An action runs for the user the token (`Authorization: Bearer`) names, told by the registry's authenticator (the
+ * `AuthenticationService`'s, [StoreApiImpls.start]), as for the remote views; one that is not public is
  * refused (401, `api.SESSION_EXPIRED`) without one. Each action decides whether it needs a user: the session's
  * (sign-in, renewal…) do not, nor do the image and `/openapi.json`. A write runs in one transaction of
  * [StoreTransactions], which the invoker opens, and is carried out once per call, public or not.
@@ -42,27 +42,27 @@ object StoreApiRoutes {
     fun openApi(context: String? = null, tasks: Boolean = true): OpenApiWriter = StoreApiDocs.writer(rootOf(context), tasks)
 
     /**
-     * Registers the API on the Javalin being configured, under `/<context>` when there is one. The actions run in
-     * [invoker], the server's by default, the one its remote views run in too, so a client address has one count of
-     * sign-ins either way. With [tasks], the server's, a client may follow the action that reports how far it got as a
-     * task; without, it answers when it is done. Used by the backend and the tests.
+     * Registers the API on the Javalin being configured, under `/<context>` when there is one. The actions are
+     * [registry]'s, the server's by default ([StoreApiImpls.REGISTRY]), the one its remote views run in too, so a
+     * client address has one count of sign-ins either way. With [tasks], the server's, a client may follow the action
+     * that reports how far it got as a task; without, it answers when it is done. Used by the tests.
      */
     fun configure(
         config: JavalinConfig,
         context: String? = null,
-        invoker: ApiInvoker = StoreApiImpls.invoker,
+        registry: ApiRegistry = checkNotNull(StoreApiImpls.REGISTRY.get()) { "The store's actions have not started" },
         tasks: ApiTasks? = null,
     ) {
-        configure(config, context, ApiDispatcher(invoker, StoreApi.ALL, tasks))
+        configure(config, context, registry, ApiDispatcher(registry, tasks))
     }
 
     /**
-     * Registers the API on the Javalin being configured, under `/<context>` when there is one, answered by
-     * [dispatcher], the server's: [configure], with the dispatcher the server keeps.
+     * Registers the API on the Javalin being configured, under `/<context>` when there is one: [registry]'s actions,
+     * answered by [dispatcher], the server's: [configure], with the dispatcher the server keeps.
      */
-    fun configure(config: JavalinConfig, context: String?, dispatcher: ApiDispatcher) {
+    fun configure(config: JavalinConfig, context: String?, registry: ApiRegistry, dispatcher: ApiDispatcher) {
         val root = rootOf(context)
-        JavalinApiRoutes.configure(config, dispatcher, "$root/api")
+        JavalinApiRoutes.configure(config, root, registry, dispatcher)
         ProductImageRoute.configure(config, root)
         JavalinApiRoutes.document(config, "$root/openapi.json", openApi(context, dispatcher.followsTasks).toJson())
     }

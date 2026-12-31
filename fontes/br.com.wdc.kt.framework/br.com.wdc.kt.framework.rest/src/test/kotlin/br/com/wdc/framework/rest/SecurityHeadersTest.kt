@@ -2,7 +2,6 @@ package br.com.wdc.framework.rest
 
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
-import br.com.wdc.framework.api.sample.ORDER_CONTRACTS
 import br.com.wdc.framework.api.server.ApiDispatcher
 import br.com.wdc.framework.api.server.Shop
 import br.com.wdc.framework.rest.testing.RestTestServer
@@ -26,7 +25,7 @@ class SecurityHeadersTest {
     private val server = RestTestServer { config ->
         Cors.install(config) { anyOrigin() }
         config.http.maxRequestSize = 1000
-        JavalinApiRoutes.configure(config, ApiDispatcher(Shop().invoker, ORDER_CONTRACTS))
+        Shop().registry.let { JavalinApiRoutes.configure(config, "", it, ApiDispatcher(it)) }
         JavalinApiRoutes.beside(config, "/image/{id}")
         config.routes.get("/image/{id}") { ctx ->
             if (ctx.pathParam("id") == "none") throw ApiException(Api.Error.NOT_FOUND)

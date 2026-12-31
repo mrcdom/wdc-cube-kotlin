@@ -65,12 +65,12 @@ class StoreActionsTest {
 
     @Test
     fun theImplementations_areExactlyTheDeclaredActions() {
-        StoreApiImpls.registry(StoreApiImpls.AUTHENTICATOR).requireExactly(StoreApi.ALL)
+        StoreApiImpls.registry { null }.requireExactly(StoreApi.ALL)
     }
 
     @Test
     fun theSignIn_knowsTheUser_andRefusesAWrongPassword() = runBlocking {
-        val session = UserSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) }
+        val session = UserSession { LocalActionRunner(StoreApiImpls.REGISTRY.get()!!.invoker(), throughCodecs = true) }
         val user = session.signIn(userName = "admin", password = "admin").user
         assertEquals(DBReset.ADMIN_ID, user.id)
         assertEquals("John Smith", user.name, "the sign-in answers the name the user goes by")

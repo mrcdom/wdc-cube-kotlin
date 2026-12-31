@@ -36,7 +36,7 @@ class ApiInvokerTest {
 
     @Test
     fun aRegistry_takesNoImplementationAfterItStarted() {
-        val registry = ApiRegistry(Customers)
+        val registry = ApiRegistry({ DirectTransactions }, Customers)
         registry.register(CatalogQuery.Contract, { Answering(listOf("ball")) })
         registry.requireExactly(listOf(CatalogQuery.Contract))
         assertFailsWith<IllegalStateException> { registry.register(LogoQuery.Contract, { Answering(ByteArray(0)) }) }
@@ -44,16 +44,15 @@ class ApiInvokerTest {
     }
 
     @Test
-    fun anInvoker_doesNothingBeforeItsRegistryStarted() = runTest {
-        val registry = ApiRegistry(Customers)
+    fun aRegistry_givesNoInvokerBeforeItStarted() = runTest {
+        val registry = ApiRegistry({ countingTransactions {} }, Customers)
         registry.register(CatalogQuery.Contract, { Answering(listOf("ball")) })
-        val catalog = runnerFor(ApiInvoker(registry) { countingTransactions {} }, null)
 
-        val e = assertFailsWith<IllegalStateException> { catalog.run(CatalogQuery()) }
+        val e = assertFailsWith<IllegalStateException> { registry.invoker() }
         assertTrue("requireExactly" in e.message.orEmpty(), e.message)
 
         registry.requireExactly(listOf(CatalogQuery.Contract))
-        assertEquals(listOf("ball"), catalog.run(CatalogQuery()).items)
+        assertEquals(listOf("ball"), runnerFor(registry.invoker(), null).run(CatalogQuery()).items)
     }
 
     @Test
@@ -270,7 +269,7 @@ class ApiInvokerTest {
     fun aWrite_runsInATransaction_andAReadDoesNot() = runTest {
         var required = 0
         val service = countingTransactions { required++ }
-        val runner = runnerFor(ApiInvoker(shop.registry) { service }, "jane")
+        val runner = runnerFor(Shop(transactions = service).invoker, "jane")
         runner.run(PlaceOrder(ball))
         runner.run(OrdersQuery())
         assertEquals(1, required)
@@ -281,11 +280,10 @@ class ApiInvokerTest {
         var required = 0
         val service = countingTransactions { required++ }
         // a write whose failure must leave something behind: it opens its own transactions, if any
-        val registry = ApiRegistry(Customers).apply {
-            register(PlaceOrder, { Answering(7L) }, ownTransactions = true)
-            requireExactly(listOf(PlaceOrder))
-        }
-        val placed = runnerFor(ApiInvoker(registry) { service }, "jane").run(PlaceOrder(ball))
+        val registry = ApiRegistry({ service }, Customers)
+            .register(PlaceOrder, { Answering(7L) }, ownTransactions = true)
+            .requireExactly(listOf(PlaceOrder))
+        val placed = runnerFor(registry.invoker(), "jane").run(PlaceOrder(ball))
         assertEquals(7L, placed.orderId)
         assertEquals(0, required)
     }
@@ -296,11 +294,10 @@ class ApiInvokerTest {
 
     @Test
     fun anAnswerMissing_whereTheActionPromisesOne_isRefused_asOverRest() = runTest {
-        val registry = ApiRegistry(Customers).apply {
-            register(PlaceOrder, { Answering(nothing<Long>()) })
-            requireExactly(listOf(PlaceOrder))
-        }
-        val e = assertFailsWith<IllegalStateException> { runnerFor(ApiInvoker(registry) { countingTransactions {} }, "jane").run(PlaceOrder(ball)) }
+        val registry = ApiRegistry({ countingTransactions {} }, Customers)
+            .register(PlaceOrder, { Answering(nothing<Long>()) })
+            .requireExactly(listOf(PlaceOrder))
+        val e = assertFailsWith<IllegalStateException> { runnerFor(registry.invoker(), "jane").run(PlaceOrder(ball)) }
         assertTrue(e.message!!.contains("answered nothing"), e.message)
     }
 
@@ -308,7 +305,7 @@ class ApiInvokerTest {
     fun theRegistry_refusesWhatIsNotDeclared_andWhatIsMissing() {
         val e = assertFailsWith<IllegalStateException> { shop.registry.requireExactly(ORDER_CONTRACTS.drop(1)) }
         assertTrue(e.message!!.contains("Not declared"), e.message)
-        val missing = assertFailsWith<IllegalStateException> { ApiRegistry(Customers).requireExactly(ORDER_CONTRACTS) }
+        val missing = assertFailsWith<IllegalStateException> { ApiRegistry({ DirectTransactions }, Customers).requireExactly(ORDER_CONTRACTS) }
         assertTrue(missing.message!!.contains("Without an implementation"), missing.message)
     }
 }

@@ -8,7 +8,6 @@ import br.com.wdc.framework.api.Codecs
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.answer
 import br.com.wdc.framework.api.server.ApiCall
-import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.api.server.Customers
 import br.com.wdc.framework.domain.transaction.TransactionContext
@@ -115,7 +114,7 @@ class ActionRoutesTransactionsTest {
     private var sessionsDown = false
 
     /** The token `user-<name>` names the customer of that name, while the sessions can be read. */
-    private val registry = ApiRegistry { token ->
+    private val registry = ApiRegistry({ this@ActionRoutesTransactionsTest.service }) { token ->
         if (sessionsDown) throw IllegalStateException("Failed to open/join transaction", SQLTransientConnectionException("Connection is not available"))
         Customers.resolve(token)
     }.apply {
@@ -134,9 +133,7 @@ class ActionRoutesTransactionsTest {
         }
     }
 
-    private val invoker = ApiInvoker(registry) { this@ActionRoutesTransactionsTest.service }
-
-    private val server = RestTestServer(ApiDispatcher(invoker, contracts))
+    private val server = RestTestServer(registry)
 
     @AfterTest
     fun stop() {

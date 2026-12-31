@@ -38,15 +38,14 @@ public final class br/com/wdc/framework/rest/JavalinApiRoutes {
 	public final fun answerFailure (Lio/javalin/http/Context;Lbr/com/wdc/framework/api/ApiException;I)V
 	public static synthetic fun answerFailure$default (Lbr/com/wdc/framework/rest/JavalinApiRoutes;Lio/javalin/http/Context;Lbr/com/wdc/framework/api/ApiException;IILjava/lang/Object;)V
 	public final fun beside (Lio/javalin/config/JavalinConfig;Ljava/lang/String;)V
-	public final fun configure (Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/api/server/ApiDispatcher;Ljava/lang/String;)V
-	public static synthetic fun configure$default (Lbr/com/wdc/framework/rest/JavalinApiRoutes;Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/api/server/ApiDispatcher;Ljava/lang/String;ILjava/lang/Object;)V
+	public final fun configure (Lio/javalin/config/JavalinConfig;Ljava/lang/String;Lbr/com/wdc/framework/api/server/ApiRegistry;Lbr/com/wdc/framework/api/server/ApiDispatcher;)V
 	public final fun document (Lio/javalin/config/JavalinConfig;Ljava/lang/String;Ljava/lang/String;)V
 	public final fun securityHeaders (Lio/javalin/http/Context;)V
 }
 
 public final class br/com/wdc/framework/rest/testing/RestTestServer : java/lang/AutoCloseable {
-	public fun <init> (Lbr/com/wdc/framework/api/server/ApiDispatcher;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiDispatcher;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lbr/com/wdc/framework/api/server/ApiRegistry;Lbr/com/wdc/framework/api/server/ApiDispatcher;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiRegistry;Lbr/com/wdc/framework/api/server/ApiDispatcher;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Lkotlin/jvm/functions/Function1;)V
 	public final fun client ()Lbr/com/wdc/framework/rest/testing/TestClient;
 	public fun close ()V

@@ -20,7 +20,7 @@ import kotlin.time.TimeSource
 /**
  * Does an action for a caller — the one path every call takes, from this process or over REST:
  *
- * 0. the caller is the user its access token names, told by the registry's [ApiAuthenticator] ([callerOf]): the one
+ * 0. the caller is the user its access token names, told by its registry's [ApiAuthenticator] ([callerOf]): the one
  *    place where a token becomes a caller, for the REST routes and the runner in the process alike. Any user it
  *    tells is a caller, one without an id included: what the user may do is the implementation's to decide;
  * 1. an action that is not [ActionContract.public] without a caller is [Api.Error.SESSION_EXPIRED]; a public one runs
@@ -39,24 +39,24 @@ import kotlin.time.TimeSource
  *    [Api.Error.INTERNAL], with the detail only in the log.
  *
  * The invoker is the only one that opens a transaction for an action, served over REST as well: the route opens
- * none, so an implementation that opens its own (`ownTransactions`) runs in none, whoever calls it.
+ * none, so an implementation that opens its own (`ownTransactions`) runs in none, whoever calls it. The registry makes
+ * it when it starts ([ApiRegistry.requireExactly]) and hands it out ([ApiRegistry.invoker]).
  */
-class ApiInvoker(
-    private val registry: ApiRegistry,
+class ApiInvoker internal constructor(
     private val transactions: () -> TransactionService,
+    private val authenticator: ApiAuthenticator,
+    private val implementations: Map<ActionContract<*, *, *>, ApiRegistry.Entry>,
 ) {
-    /** The contracts it does. */
-    val contracts: List<ActionContract<*, *, *>> get() = registry.contracts
 
-    /** [ApiRegistry.requireExactly] of the registry: what is served is what is done. */
-    fun requireExactly(declared: Collection<ActionContract<*, *, *>>) = registry.requireExactly(declared)
-
-    /** What makes the language and the time zone of each call from what its client tells: [ApiLocales.DEFAULT] until set. */
+    /**
+     * The languages the server answers in, and its defaults: [ApiLocales.DEFAULT] until it is given its own. What makes
+     * the language and the time zone of each call from what its client tells.
+     */
     @Volatile
     var locales: ApiLocales = ApiLocales.DEFAULT
 
     /**
-     * The user of [accessToken], told by the registry's [ApiAuthenticator]; `null` for no token, or one the server
+     * The user of [accessToken], told by its registry's [ApiAuthenticator]; `null` for no token, or one the server
      * does not know (expired, or its session ended).
      *
      * @throws ApiException the authenticator's own refusal as it is (an [Api.Error.SESSION_EXPIRED], say); for any other
@@ -67,7 +67,7 @@ class ApiInvoker(
     fun callerOf(accessToken: String?): SecurityContext? {
         if (accessToken.isNullOrBlank()) return null
         return try {
-            registry.authenticator.resolve(accessToken)
+            authenticator.resolve(accessToken)
         } catch (e: CancellationException) {
             throw e
         } catch (e: ApiException) {
@@ -93,8 +93,7 @@ class ApiInvoker(
      * zone: the clock of the application that runs it in its process ([LocalActionRunner]); `null` for the server's
      * ([ApiLocales.clock]).
      *
-     * @throws IllegalStateException before the registry has started ([requireExactly]): what is done is what was
-     *   checked at start
+     * @throws IllegalStateException for a contract with no implementation
      */
     suspend fun invoke(
         contract: ActionContract<*, *, *>,
@@ -105,7 +104,7 @@ class ApiInvoker(
         progress: ProgressSink<Any?> = ProgressSink.none(),
         clock: Clock? = null,
     ): Answer {
-        val entry = registry.entry(contract)
+        val entry = implementations[contract] ?: throw IllegalStateException("$contract has no implementation")
         val start = TimeSource.Monotonic.markNow()
         if (!contract.public && caller == null) {
             throw ApiException(Api.Error.SESSION_EXPIRED)

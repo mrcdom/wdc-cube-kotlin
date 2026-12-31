@@ -10,7 +10,6 @@ import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.answer
 import br.com.wdc.framework.api.server.ApiCall
 import br.com.wdc.framework.api.server.ApiContext
-import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.api.server.Customers
 import br.com.wdc.framework.api.server.DirectTransactions
@@ -51,8 +50,9 @@ class ActionSortTest {
     /** How many calls reached the implementation. */
     private var ran = 0
 
-    private val registry = ApiRegistry(Customers).apply {
+    private val registry = ApiRegistry({ DirectTransactions }, Customers).apply {
         register(ItemSearch, ::ItemSearchImpl)
+        requireExactly(listOf(ItemSearch))
     }
 
     private inner class ItemSearchImpl(context: ApiContext) : ApiCall<ItemSearch, List<String>> {
@@ -68,7 +68,7 @@ class ActionSortTest {
         }
     }
 
-    private val server = RestTestServer(ApiDispatcher(ApiInvoker(registry) { DirectTransactions }, listOf(ItemSearch)))
+    private val server = RestTestServer(registry)
 
     @AfterTest
     fun stop() {

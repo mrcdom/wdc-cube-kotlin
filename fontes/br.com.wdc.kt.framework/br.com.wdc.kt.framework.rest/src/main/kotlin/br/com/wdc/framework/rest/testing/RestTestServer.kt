@@ -1,7 +1,7 @@
 package br.com.wdc.framework.rest.testing
 
-import br.com.wdc.framework.api.HttpActionRunner
 import br.com.wdc.framework.api.server.ApiDispatcher
+import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.rest.JavalinApiRoutes
 import io.javalin.Javalin
 import io.javalin.config.JavalinConfig
@@ -18,7 +18,7 @@ import java.time.Duration
  * — the actions' routes ([JavalinApiRoutes]), CORS, the routes of the application —, and hits it over real HTTP.
  *
  * ```kotlin
- * RestTestServer(ApiDispatcher(invoker, ShopApi.ALL)).use { server ->
+ * RestTestServer(registry).use { server ->
  *     val response = server.client().bearer(token).get("/api/orders/1")
  *     assertEquals(200, response.status)
  * }
@@ -26,13 +26,17 @@ import java.time.Duration
  */
 class RestTestServer(configure: (JavalinConfig) -> Unit) : AutoCloseable {
 
-    /** A server of [dispatcher]'s actions at [base], with what [configure] adds after them. */
+    /**
+     * A server of [registry]'s actions, answered by [dispatcher], at `<prefix>/api`, with what [configure] adds after
+     * them.
+     */
     constructor(
-        dispatcher: ApiDispatcher,
-        base: String = HttpActionRunner.DEFAULT_BASE_PATH,
+        registry: ApiRegistry,
+        dispatcher: ApiDispatcher = ApiDispatcher(registry),
+        prefix: String = "",
         configure: (JavalinConfig) -> Unit = {},
     ) : this({ config ->
-        JavalinApiRoutes.configure(config, dispatcher, base)
+        JavalinApiRoutes.configure(config, prefix, registry, dispatcher)
         configure(config)
     })
 

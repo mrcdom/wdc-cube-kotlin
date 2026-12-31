@@ -24,7 +24,7 @@ class ImplementationChecksTest {
     private val read = "touched the database: a constructor reads only its context, and the reads are run's"
 
     /** A started registry of what [registrations] register. */
-    private fun registry(registrations: ApiRegistry.() -> Unit) = ApiRegistry(Customers).apply {
+    private fun registry(registrations: ApiRegistry.() -> Unit) = ApiRegistry({ DirectTransactions }, Customers).apply {
         registrations()
         requireExactly(contracts)
     }
@@ -122,7 +122,7 @@ class ImplementationChecksTest {
 
     @Test
     fun aRegistryThatHasNotStarted_isRefused() {
-        val registry = ApiRegistry(Customers).apply {
+        val registry = ApiRegistry({ DirectTransactions }, Customers).apply {
             register(OrderQuery, { Failing(IllegalStateException("not run")) })
         }
 

@@ -1,7 +1,7 @@
 # 0185. The backend starts in the reference shape
 
 - **Date:** 2026-12-31
-- **Status:** Accepted. Amends [0140](0140-the-background-work-gets-its-scheduler.md) (the registry starts with `init(scheduler, cleanUp)`), [0094](0094-the-stores-rest-takes-the-better-form.md) (the server's registry is started into `StoreApiImpls.REGISTRY`), [0036](0036-a-remote-view-follows-its-user.md), [0069](0069-a-remote-host-signs-with-the-key-it-is-given.md), [0168](0168-a-hosting-hands-itself-to-the-applications-it-makes.md) (the remote host is `RemoteHostBootstrap`), [0112](0112-the-stores-reset-tells-every-instance-it-can.md) and [0176](0176-what-the-platform-shapes-after-the-review-of-the-deviations.md) (the server is `BackendServer`, the context's start is `configure`).
+- **Status:** Accepted. Amends [0140](0140-the-background-work-gets-its-scheduler.md) (the registry starts with `init(scheduler, cleanUp)`), [0094](0094-the-stores-rest-takes-the-better-form.md) (the server's registry is started into `StoreApiImpls.REGISTRY`), [0036](0036-a-remote-view-follows-its-user.md), [0069](0069-a-remote-host-signs-with-the-key-it-is-given.md), [0168](0168-a-hosting-hands-itself-to-the-applications-it-makes.md) (the remote host is `RemoteHostBootstrap`), [0112](0112-the-stores-reset-tells-every-instance-it-can.md) and [0176](0176-what-the-platform-shapes-after-the-review-of-the-deviations.md) (the server is `BackendServer`, the context's start is `configure`). Amended by [0186](0186-the-registry-owns-the-invoker.md): `StoreApiImpls.invoker` is gone; the presentations in the process run `StoreApiImpls.actions(...)`.
 
 ## Context
 

@@ -31,7 +31,7 @@ class ActionProgressTest {
     /** What the implementation reported, as it made it. */
     private val made = ArrayList<ItemImport.Done>()
 
-    private val registry = ApiRegistry(Customers).apply {
+    private val registry = ApiRegistry({ DirectTransactions }, Customers).apply {
         register(ItemImport, ::ItemImportImpl)
         requireExactly(listOf(ItemImport))
     }
@@ -54,7 +54,7 @@ class ActionProgressTest {
         }
     }
 
-    private val invoker = ApiInvoker(registry) { DirectTransactions }
+    private val invoker = registry.invoker()
 
     private fun local(throughCodecs: Boolean = false) = runnerFor(invoker, "jane", throughCodecs)
 
@@ -95,7 +95,7 @@ class ActionProgressTest {
 
     @Test
     fun theRegistry_refusesAReportingActionWithoutReports_andARouteUnderTheTasks() {
-        val silent = ApiRegistry(Customers).apply {
+        val silent = ApiRegistry({ DirectTransactions }, Customers).apply {
             register(Silent, { Answering(Unit) })
             register(Loud, { Answering(Unit) })
         }

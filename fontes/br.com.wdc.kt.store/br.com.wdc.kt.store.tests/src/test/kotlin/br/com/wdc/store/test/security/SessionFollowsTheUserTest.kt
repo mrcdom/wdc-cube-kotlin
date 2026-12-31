@@ -71,7 +71,7 @@ class SessionFollowsTheUserTest {
     /** The client learns them too: a renewal brings the roles the screens offer by ([UserSession.roles]), and hands its user on. */
     @Test
     fun theClientsSession_takesTheRolesOfTheRenewal() = runBlocking {
-        val session = UserSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) }
+        val session = UserSession { LocalActionRunner(StoreApiImpls.REGISTRY.get()!!.invoker(), throughCodecs = true) }
         assertNotNull(session.signIn(userName = "jdoe", password = "jdoe"))
         assertEquals(setOf("CUSTOMER"), session.roles)
 

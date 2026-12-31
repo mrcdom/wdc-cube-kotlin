@@ -47,9 +47,7 @@ class ActionRoutesTest {
 
     private val shop = Shop()
 
-    private fun secured(shop: Shop = this.shop) = ApiDispatcher(shop.invoker, ORDER_CONTRACTS)
-
-    private val server = RestTestServer(secured())
+    private val server = RestTestServer(shop.registry)
 
     @AfterTest
     fun stop() {
@@ -168,7 +166,7 @@ class ActionRoutesTest {
     fun aPublicAction_readsNoToken_soOneThatCannotBeResolvedDoesNotFailIt() {
         // the token's resolution fails (its database out, say): a public action never asks for it
         val unreadable = Shop(authenticator = { throw IllegalStateException("the sessions are out of reach") })
-        RestTestServer(secured(unreadable)).use { server ->
+        RestTestServer(unreadable.registry).use { server ->
             fun get(path: String) = HttpClient.newHttpClient().send(
                 HttpRequest.newBuilder(URI(server.baseUrl + path))
                     .header("Authorization", "Bearer user-jane")
@@ -246,7 +244,7 @@ class ActionRoutesTest {
     fun aFailureTheActionDoesNotDeclare_reachesTheClientAsTheServersMistake() = runBlocking<Unit> {
         // PlaceOrder declares EMPTY_ORDER and SOLD_OUT, not NOT_FOUND: the server answers api.INTERNAL, not the code
         val mistaken = Shop(placeOrder = { Failing(ApiException(OrderStructs.Error.NOT_FOUND, "No such order 7")) })
-        RestTestServer(secured(mistaken)).use { faulty ->
+        RestTestServer(mistaken.registry).use { faulty ->
             val response = faulty.client().bearer("user-jane")
                 .post("/api/orders", """{"customer":"jane","items":["ball"]}""")
             assertEquals(500, response.status)
@@ -303,14 +301,6 @@ class ActionRoutesTest {
         assertEquals(round(millis * 1000).toLong(), ApiTiming.serverOf(header).inWholeMicroseconds, header)
     }
 
-    @Test
-    fun theRoutes_refuseToServeWhatTheInvokerDoesNotDo() {
-        val e = assertFailsWith<IllegalStateException> {
-            ApiDispatcher(shop.invoker, ORDER_CONTRACTS.drop(1))
-        }
-        assertTrue(e.message!!.contains("Not declared"), e.message)
-    }
-
     // :: Description
 
     private fun operation(path: String, method: String): JsonObject {
@@ -338,15 +328,15 @@ class ActionRoutesTest {
         // the web server takes the first route that matches: the other base, and the other route, go first
         RestTestServer { config ->
             config.routes.get("/api/extra") { ctx -> ctx.result("""{"extra":true}""") }
-            JavalinApiRoutes.configure(config, ApiDispatcher(other.invoker, ORDER_CONTRACTS), "/api/v2")
-            JavalinApiRoutes.configure(config, secured())
+            JavalinApiRoutes.configure(config, "/v2", other.registry, ApiDispatcher(other.registry))
+            JavalinApiRoutes.configure(config, "", shop.registry, ApiDispatcher(shop.registry))
         }.use { two ->
             assertEquals(200, two.client().get("/api/extra").status)
-            assertEquals(200, two.client().get("/api/v2/catalog").status)
+            assertEquals(200, two.client().get("/v2/api/catalog").status)
             assertEquals(200, two.client().get("/api/catalog").status)
-            val missing = two.client().get("/api/v2/nothing")
+            val missing = two.client().get("/v2/api/nothing")
             assertEquals("api.NOT_FOUND", missing.json().asJsonObject["code"].asString, missing.body)
-            val wrong = two.client().put("/api/v2/orders", "{}")
+            val wrong = two.client().put("/v2/api/orders", "{}")
             assertEquals("api.METHOD_NOT_ALLOWED", wrong.json().asJsonObject["code"].asString, wrong.body)
             assertEquals("POST", wrong.header("Allow"), "the methods the path has")
         }

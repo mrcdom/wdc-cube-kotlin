@@ -432,7 +432,7 @@ class InProcessLoginThrottleTest {
         val previous = AuthenticationService.BEAN.getOrNull()
         AuthenticationService.BEAN.set(AuthenticationServiceImpl(authSettings("in-process-secret-0123456789-0123", NeverScheduled)))
         try {
-            val session = UserSession { LocalActionRunner(StoreApiImpls.invoker) }
+            val session = UserSession { LocalActionRunner(StoreApiImpls.REGISTRY.get()!!.invoker()) }
             assertNotNull(session.signIn(userName = "jdoe", password = "jdoe"))
             repeat(6) {
                 val wrong = assertFailsWith<ApiException> { session.signIn(userName = "jdoe", password = "wrong-$it") }
@@ -455,7 +455,7 @@ class InProcessLoginThrottleTest {
         val sessionsBefore = dsl.fetchCount(EN_USER_SESSION)
         AuthenticationService.BEAN.set(object : AuthenticationService by previous {})
         try {
-            val session = UserSession { LocalActionRunner(StoreApiImpls.invoker) }
+            val session = UserSession { LocalActionRunner(StoreApiImpls.REGISTRY.get()!!.invoker()) }
             assertFails { session.signIn(userName = "jdoe", password = "jdoe") }
             assertEquals(sessionsBefore, dsl.fetchCount(EN_USER_SESSION), "no session opened and not handed out")
         } finally {
@@ -476,7 +476,7 @@ class InProcessLoginThrottleTest {
             if (second >= 55) Thread.sleep((61L - second) * 1000)
 
             // a remote view's actions, which give its socket's client address
-            fun from(address: String?) = LocalActionRunner(StoreApiImpls.invoker, clientAddress = { address })
+            fun from(address: String?) = LocalActionRunner(StoreApiImpls.REGISTRY.get()!!.invoker(), clientAddress = { address })
             val client = from("198.51.100.77")
             repeat(3) { client.run(SignInChallenge("jdoe")) }
             val e = assertFailsWith<ApiException> { client.run(SignInChallenge("jdoe")) }

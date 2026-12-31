@@ -1,6 +1,5 @@
 package br.com.wdc.framework.rest
 
-import br.com.wdc.framework.api.sample.ORDER_CONTRACTS
 import br.com.wdc.framework.api.server.ApiDispatcher
 import br.com.wdc.framework.api.server.Shop
 import br.com.wdc.framework.rest.testing.RestTestServer
@@ -12,7 +11,7 @@ class RequestSizeTest {
 
     private fun server(configure: (io.javalin.config.JavalinConfig) -> Unit = {}) = RestTestServer { config ->
         config.http.maxRequestSize = 1000
-        JavalinApiRoutes.configure(config, ApiDispatcher(Shop().invoker, ORDER_CONTRACTS))
+        Shop().registry.let { JavalinApiRoutes.configure(config, "", it, ApiDispatcher(it)) }
         JavalinApiRoutes.beside(config, "/upload")
         config.routes.post("/upload") { ctx -> ctx.result(ctx.body().length.toString()) }
         configure(config)

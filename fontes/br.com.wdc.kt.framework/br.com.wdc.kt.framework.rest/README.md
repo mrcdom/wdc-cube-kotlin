@@ -15,7 +15,7 @@ What came with each version is in the framework's [release notes](../README.md#0
 ## Example
 
 ```kotlin
-val invoker = ApiInvoker(registry) { transactions }          // framework-api-server: who calls, and what each action does
+// framework-api-server: who calls, and what each action does; a registry that has started (requireExactly)
 val tasks = ApiTasks(scheduler)                              // the long actions followed as tasks, if any
 
 Javalin.create { config ->
@@ -24,7 +24,7 @@ Javalin.create { config ->
     Cors.install(config) { allowOrigins("https://shop.example"); exposedHeaders += Api.SERVER_TIMING_HEADER }
 
     // each action at its method and route under /api, the tasks at /api/tasks/{task}
-    JavalinApiRoutes.configure(config, ApiDispatcher(invoker, ORDER_CONTRACTS, tasks))
+    JavalinApiRoutes.configure(config, "", registry, ApiDispatcher(registry, tasks))
 
     // a route that is no action, with the API's headers and failures
     JavalinApiRoutes.beside(config, "/logo/{size}")
@@ -37,9 +37,9 @@ Javalin.create { config ->
 
 ## The routes
 
-`JavalinApiRoutes.configure(config, dispatcher, base = "/api")` registers one Javalin route per contract, at its method and route under `base`, fixed segments first (`/orders/mine` before `/orders/{orderId}`); `GET` and `DELETE` at `<base>/tasks/{task}` when the dispatcher follows tasks; and, after them, a route for every other path under `base`, so a path no action has is answered by the dispatcher too (404 `api.NOT_FOUND`, or 405 `api.METHOD_NOT_ALLOWED` with `Allow`). Each request goes to `ApiDispatcher.dispatch` as an `ApiRequest` (the method, the path under the base, the query, the headers, the body and `ctx.ip()`), and the `ApiResponse` goes out as it is; a `Location` under the API (a task's, `/tasks/<id>`) gets the base before it. What the dispatcher does with it (the caller from the bearer token, the copies of a write, the tasks, the failures and their bodies) is in [`framework-api-server`](../br.com.wdc.kt.framework.api.server/README.md#over-http-the-dispatcher).
+`JavalinApiRoutes.configure(config, prefix, registry, dispatcher)` registers one Javalin route per contract of the registry, at its method and route under `base` = `<prefix>/api` (`prefix` is `""` or a frontend context, `/react`), fixed segments first (`/orders/mine` before `/orders/{orderId}`); `GET` and `DELETE` at `<base>/tasks/{task}` when the dispatcher follows tasks; and, after them, a route for every other path under `base`, so a path no action has is answered by the dispatcher too (404 `api.NOT_FOUND`, or 405 `api.METHOD_NOT_ALLOWED` with `Allow`). Each request goes to `ApiDispatcher.dispatch` as an `ApiRequest` (the method, the path under the base, the query, the headers, the body and `ctx.ip()`), and the `ApiResponse` goes out as it is; a `Location` under the API (a task's, `/tasks/<id>`) gets the base before it. What the dispatcher does with it (the caller from the bearer token, the copies of a write, the tasks, the failures and their bodies) is in [`framework-api-server`](../br.com.wdc.kt.framework.api.server/README.md#over-http-the-dispatcher).
 
-The web server takes the first route that matches: a route of another component under the base (a remote view's session id at `/api/session/init`) is registered before `configure`. Two dispatchers at two bases (`/api/v2` and `/api`) go together, the longer base first.
+The web server takes the first route that matches: a route of another component under the base (a remote view's session id at `/api/session/init`) is registered before `configure`. Two dispatchers at two bases (`/v2/api` and `/api`) go together.
 
 Every answer under the base, a refusal included, and every route registered with `beside(config, path)`:
 
@@ -69,7 +69,7 @@ A route served beside the API answers its failures as the API does: `JavalinApiR
 `RestTestServer` starts a Javalin in process, on a free port at `127.0.0.1`, on virtual threads as a server runs, and hits it over real HTTP:
 
 ```kotlin
-RestTestServer(ApiDispatcher(invoker, ORDER_CONTRACTS)).use { server ->
+RestTestServer(registry).use { server ->                     // its dispatcher, at /api; or (registry, dispatcher, prefix)
     val response = server.client().bearer(token).get("/api/orders/1")
     assertEquals(200, response.status)
 }
@@ -77,7 +77,7 @@ RestTestServer(ApiDispatcher(invoker, ORDER_CONTRACTS)).use { server ->
 // or with whatever else the server has: CORS, the routes beside the API
 RestTestServer { config ->
     Cors.install(config) { anyOrigin() }
-    JavalinApiRoutes.configure(config, ApiDispatcher(invoker, ORDER_CONTRACTS))
+    JavalinApiRoutes.configure(config, "", registry, ApiDispatcher(registry))
 }.use { server -> … }
 ```
 

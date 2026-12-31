@@ -1,6 +1,5 @@
 package br.com.wdc.store.view.remote
 
-import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplication
 import br.com.wdc.framework.cube.remote.RemoteHosting
@@ -47,21 +46,17 @@ class RemoteStoreApplication(id: String, hosting: RemoteHosting<RemoteStoreAppli
     }
 
     /**
-     * Inside the server: each action runs here, for the user the session's access token names, told by the invoker's
+     * Inside the server: each action runs here, for the user the session's access token names, told by the server's
      * registry as over HTTP: an expired token is refused the same way, and the runner renews the session the same way, once. The
      * sign-ins count against the address of the socket's client, as over REST; none while no socket is attached.
      * Each runs in the language and time zone the browser told ([clientLocale]), at the application's [clock].
      */
-    override val runner by lazy {
-        // made at the first action: the server's actions have started by then (StoreApiImpls.start)
-        LocalActionRunner(
-            StoreApiImpls.invoker,
-            session = { session },
-            clientAddress = { clientAddress },
-            locale = { clientLocale },
-            clock = { clock },
-        )
-    }
+    override val runner = StoreApiImpls.actions(
+        session = { session },
+        clientAddress = { clientAddress },
+        locale = { clientLocale },
+        clock = { clock },
+    )
 
     /** A signed-in user's session waits for the client to reconnect; an anonymous one ends with its connection. */
     override fun keepsSessionWithoutConnection(): Boolean = subject != null

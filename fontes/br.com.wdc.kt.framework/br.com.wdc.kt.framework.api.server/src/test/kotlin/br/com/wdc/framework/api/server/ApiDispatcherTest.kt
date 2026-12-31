@@ -40,15 +40,16 @@ class ApiDispatcherTest {
 
     private var counted = 0L
 
-    private val registry = ApiRegistry(Customers).apply {
+    private val registry = ApiRegistry({ DirectTransactions }, Customers).apply {
         register(Tally, {
             object : ApiCall<Tally, Long> {
                 override suspend fun run(action: Tally) = ++counted
             }
         })
+        requireExactly(listOf(Tally))
     }
 
-    private val dispatcher = ApiDispatcher(ApiInvoker(registry) { DirectTransactions }, listOf(Tally))
+    private val dispatcher = ApiDispatcher(registry)
 
     private fun post(
         path: String = "/tallies/1",

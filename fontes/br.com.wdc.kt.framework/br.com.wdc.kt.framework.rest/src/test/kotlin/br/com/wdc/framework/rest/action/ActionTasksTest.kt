@@ -7,7 +7,6 @@ import br.com.wdc.framework.api.HttpActionRunner
 import br.com.wdc.framework.api.SessionTransport
 import br.com.wdc.framework.api.server.ApiCall
 import br.com.wdc.framework.api.server.ApiContext
-import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.api.server.Customer
 import br.com.wdc.framework.api.server.Customers
@@ -79,11 +78,12 @@ class ActionTasksTest {
         }
 
     /** Whose each token is, while it is valid. */
-    private val registry = ApiRegistry { token ->
+    private val registry = ApiRegistry({ DirectTransactions }) { token ->
         USERS[token]?.takeIf { token in validTokens }?.let { Customer(it, Customers.idOf(it)) }
     }.apply {
         register(ItemImport, ::ItemImportImpl)
         register(ItemPreview, ::ItemPreviewImpl)
+        requireExactly(listOf(ItemImport, ItemPreview))
     }
 
     private inner class ItemImportImpl(private val context: ApiContext) : ApiCall<ItemImport, Long> {
@@ -125,16 +125,15 @@ class ActionTasksTest {
         }
     }
 
-    private val invoker = ApiInvoker(registry) { DirectTransactions }
     private val scheduler = ThreadScheduledExecutor.ofVirtualThreads("ActionTasksTest")
     /** Kept long enough that no look of a test comes too late, however slow the machine; one test has its own. */
     private val tasks = ApiTasks(scheduler, kept = 30.seconds)
 
-    private fun api(tasks: ApiTasks?) = ApiDispatcher(invoker, listOf(ItemImport, ItemPreview), tasks)
+    private fun api(tasks: ApiTasks?) = ApiDispatcher(registry, tasks)
 
     private fun document(tasks: Boolean) = OpenApiWriter(listOf(ItemImport, ItemPreview)).also { it.tasks = tasks }
 
-    private val server = RestTestServer(api(tasks))
+    private val server = RestTestServer(registry, api(tasks))
 
     @AfterTest
     fun stop() {
@@ -222,7 +221,7 @@ class ActionTasksTest {
     @Test
     fun anAnswer_isDroppedOnceItsTimeIsUp() {
         val short = ApiTasks(scheduler, kept = 200.milliseconds)
-        RestTestServer(api(short)).use { own ->
+        RestTestServer(registry, api(short)).use { own ->
             fun look(location: String) =
                 own.client().bearer(TOKEN).header(Api.CLIENT_ID_HEADER, "client-1").get(location).status
             val started = own.client().bearer(TOKEN).header(Api.CLIENT_ID_HEADER, "client-1")
@@ -242,7 +241,7 @@ class ActionTasksTest {
                 Registration.noop()
         }
         val short = ApiTasks(noSweep, kept = 200.milliseconds)
-        RestTestServer(api(short)).use { own ->
+        RestTestServer(registry, api(short)).use { own ->
             fun look(location: String) =
                 own.client().bearer(TOKEN).header(Api.CLIENT_ID_HEADER, "client-1").get(location).status
             val started = own.client().bearer(TOKEN).header(Api.CLIENT_ID_HEADER, "client-1")
@@ -281,7 +280,7 @@ class ActionTasksTest {
     fun aUserHoldsAtMostSomeTasks_whateverTheClientId_untilTheirAnswersAreRead() {
         // an answer read is kept long enough here for the second look, however slow the machine
         val held = ApiTasks(scheduler, kept = 30.seconds)
-        RestTestServer(api(held)).use { own ->
+        RestTestServer(registry, api(held)).use { own ->
             fun start(client: String, token: String = TOKEN, prefer: String = Api.RESPOND_ASYNC) =
                 own.client().bearer(token).header(Api.CLIENT_ID_HEADER, client).header(Api.PREFER_HEADER, prefer)
                     .post("/api/items/import?rows=1")
@@ -309,7 +308,7 @@ class ActionTasksTest {
     @Test
     fun atTheServersLimit_aNewTaskIsRefused_andNoUnreadAnswerIsDropped() {
         val few = ApiTasks(scheduler, kept = 1.seconds, maxTasks = ApiTasks.HELD_PER_OWNER)
-        RestTestServer(api(few)).use { small ->
+        RestTestServer(registry, api(few)).use { small ->
             fun start(token: String) = small.client().bearer(token).header(Api.CLIENT_ID_HEADER, "client-1")
                 .header(Api.PREFER_HEADER, Api.RESPOND_ASYNC).post("/api/items/import?rows=1")
             fun look(location: String) =
@@ -417,7 +416,7 @@ class ActionTasksTest {
 
     @Test
     fun withoutTasks_itAnswersWhenDone_andThereAreNoTasks() {
-        RestTestServer(api(tasks = null)).use { plain ->
+        RestTestServer(registry, api(tasks = null)).use { plain ->
             val answer = plain.client().bearer(TOKEN).header(Api.CLIENT_ID_HEADER, "client-1")
                 .header(Api.PREFER_HEADER, Api.RESPOND_ASYNC).post("/api/items/import?rows=2")
             assertEquals(200, answer.status)

@@ -1,6 +1,5 @@
 package br.com.wdc.framework.rest
 
-import br.com.wdc.framework.api.sample.ORDER_CONTRACTS
 import br.com.wdc.framework.api.server.ApiDispatcher
 import br.com.wdc.framework.api.server.Shop
 import br.com.wdc.framework.rest.testing.RestTestServer
@@ -26,7 +25,7 @@ import kotlin.test.assertTrue
 class UnreadRequestBodyTest {
 
     private fun server() = RestTestServer { config ->
-        JavalinApiRoutes.configure(config, ApiDispatcher(Shop().invoker, ORDER_CONTRACTS))
+        Shop().registry.let { JavalinApiRoutes.configure(config, "", it, ApiDispatcher(it)) }
         JavalinApiRoutes.beside(config, "/ignores-the-body")
         config.routes.post("/ignores-the-body") { ctx -> ctx.result("ok") }
         config.routes.get("/ping") { ctx -> ctx.result("pong") }

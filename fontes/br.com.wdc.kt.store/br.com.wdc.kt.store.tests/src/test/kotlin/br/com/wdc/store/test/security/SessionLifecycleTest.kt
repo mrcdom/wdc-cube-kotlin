@@ -154,9 +154,7 @@ class AppSessionLifecycleTest {
         // counted, not told by the token)
         var refusals = 0
         app.runner = app.runnerFor(
-            StoreApiImpls.invokerOf(
-                StoreApiImpls.registry { token -> if (refusals++ == 0) null else server.resolveToken(token) },
-            ),
+            StoreApiImpls.registry { token -> if (refusals++ == 0) null else server.resolveToken(token) },
         )
 
         withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
@@ -176,9 +174,7 @@ class AppSessionLifecycleTest {
         StoreDSLContext.BEAN.get().update(EN_USER).set(EN_USER.ROLES, "MANAGER").where(EN_USER.ID.eq(DBReset.JOHN_DOE_ID)).execute()
         var refusals = 0
         app.runner = app.runnerFor(
-            StoreApiImpls.invokerOf(
-                StoreApiImpls.registry { token -> if (refusals++ == 0) null else server.resolveToken(token) },
-            ),
+            StoreApiImpls.registry { token -> if (refusals++ == 0) null else server.resolveToken(token) },
         )
 
         withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
@@ -216,13 +212,11 @@ class AppSessionLifecycleTest {
         val released = CompletableDeferred<Unit>()
         // the token is refused as one the server no longer knows, once the app was released
         app.runner = app.runnerFor(
-            StoreApiImpls.invokerOf(
-                StoreApiImpls.registry {
-                    asked.complete(Unit)
-                    runBlocking { released.await() }
-                    null
-                },
-            ),
+            StoreApiImpls.registry {
+                asked.complete(Unit)
+                runBlocking { released.await() }
+                null
+            },
         )
         val pending = launch(Dispatchers.Default) {
             runCatching { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }

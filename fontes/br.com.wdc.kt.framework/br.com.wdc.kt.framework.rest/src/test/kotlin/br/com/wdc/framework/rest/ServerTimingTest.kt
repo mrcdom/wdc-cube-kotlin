@@ -1,7 +1,6 @@
 package br.com.wdc.framework.rest
 
 import br.com.wdc.framework.api.Api
-import br.com.wdc.framework.api.sample.ORDER_CONTRACTS
 import br.com.wdc.framework.api.server.ApiDispatcher
 import br.com.wdc.framework.api.server.Shop
 import br.com.wdc.framework.rest.testing.RestTestServer
@@ -18,7 +17,7 @@ class ServerTimingTest {
 
     private val server = RestTestServer { config ->
         Cors.install(config) { anyOrigin(); exposedHeaders += Api.SERVER_TIMING_HEADER; exposedHeaders += "X-Other" }
-        JavalinApiRoutes.configure(config, ApiDispatcher(Shop().invoker, ORDER_CONTRACTS))
+        Shop().registry.let { JavalinApiRoutes.configure(config, "", it, ApiDispatcher(it)) }
         JavalinApiRoutes.beside(config, "/beside")
         config.routes.get("/beside") { ctx -> ctx.result("ok") }
     }
