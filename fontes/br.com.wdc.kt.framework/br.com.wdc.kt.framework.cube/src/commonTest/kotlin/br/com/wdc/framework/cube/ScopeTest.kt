@@ -184,4 +184,20 @@ class ScopeTest {
         assertFalse(buttons.onBuy.silent)
         assertTrue(buttons.onMeasure.silent)
     }
+
+    /** A prop knows its property's name, and a scope gives one name once: an override would send two values under it. */
+    @Test
+    fun aPropDeclaredAgainByAnOverride_isRefused_namingIt() {
+        val refused = assertFailsWith<IllegalArgumentException> { RetitledScope() }
+        assertTrue("RetitledScope.title is declared twice" in refused.message!!, refused.message)
+        assertEquals("", TitledScope().title, "declared once, it is a prop as any other")
+    }
+}
+
+private open class TitledScope : Scope() {
+    open var title: String by prop("")
+}
+
+private class RetitledScope : TitledScope() {
+    override var title: String by prop("again")
 }

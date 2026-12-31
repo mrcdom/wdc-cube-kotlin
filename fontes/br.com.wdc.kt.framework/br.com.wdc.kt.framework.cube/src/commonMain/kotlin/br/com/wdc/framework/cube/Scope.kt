@@ -298,7 +298,7 @@ abstract class Scope {
             "$name: an event already reads a value named ${param.name}"
         }
         val field = Field(scope, property.name, initial, sent = true, param = param, liveCode = code)
-        scope.fields += field
+        scope.register(field)
         if (code != null) scope.declare(FieldEvent(scope, code, param) { field.input(it) })
         field
     }
@@ -367,7 +367,7 @@ abstract class Scope {
             }
             Field<M?>(scope, property.name, null, sent = true, marks = marked.name).also {
                 marked.mark = it
-                scope.fields += it
+                scope.register(it)
             }
         }
 
@@ -404,7 +404,7 @@ abstract class Scope {
      */
     internal fun <T> unsentState(name: String, initial: T): State<T> {
         val field = Field(this, "#$name", initial, sent = false, hidden = true)
-        fields += field
+        register(field)
         return State(field)
     }
 
@@ -466,11 +466,24 @@ abstract class Scope {
     }
 
     /**
+     * Holds [field], under its property's name, refusing a name a prop of this scope has already: an override of a
+     * declared property declares it a second time, and the view would get two values under one name. A state no view
+     * sees ([unsentState]) has no name of its own to give twice.
+     */
+    private fun register(field: Field<*>) {
+        require(field.hidden || fields.none { !it.hidden && it.name == field.name }) {
+            "${this::class.simpleName}.${field.name} is declared twice: a prop has one name in its scope, and an " +
+                "override of a declared property declares it again"
+        }
+        fields += field
+    }
+
+    /**
      * An observed field, starting at [initial]. With [sent] `false`, the field stays out of the JSON a remote view
      * receives.
      */
     protected fun <T> prop(initial: T, sent: Boolean = true): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> =
-        PropertyDelegateProvider { scope, property -> Field(scope, property.name, initial, sent).also { scope.fields += it } }
+        PropertyDelegateProvider { scope, property -> Field(scope, property.name, initial, sent).also { scope.register(it) } }
 
     /**
      * An observed field that a failed navigation leaves as it was set: what it holds is not part of the composition but
@@ -479,7 +492,7 @@ abstract class Scope {
      */
     protected fun <T> keptProp(initial: T, sent: Boolean = true): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> =
         PropertyDelegateProvider { scope, property ->
-            Field(scope, property.name, initial, sent, kept = true).also { scope.fields += it }
+            Field(scope, property.name, initial, sent, kept = true).also { scope.register(it) }
         }
 
     /**
@@ -554,7 +567,7 @@ abstract class Scope {
      */
     protected fun <S : Scope> scopes(): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, List<S>>> =
         PropertyDelegateProvider { scope, property ->
-            Field<List<S>>(scope, property.name, emptyList(), sent = true, scopes = true).also { scope.fields += it }
+            Field<List<S>>(scope, property.name, emptyList(), sent = true, scopes = true).also { scope.register(it) }
         }
 
     /**
@@ -565,7 +578,7 @@ abstract class Scope {
      */
     protected fun downloadProp(): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, Download?>> =
         PropertyDelegateProvider { scope, property ->
-            Field<Download?>(scope, property.name, null, sent = true, download = true).also { scope.fields += it }
+            Field<Download?>(scope, property.name, null, sent = true, download = true).also { scope.register(it) }
         }
 
     // :: What a navigation that fails gives back

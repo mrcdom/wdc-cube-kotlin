@@ -186,5 +186,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0178](0178-a-value-is-a-value-and-a-projection-a-shape.md) | A value is a value, and a projection a shape | Accepted; amends [0158](0158-an-update-sets-the-columns-whose-fields-changed.md), [0167](0167-a-day-and-a-wall-clock-time-bind-with-no-zone-by-the-columns-type.md) and [0177](0177-an-insert-writes-the-fields-it-carries.md) |
 | [0179](0179-the-jwt-secrets-rule-is-the-sign-ins.md) | The JWT secret's rule is the sign-in's, in the framework | Accepted; amends [0035](0035-a-login-is-one-users-however-it-is-typed.md); amended by [0180](0180-the-work-directory-is-the-frameworks.md) |
 | [0180](0180-the-work-directory-is-the-frameworks.md) | The work directory is the framework's | Accepted; amends [0014](0014-explicit-work-directory.md), [0067](0067-a-work-directory-keeps-its-own-key.md), [0179](0179-the-jwt-secrets-rule-is-the-sign-ins.md) |
+| [0181](0181-a-prop-is-named-by-its-property-once.md) | A prop is named by its property, once | Accepted |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

@@ -181,7 +181,7 @@ class CartPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplicat
 }
 ```
 
-**A scope writes itself as JSON** (`write(instanceId, json, viewIdOf)`, `toJson(instanceId, viewIdOf)`, and `write(instanceId, json, since, viewIdOf)` for a patch), for views that receive it serialized (the remote React view), with no code per scope. `prop(...)` registers each field as it is declared, and `write` follows these rules:
+**A scope writes itself as JSON** (`write(instanceId, json, viewIdOf)`, `toJson(instanceId, viewIdOf)`, and `write(instanceId, json, since, viewIdOf)` for a patch), for views that receive it serialized (the remote React view), with no code per scope. `prop(...)` registers each field as it is declared, under its property's name, which the delegate is given (no name is written twice, and no class is read); a name declared twice in one scope, as an override of a declared property does, is refused when the scope is made, and a message about a field names it (`CartScope.rows`) ([ADR 0181](adr/0181-a-prop-is-named-by-its-property-once.md)). `write` follows these rules:
 
 - the fields go out in declaration order, after `"#"` (the view instance);
 - `null` and blank strings are left out; numbers and booleans always go;
