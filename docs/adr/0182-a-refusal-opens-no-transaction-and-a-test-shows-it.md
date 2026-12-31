@@ -1,7 +1,7 @@
 # 0182. A refusal opens no transaction, and a test shows it
 
 - **Date:** 2026-12-31
-- **Status:** Accepted. Amends [0163](0163-every-implementation-is-an-object-made-for-each-call.md): what showed the rule was the invoker's order alone.
+- **Status:** Accepted. Amends [0163](0163-every-implementation-is-an-object-made-for-each-call.md): what showed the rule was the invoker's order alone. Amended by [0183](0183-every-implementation-is-made-without-the-database.md): one test checks every implementation.
 
 ## Context
 

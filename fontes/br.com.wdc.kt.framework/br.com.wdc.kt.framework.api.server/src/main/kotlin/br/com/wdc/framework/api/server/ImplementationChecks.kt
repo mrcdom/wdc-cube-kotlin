@@ -1,0 +1,86 @@
+package br.com.wdc.framework.api.server
+
+import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
+import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
+import br.com.wdc.framework.domain.security.SecurityContext
+
+/**
+ * What a test checks of every implementation a registry holds, at once: that making it touches no database. The
+ * invoker makes an implementation before it opens the call's transaction, so the constructor decides who may, reading
+ * only the context, and reads nothing ([ApiCall]). Each implementation is made three times: with no user, with a user
+ * who holds no role, and with a user who holds every role of the application, which goes past each check to the end
+ * of the constructor. It may refuse (an [ApiException]) or be made, and each time `databaseUses` must not move.
+ *
+ * ```
+ * ImplementationChecks.assertMadeWithoutTheDatabase(registry, Role.entries.map { it.name }) {
+ *     transactions.transactionsBegun + connections.connectionsAcquired
+ * }
+ * ```
+ *
+ * `databaseUses` counts what reaches the database: the transactions begun
+ * (`TransactionServiceImpl.transactionsBegun`) and the connections statements asked for
+ * (`TransactionAwareConnectionProvider.connectionsAcquired`).
+ */
+object ImplementationChecks {
+
+    /** A user the application does not know, who holds [roles]. */
+    private class Holding(override val roles: Set<String>) : SecurityContext {
+        override val userId: Long get() = Long.MAX_VALUE
+        override val userName: String get() = if (roles.isEmpty()) "a-user-with-no-roles" else "a-user-with-every-role"
+
+        override fun writeExternal(out: ExtensibleObjectOutput) {
+            out.beginObject()
+            out.name("userId").value(userId)
+            out.endObject()
+        }
+
+        override fun readExternal(input: ExtensibleObjectInput) {
+            throw UnsupportedOperationException("A checked user is made by the check, not read")
+        }
+    }
+
+    /**
+     * The implementations of [registry] that touched the database, or failed otherwise than by refusing, when made with
+     * no user, with a user who holds no role and with one who holds [everyRole], the application's roles: one line
+     * each, naming the action and the context.
+     */
+    fun madeWithTheDatabase(registry: ApiRegistry, everyRole: Collection<String>, databaseUses: () -> Long): List<String> {
+        val users = listOf(
+            "no user" to null,
+            "a user with no roles" to Holding(emptySet()),
+            "a user with every role" to Holding(everyRole.toSet()),
+        )
+        val out = ArrayList<String>()
+        for (contract in registry.contracts) {
+            val action = contract::class.java.enclosingClass?.simpleName ?: contract.toString()
+            val factory = registry.entry(contract).factory
+            for ((who, user) in users) {
+                check(out, action, who, databaseUses) { factory(ApiContext(user, "127.0.0.1")) }
+            }
+        }
+        return out
+    }
+
+    /** Fails, naming each, unless no implementation of [registry] touches the database when it is made. */
+    fun assertMadeWithoutTheDatabase(registry: ApiRegistry, everyRole: Collection<String>, databaseUses: () -> Long) {
+        val problems = madeWithTheDatabase(registry, everyRole, databaseUses)
+        if (problems.isNotEmpty()) throw AssertionError(problems.joinToString("\n"))
+    }
+
+    private fun check(out: MutableList<String>, action: String, who: String, databaseUses: () -> Long, make: () -> Unit) {
+        val before = databaseUses()
+        try {
+            make()
+        } catch (_: ApiException) {
+            // refusing who asks is what the constructor is for
+        } catch (e: RuntimeException) {
+            out += "$action, made with $who, failed: $e"
+            return
+        }
+        if (databaseUses() != before) {
+            out += "$action, made with $who, touched the database: a constructor reads only its context, and the " +
+                "reads are run's"
+        }
+    }
+}

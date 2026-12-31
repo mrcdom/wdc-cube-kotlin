@@ -3,6 +3,7 @@ package br.com.wdc.framework.jooq
 import br.com.wdc.framework.persistence.transaction.TransactionScope
 import java.sql.Connection
 import java.sql.SQLException
+import java.util.concurrent.atomic.AtomicLong
 import javax.sql.DataSource
 import org.jooq.ConnectionProvider
 import org.jooq.exception.DataAccessException
@@ -18,7 +19,16 @@ import org.jooq.exception.DataAccessException
  */
 class TransactionAwareConnectionProvider(private val dataSource: DataSource) : ConnectionProvider {
 
+    private val acquired = AtomicLong()
+
+    /**
+     * How many connections the statements asked this provider for, since it was made: inside a transaction and outside
+     * one alike. For a test that shows that something ran no statement (an implementation's constructor).
+     */
+    val connectionsAcquired: Long get() = acquired.get()
+
     override fun acquire(): Connection {
+        acquired.incrementAndGet()
         TransactionScope.current()?.let { return it.connection() }
         try {
             return dataSource.connection

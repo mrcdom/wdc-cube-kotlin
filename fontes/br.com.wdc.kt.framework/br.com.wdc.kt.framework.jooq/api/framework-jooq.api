@@ -381,6 +381,7 @@ public final class br/com/wdc/framework/jooq/RelationKey {
 public final class br/com/wdc/framework/jooq/TransactionAwareConnectionProvider : org/jooq/ConnectionProvider {
 	public fun <init> (Ljavax/sql/DataSource;)V
 	public fun acquire ()Ljava/sql/Connection;
+	public final fun getConnectionsAcquired ()J
 	public fun release (Ljava/sql/Connection;)V
 }
 

@@ -123,6 +123,12 @@ public final class br/com/wdc/framework/api/server/DatabaseOutage {
 	public final fun isOutage (Ljava/lang/Throwable;)Z
 }
 
+public final class br/com/wdc/framework/api/server/ImplementationChecks {
+	public static final field INSTANCE Lbr/com/wdc/framework/api/server/ImplementationChecks;
+	public final fun assertMadeWithoutTheDatabase (Lbr/com/wdc/framework/api/server/ApiRegistry;Ljava/util/Collection;Lkotlin/jvm/functions/Function0;)V
+	public final fun madeWithTheDatabase (Lbr/com/wdc/framework/api/server/ApiRegistry;Ljava/util/Collection;Lkotlin/jvm/functions/Function0;)Ljava/util/List;
+}
+
 public final class br/com/wdc/framework/api/server/LocalActionRunner : br/com/wdc/framework/api/ActionRunner {
 	public fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
 	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V

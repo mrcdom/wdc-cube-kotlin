@@ -187,6 +187,7 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0179](0179-the-jwt-secrets-rule-is-the-sign-ins.md) | The JWT secret's rule is the sign-in's, in the framework | Accepted; amends [0035](0035-a-login-is-one-users-however-it-is-typed.md); amended by [0180](0180-the-work-directory-is-the-frameworks.md) |
 | [0180](0180-the-work-directory-is-the-frameworks.md) | The work directory is the framework's | Accepted; amends [0014](0014-explicit-work-directory.md), [0067](0067-a-work-directory-keeps-its-own-key.md), [0179](0179-the-jwt-secrets-rule-is-the-sign-ins.md) |
 | [0181](0181-a-prop-is-named-by-its-property-once.md) | A prop is named by its property, once | Accepted |
-| [0182](0182-a-refusal-opens-no-transaction-and-a-test-shows-it.md) | A refusal opens no transaction, and a test shows it | Accepted; amends [0163](0163-every-implementation-is-an-object-made-for-each-call.md) |
+| [0182](0182-a-refusal-opens-no-transaction-and-a-test-shows-it.md) | A refusal opens no transaction, and a test shows it | Accepted; amends [0163](0163-every-implementation-is-an-object-made-for-each-call.md); amended by [0183](0183-every-implementation-is-made-without-the-database.md) |
+| [0183](0183-every-implementation-is-made-without-the-database.md) | Every implementation is made without the database, in one test | Accepted; amends [0182](0182-a-refusal-opens-no-transaction-and-a-test-shows-it.md) |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.
