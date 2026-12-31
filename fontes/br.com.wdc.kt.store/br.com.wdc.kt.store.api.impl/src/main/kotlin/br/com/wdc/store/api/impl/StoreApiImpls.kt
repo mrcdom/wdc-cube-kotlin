@@ -4,6 +4,7 @@ import br.com.wdc.framework.api.server.ApiAuthenticator
 import br.com.wdc.framework.api.server.ApiInvoker
 import br.com.wdc.framework.api.server.ApiLocales
 import br.com.wdc.framework.api.server.ApiRegistry
+import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.store.api.StoreApi
 import br.com.wdc.store.api.impl.product.ProductApiImpls
 import br.com.wdc.store.api.impl.purchase.PurchaseApiImpls
@@ -13,6 +14,7 @@ import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.store.i18n.Language
 import br.com.wdc.framework.domain.security.AuthenticationService
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * The implementations of every action of [StoreApi], none missing and none more. The caller is the user the session's
@@ -29,11 +31,28 @@ object StoreApiImpls {
     val AUTHENTICATOR: ApiAuthenticator = ApiAuthenticator { token -> AuthenticationService.BEAN.getOrNull()?.resolveToken(token) }
 
     /**
-     * The implementations, checked against [StoreApi.ALL], for the users [authenticator] tells. Each registry counts
-     * the sign-ins per client address on its own (the framework's [SessionApiImpls]); the server has one, in
-     * [invoker].
+     * The registry of the running server, once [start] ran: the web server publishes its actions, and the
+     * presentations that run in the same process run them through its [invoker].
      */
-    fun registry(authenticator: ApiAuthenticator = AUTHENTICATOR): ApiRegistry = ApiRegistry(authenticator).apply {
+    val REGISTRY = AtomicReference<ApiRegistry?>(null)
+
+    /**
+     * Starts the store's actions in this process and keeps the registry in [REGISTRY]; [cleanUp] undoes it. The user
+     * of an access token is the [AuthenticationService]'s ([AUTHENTICATOR]).
+     */
+    fun start(cleanUp: Defer): ApiRegistry {
+        val registry = registry(AUTHENTICATOR)
+        REGISTRY.set(registry)
+        cleanUp.push { REGISTRY.compareAndSet(registry, null) }
+        return registry
+    }
+
+    /**
+     * A registry with every action of the store, started: it does exactly [StoreApi.ALL], for the users
+     * [authenticator] tells. Each registry counts the sign-ins per client address on its own (the framework's
+     * [SessionApiImpls]); the server has one, in [REGISTRY].
+     */
+    fun registry(authenticator: ApiAuthenticator): ApiRegistry = ApiRegistry(authenticator).apply {
         ProductApiImpls.register(this)
         PurchaseApiImpls.register(this)
         IntentKeyApiImpls.register(this)
@@ -42,21 +61,22 @@ object StoreApiImpls {
     }
 
     /**
-     * An invoker of its own registry, with its own count of sign-ins per address. A write runs in one transaction of
-     * the persistence's [StoreTransactions], the only one it runs in — the REST route opens none —, so an action called
-     * over REST and one called inside the server are one and the same. It reads the service on each write. A test
-     * may give the users of its own [authenticator].
+     * The invoker of [registry]: a write runs in one transaction of the persistence's [StoreTransactions], the only
+     * one it runs in — the REST route opens none —, so an action called over REST and one called inside the server
+     * are one and the same. It reads the service on each write. The sign-ins are counted by the registry, so every
+     * invoker of one registry shares its count.
      */
-    fun newInvoker(authenticator: ApiAuthenticator = AUTHENTICATOR): ApiInvoker =
-        ApiInvoker(registry(authenticator)) { StoreTransactions.BEAN.get() }.apply {
+    fun invokerOf(registry: ApiRegistry): ApiInvoker =
+        ApiInvoker(registry) { StoreTransactions.BEAN.get() }.apply {
             // an action reads the client's language among the catalog's, and its time zone, or the server's defaults
             locales = ApiLocales.of(Language.Default.tag, *Language.entries.map { it.tag }.toTypedArray())
         }
 
     /**
-     * The server's invoker, one for the process: the REST API and the remote views call the actions through it, so a
-     * client address has one count of sign-ins whichever way it comes. A test server may serve one of its own
-     * ([newInvoker]), to count from zero.
+     * The invoker of the server's registry ([REGISTRY]): the REST API and the remote views call the actions through
+     * it, so a client address has one count of sign-ins whichever way it comes. The server must have started
+     * ([start]) by the time it is asked for.
      */
-    val invoker: ApiInvoker by lazy { newInvoker() }
+    val invoker: ApiInvoker
+        get() = invokerOf(checkNotNull(REGISTRY.get()) { "The store's actions have not started" })
 }

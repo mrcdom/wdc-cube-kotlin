@@ -118,6 +118,8 @@ class RestTestEnvironment(
         ScheduledExecutor.BEAN.set(executor)
         StoreRepositoryBootstrap.initialize(ds, dialect = database.dialect, cleanUp = cleanUp)
         StoreRepositoryBootstrap.initializeSecurity(jwtSecret, executor, cleanUp = cleanUp)
+        // the server's registry, as the backend starts it: each test server counts the sign-ins per address from zero
+        val registry = StoreApiImpls.start(cleanUp)
 
         val tasks = ApiTasks(executor)
         cleanUp.push { tasks.close() }
@@ -143,9 +145,8 @@ class RestTestEnvironment(
                 e.printStackTrace(System.err)
                 ctx.status(500).json(mapOf("error" to (e.message ?: "Internal error")))
             }
-            // an invoker of its own: each test server counts the sign-ins per address from zero; tasks for the
-            // actions that report, as the backend has
-            StoreApiRoutes.configure(config, invoker = StoreApiImpls.newInvoker(), tasks = tasks)
+            // the server's registry; tasks for the actions that report, as the backend has
+            StoreApiRoutes.configure(config, invoker = StoreApiImpls.invokerOf(registry), tasks = tasks)
         }.start("127.0.0.1", 0)
 
         port = javalin.port()

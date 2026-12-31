@@ -108,11 +108,18 @@ class StoreApplicationMock(
      * through their codecs, as a client's would go: what an action answers is what crosses the network. A token
      * refused as expired is renewed once by the runner, as by the app's ([runnerFor]).
      */
-    public override var runner: ActionRunner = runnerFor(StoreApiImpls.invoker)
+    public override var runner: ActionRunner
+        // made at the first action, once the test's environment started the server's registry
+        get() = ownRunner ?: runnerFor(StoreApiImpls.invoker).also { ownRunner = it }
+        set(value) {
+            ownRunner = value
+        }
+
+    private var ownRunner: ActionRunner? = null
 
     /**
      * A runner like this app's, over this session, whose caller [invoker]'s authenticator tells from the token: a test
-     * that refuses a token gives an invoker of its own ([StoreApiImpls.newInvoker]).
+     * that refuses a token gives an invoker of a registry of its own ([StoreApiImpls.registry], [StoreApiImpls.invokerOf]).
      */
     fun runnerFor(invoker: ApiInvoker): ActionRunner =
         LocalActionRunner(

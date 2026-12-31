@@ -7,6 +7,7 @@ import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.util.Defer
+import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.domain.purchase.PurchaseRepository
@@ -56,6 +57,7 @@ class TestEnvironment(
         CryptoProvider.BEAN.set(JceCryptoProvider())
         StoreRepositoryBootstrap.initialize(ds, dialect = database.dialect, cleanUp = cleanUp)
         StoreRepositoryBootstrap.initializeSecurity(jwtSecret, executor, cleanUp = cleanUp, events = sessionEvents)
+        StoreApiImpls.start(cleanUp)
 
         userRepo = UserRepository.BEAN.get()
         productRepo = ProductRepository.BEAN.get()

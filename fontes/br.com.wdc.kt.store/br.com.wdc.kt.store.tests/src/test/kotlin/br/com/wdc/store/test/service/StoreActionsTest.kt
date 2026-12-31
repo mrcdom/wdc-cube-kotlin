@@ -65,7 +65,7 @@ class StoreActionsTest {
 
     @Test
     fun theImplementations_areExactlyTheDeclaredActions() {
-        StoreApiImpls.registry().requireExactly(StoreApi.ALL)
+        StoreApiImpls.registry(StoreApiImpls.AUTHENTICATOR).requireExactly(StoreApi.ALL)
     }
 
     @Test

@@ -153,7 +153,11 @@ class AppSessionLifecycleTest {
         // the session and runs it again (a renewal in the same second may give the same access token: the refusal is
         // counted, not told by the token)
         var refusals = 0
-        app.runner = app.runnerFor(StoreApiImpls.newInvoker { token -> if (refusals++ == 0) null else server.resolveToken(token) })
+        app.runner = app.runnerFor(
+            StoreApiImpls.invokerOf(
+                StoreApiImpls.registry { token -> if (refusals++ == 0) null else server.resolveToken(token) },
+            ),
+        )
 
         withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
 
@@ -171,7 +175,11 @@ class AppSessionLifecycleTest {
         // changed behind the repository's back: the session goes on, and its renewal reads the user again
         StoreDSLContext.BEAN.get().update(EN_USER).set(EN_USER.ROLES, "MANAGER").where(EN_USER.ID.eq(DBReset.JOHN_DOE_ID)).execute()
         var refusals = 0
-        app.runner = app.runnerFor(StoreApiImpls.newInvoker { token -> if (refusals++ == 0) null else server.resolveToken(token) })
+        app.runner = app.runnerFor(
+            StoreApiImpls.invokerOf(
+                StoreApiImpls.registry { token -> if (refusals++ == 0) null else server.resolveToken(token) },
+            ),
+        )
 
         withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
 
@@ -208,11 +216,13 @@ class AppSessionLifecycleTest {
         val released = CompletableDeferred<Unit>()
         // the token is refused as one the server no longer knows, once the app was released
         app.runner = app.runnerFor(
-            StoreApiImpls.newInvoker {
-                asked.complete(Unit)
-                runBlocking { released.await() }
-                null
-            },
+            StoreApiImpls.invokerOf(
+                StoreApiImpls.registry {
+                    asked.complete(Unit)
+                    runBlocking { released.await() }
+                    null
+                },
+            ),
         )
         val pending = launch(Dispatchers.Default) {
             runCatching { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }

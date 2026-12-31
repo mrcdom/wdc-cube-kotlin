@@ -63,7 +63,7 @@ class NoTransactionForARefusalTest {
         val connections =
             StoreDSLContext.BEAN.get().configuration().connectionProvider() as TransactionAwareConnectionProvider
 
-        ImplementationChecks.assertMadeWithoutTheDatabase(StoreApiImpls.registry(), Role.names(Role.entries.toSet())) {
+        ImplementationChecks.assertMadeWithoutTheDatabase(StoreApiImpls.REGISTRY.get()!!, Role.names(Role.entries.toSet())) {
             transactions.transactionsBegun + connections.connectionsAcquired
         }
     }

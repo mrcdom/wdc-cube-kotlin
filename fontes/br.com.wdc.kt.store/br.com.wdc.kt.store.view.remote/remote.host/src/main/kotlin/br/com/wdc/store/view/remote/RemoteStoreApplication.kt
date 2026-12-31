@@ -52,13 +52,16 @@ class RemoteStoreApplication(id: String, hosting: RemoteHosting<RemoteStoreAppli
      * sign-ins count against the address of the socket's client, as over REST; none while no socket is attached.
      * Each runs in the language and time zone the browser told ([clientLocale]), at the application's [clock].
      */
-    override val runner = LocalActionRunner(
-        StoreApiImpls.invoker,
-        session = { session },
-        clientAddress = { clientAddress },
-        locale = { clientLocale },
-        clock = { clock },
-    )
+    override val runner by lazy {
+        // made at the first action: the server's actions have started by then (StoreApiImpls.start)
+        LocalActionRunner(
+            StoreApiImpls.invoker,
+            session = { session },
+            clientAddress = { clientAddress },
+            locale = { clientLocale },
+            clock = { clock },
+        )
+    }
 
     /** A signed-in user's session waits for the client to reconnect; an anonymous one ends with its connection. */
     override fun keepsSessionWithoutConnection(): Boolean = subject != null

@@ -36,7 +36,9 @@ object TestCallers {
 
     /** The invoker of the Store's actions whose tokens name the tests' callers, or the server's users. */
     val invoker: ApiInvoker by lazy {
-        StoreApiImpls.newInvoker { token -> named[token] ?: StoreApiImpls.AUTHENTICATOR.resolve(token) }
+        StoreApiImpls.invokerOf(
+            StoreApiImpls.registry { token -> named[token] ?: StoreApiImpls.AUTHENTICATOR.resolve(token) },
+        )
     }
 
     /** The token that names the user [userId] with [roles]. */

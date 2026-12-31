@@ -12,6 +12,7 @@ import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteHosting
 import br.com.wdc.framework.api.server.ApiTasks
+import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.backend.cluster.ClusterKey
 import br.com.wdc.store.backend.cluster.ClusterMesh
 import br.com.wdc.store.backend.cluster.StoreCluster
@@ -129,6 +130,9 @@ class BusinessContext(private val config: AppConfig) {
             }
 
             StoreRepositoryBootstrap.initialize(dataSource, dataSourceSupport.logSql, dataSourceSupport.dialect, cleanUp)
+
+            // the store's actions: what the web server publishes at /api and what the presenters here call
+            StoreApiImpls.start(cleanUp)
 
             StoreConfig.Internals.setJwtSecret(jwtSecret)
             remoteHosting = RemoteStoreApplication.hosting(RemoteAppSecurity(RemoteSigningKey.from(jwtSecret)))

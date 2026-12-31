@@ -11,6 +11,7 @@ import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.util.Defer
+import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.backend.TEST_SECURITY
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreDSLContext
@@ -93,6 +94,7 @@ class RemoteViewsAcrossTheMeshTest {
         cleanUp.push { pool.dispose() }
         pool.connection.use { connection -> DBCreate().withConnection(connection).withReset().run() }
         StoreRepositoryBootstrap.initialize(pool, cleanUp = cleanUp)
+        StoreApiImpls.start(cleanUp)
     }
 
     @AfterTest
