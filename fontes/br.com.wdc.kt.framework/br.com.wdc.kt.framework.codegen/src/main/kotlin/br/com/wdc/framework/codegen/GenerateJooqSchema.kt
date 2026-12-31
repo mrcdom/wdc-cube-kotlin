@@ -88,9 +88,13 @@ object GenerateJooqSchema {
     private val counter = AtomicInteger()
 
     /**
-     * The binary types, as H2 2.x and PostgreSQL name them, with or without their length. jOOQ reads the expression
-     * with `COMMENTS`, so a blank in it is ignored: a blank in a name is `\s`.
+     * The types of a wall-clock time, with or without their digits. jOOQ reads an expression of types with `COMMENTS`,
+     * so a blank in it is ignored: a blank in a name is `\s`.
      */
+    private const val TIMESTAMP_TYPES =
+        "(?i)TIMESTAMP(\\s*\\(\\d+\\))?|TIMESTAMP(\\s*\\(\\d+\\))?\\s+WITHOUT\\s+TIME\\s+ZONE"
+
+    /** The binary types, as H2 2.x and PostgreSQL name them, with or without their length; blanks as above. */
     private const val BINARY_TYPES =
         "(?i)(BINARY|VARBINARY|BINARY\\sVARYING|LONGVARBINARY|BLOB|BINARY\\sLARGE\\sOBJECT|BYTEA)(\\s*\\(\\d+\\))?"
 
@@ -129,7 +133,7 @@ object GenerateJooqSchema {
                     ForcedType()
                         .withUserType("java.time.LocalDateTime")
                         .withBinding("br.com.wdc.framework.jooq.Zoneless.WallClockBinding")
-                        .withIncludeTypes("(?i)TIMESTAMP(\\s*\\(\\d+\\))?|TIMESTAMP(\\s*\\(\\d+\\))? WITHOUT TIME ZONE")
+                        .withIncludeTypes(TIMESTAMP_TYPES)
                         .withIgnoreUnused(true),
                     ForcedType()
                         .withUserType("java.time.LocalDate")

@@ -13,34 +13,29 @@ import org.junit.jupiter.api.io.TempDir
 class GenerateJooqSchemaTest {
 
     @Test
-    fun aDateAndATimestampWithoutTimeZone_takeTheZonelessBindings(@TempDir base: Path) {
-        val generated = GenerateJooqSchema.render(
-            GenerateJooqSchema.Config(base)
-                .withPrepare { connection ->
-                    connection.createStatement().use {
-                        it.execute(
-                            """CREATE TABLE EN_EVENT (ID BIGINT PRIMARY KEY, HELD DATE, STARTS TIMESTAMP(6),
-                               LOGGED TIMESTAMP, ANNOUNCED TIMESTAMP(6) WITH TIME ZONE, OPENS TIME(6))"""
-                        )
-                    }
-                }
-                .withTarget(Path.of("src/main/kotlin"), "br.com.wdc.sample.scheme"),
-        )
-        val table = generated.content("tables/EnEvent.kt")
-        fun column(name: String) = table.lines().single { it.contains("val $name:") }
-
-        assertTrue(column("HELD").endsWith("DayBinding())"), column("HELD"))
-        assertTrue(column("STARTS").endsWith("WallClockBinding())"), column("STARTS"))
-        assertTrue(column("LOGGED").endsWith("WallClockBinding())"), column("LOGGED"))
-        for (other in listOf("ID", "ANNOUNCED", "OPENS")) {
-            assertTrue("Binding" !in column(other), column(other))
+    fun aDateAndATimestampWithoutTimeZoneOfH2_takeTheZonelessBindings(@TempDir base: Path) {
+        val table = render(base, null, "EnEvent") {
+            """CREATE TABLE EN_EVENT (ID BIGINT PRIMARY KEY, HELD DATE, STARTS TIMESTAMP(6),
+               LOGGED TIMESTAMP, ANNOUNCED TIMESTAMP(6) WITH TIME ZONE, OPENS TIME(6))"""
         }
-        assertTrue("import br.com.wdc.framework.jooq.Zoneless.WallClockBinding" in table, table)
+        assertZoneless(table)
+    }
+
+    @Test
+    fun aDateAndATimestampWithoutTimeZoneOfPostgres_takeTheZonelessBindings(@TempDir base: Path) {
+        EmbeddedPostgres.builder().start().use { pg ->
+            val url = pg.getJdbcUrl("postgres", "postgres")
+            val table = render(base, url, "EnEvent") {
+                """CREATE TABLE en_event (id BIGINT PRIMARY KEY, held DATE, starts TIMESTAMP(6),
+                   logged TIMESTAMP, announced TIMESTAMP(6) WITH TIME ZONE, opens TIME(6))"""
+            }
+            assertZoneless(table)
+        }
     }
 
     @Test
     fun theBinaryColumnsOfH2_takeTheBytesBinding(@TempDir base: Path) {
-        val table = render(base, null) {
+        val table = render(base, null, "EnFile") {
             """CREATE TABLE EN_FILE (ID BIGINT PRIMARY KEY, CONTENT VARBINARY(1000), DIGEST BINARY(32),
                PAYLOAD BINARY VARYING, ARCHIVE BLOB, NAME VARCHAR(100))"""
         }
@@ -51,17 +46,28 @@ class GenerateJooqSchemaTest {
     fun aByteaOfPostgres_takesTheBytesBinding(@TempDir base: Path) {
         EmbeddedPostgres.builder().start().use { pg ->
             val url = pg.getJdbcUrl("postgres", "postgres")
-            val table = render(base, url) { "CREATE TABLE en_file (id BIGINT PRIMARY KEY, content BYTEA, name VARCHAR(100))" }
+            val table = render(base, url, "EnFile") { "CREATE TABLE en_file (id BIGINT PRIMARY KEY, content BYTEA, name VARCHAR(100))" }
             assertBytes(table, binary = listOf("CONTENT"), other = listOf("ID", "NAME"))
         }
     }
 
-    private fun render(base: Path, url: String?, ddl: () -> String): String {
+    private fun render(base: Path, url: String?, table: String, ddl: () -> String): String {
         val config = GenerateJooqSchema.Config(base)
             .withPrepare { connection -> connection.createStatement().use { it.execute(ddl()) } }
             .withTarget(Path.of("src/main/kotlin"), "br.com.wdc.sample.scheme")
         if (url != null) config.withJdbc(url, "postgres", "postgres")
-        return GenerateJooqSchema.render(config).content("tables/EnFile.kt")
+        return GenerateJooqSchema.render(config).content("tables/$table.kt")
+    }
+
+    private fun assertZoneless(table: String) {
+        fun column(name: String) = table.lines().single { it.contains("val $name:") }
+        assertTrue(column("HELD").endsWith("DayBinding())"), column("HELD"))
+        assertTrue(column("STARTS").endsWith("WallClockBinding())"), column("STARTS"))
+        assertTrue(column("LOGGED").endsWith("WallClockBinding())"), column("LOGGED"))
+        for (other in listOf("ID", "ANNOUNCED", "OPENS")) {
+            assertTrue("Binding" !in column(other), column(other))
+        }
+        assertTrue("import br.com.wdc.framework.jooq.Zoneless.WallClockBinding" in table, table)
     }
 
     private fun assertBytes(table: String, binary: List<String>, other: List<String>) {
