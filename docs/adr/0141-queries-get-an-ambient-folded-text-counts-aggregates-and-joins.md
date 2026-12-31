@@ -1,7 +1,7 @@
 # 0141. Queries get an ambient, folded text, a count with their slice, aggregates, distinct values and joins on demand
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amended by [0159](0159-a-page-past-the-last-is-the-last.md) (a page past the last, item 3); amended by [0177](0177-an-insert-writes-the-fields-it-carries.md) (`JsonQuery.insert` is gone: an insert lists its columns with `NewColumns`, and a field read in the context is never one of them)
+- **Status:** Accepted; amended by [0159](0159-a-page-past-the-last-is-the-last.md) (a page past the last, item 3); amended by [0177](0177-an-insert-writes-the-fields-it-carries.md) (`JsonQuery.insert` is gone: an insert lists its columns with `NewColumns`, and which of them a repository lists, a field read in the context included, is the repository's to say)
 
 ## Context
 

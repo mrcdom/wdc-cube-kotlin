@@ -159,7 +159,7 @@ class PurchaseItemRepositoryImpl : BaseRepositoryImpl(), PurchaseItemRepository 
          *
          * Like every write, it belongs in a transaction: H2 renders `RETURNING` as `SELECT … FROM FINAL TABLE
          * (INSERT …)`, which, failing a constraint in autocommit, throws and still keeps the row. In a transaction
-         * the failure rolls it back.
+         * that rolls back on the failure, as every action's does, the row goes with it.
          */
         internal fun insertRow(bean: PurchaseItem, projection: PurchaseItem?): Boolean {
             // the price given is not used, but it is still read: one no number holds is a malformed request here as

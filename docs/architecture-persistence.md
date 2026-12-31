@@ -259,7 +259,7 @@ From that mapping and a projection, `JsonQuery` builds **a single query** that r
       .fetchOne() ?: return false
   ```
 
-  On H2 jOOQ renders `RETURNING` as `SELECT … FROM FINAL TABLE (INSERT …)`, which, failing a constraint in autocommit, still keeps the row (seen on 2.4.240): like every write, such an insert belongs in a transaction, where the failure rolls it back.
+  On H2 jOOQ renders `RETURNING` as `SELECT … FROM FINAL TABLE (INSERT …)`, which, failing a constraint in autocommit, still keeps the row (seen on 2.4.240): like every write, such an insert belongs in a transaction, and a failure there must roll it back; a transaction that catches the failure and commits keeps the row.
 
 ---
 
