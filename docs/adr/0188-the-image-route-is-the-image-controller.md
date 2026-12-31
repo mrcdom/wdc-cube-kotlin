@@ -1,7 +1,7 @@
 # 0188. The image route is the `ImageController`
 
 - **Date:** 2026-12-31
-- **Status:** Accepted; corrected where the controller lives (`:backend`, package `br.com.wdc.store.backend.controller`, beside the other controllers; the path is `StoreApiDocs.IMAGE_PATH`). Amends [0047](0047-the-repositories-are-not-served-over-http.md) (the route is `ImageController`) and [0094](0094-the-stores-rest-takes-the-better-form.md) (the images are registered once, for the root and any context, and documented at one key).
+- **Status:** Accepted; amended by [0192](0192-a-download-under-a-context-is-served-and-an-image-has-no-charset.md): the image is `image/png`, with no charset. Corrected where the controller lives (`:backend`, package `br.com.wdc.store.backend.controller`, beside the other controllers; the path is `StoreApiDocs.IMAGE_PATH`). Amends [0047](0047-the-repositories-are-not-served-over-http.md) (the route is `ImageController`) and [0094](0094-the-stores-rest-takes-the-better-form.md) (the images are registered once, for the root and any context, and documented at one key).
 
 ## Context
 

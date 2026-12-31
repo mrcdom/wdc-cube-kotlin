@@ -457,6 +457,8 @@ class BackendServer(
                 && !path.startsWith("/ws/")
                 && !path.startsWith("/health")
                 && !path.startsWith("/dispatcher")
+                // a session's route under a context: its downloads (`/<context>/dispatcher/<route>/download/<n>`)
+                && !path.contains("/dispatcher/")
                 && !path.startsWith("/web-cache/")
                 && !path.startsWith("/__dev/")
                 && path != "/"

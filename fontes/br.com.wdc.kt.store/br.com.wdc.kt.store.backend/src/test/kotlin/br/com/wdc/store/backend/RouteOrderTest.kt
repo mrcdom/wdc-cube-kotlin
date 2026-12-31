@@ -93,4 +93,15 @@ class RouteOrderTest {
             assertEquals(404, atTheRoot.statusCode(), atTheRoot.body())
         }
     }
+
+    @Test
+    fun aDownloadUnderAContext_isTheRemoteHostsToAnswer_notItsPages() {
+        HttpClient.newHttpClient().use { http ->
+            // no session has this route, so no address it signs: the download route's own refusal, not the page
+            val download = get(http, "/remote.react.kotlin/dispatcher/no-route/download/1?exp=0&sig=x")
+            assertEquals(404, download.statusCode(), download.body())
+            assertEquals(null, download.headers().firstValue("Location").orElse(null))
+            assertEquals("no-cache, no-store", download.headers().firstValue("Cache-Control").orElse(null))
+        }
+    }
 }

@@ -1,7 +1,7 @@
 # 0189. An unknown path inside a context goes to its page
 
 - **Date:** 2026-12-31
-- **Status:** Accepted. Amends [0187](0187-the-remote-host-is-a-module-and-finds-its-contexts.md) (there is no fallback to the landing page left).
+- **Status:** Accepted. Amends [0187](0187-the-remote-host-is-a-module-and-finds-its-contexts.md) (there is no fallback to the landing page left). Amended by [0192](0192-a-download-under-a-context-is-served-and-an-image-has-no-charset.md): a path that contains `/dispatcher/`, a download under a context, is not redirected.
 
 ## Context
 
@@ -9,7 +9,7 @@ The server's last filter sent every path no route had, outside the API, the heal
 
 ## Decision
 
-- **The last filter is the single-page fallback.** A path with a second segment (`/<context>/anything`) that is not under `/api/` (at the root or under a context), `/ws/`, `/health`, `/dispatcher`, `/web-cache/` or `/__dev/`, and not a static resource by its extension, is redirected (302) to `/<context>/index.html`. It is logged at debug: "SPA fallback for path: … -> …/index.html".
+- **The last filter is the single-page fallback.** A path with a second segment (`/<context>/anything`) that is not under `/api/` (at the root or under a context), `/ws/`, `/health`, `/dispatcher` (and, since [0192](0192-a-download-under-a-context-is-served-and-an-image-has-no-charset.md), any path that contains `/dispatcher/`), `/web-cache/` or `/__dev/`, and not a static resource by its extension, is redirected (302) to `/<context>/index.html`. It is logged at debug: "SPA fallback for path: … -> …/index.html".
 - **An unknown path at the root is not redirected:** it is answered 404. `/`, `/metrics` and `/cluster` have no second segment and are not touched.
 - The deployed contexts' files are still served by the server's own routes, with `.gz` and the guard that keeps a request inside its context's folder.
 

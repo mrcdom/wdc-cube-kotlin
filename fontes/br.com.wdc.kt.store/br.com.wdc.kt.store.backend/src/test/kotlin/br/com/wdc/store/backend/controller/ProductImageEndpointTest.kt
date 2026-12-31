@@ -133,6 +133,17 @@ class ProductImageEndpointTest {
     }
 
     @Test
+    fun thePicture_isImagePng_withNoCharset() {
+        val id = productWith(png(64, 32))
+
+        for (path in listOf("$id/image", "$id/image?size=16")) {
+            val answer = get(path)
+            assertEquals(200, answer.statusCode(), path)
+            assertEquals("image/png", answer.headers().firstValue("Content-Type").orElse(null), path)
+        }
+    }
+
+    @Test
     fun theFullPicture_isStillServed_afterAScaledOneWasAsked() {
         val original = png(200, 100)
         val id = productWith(original)

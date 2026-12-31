@@ -82,6 +82,8 @@ class ImageController internal constructor(private val images: Images) {
             return
         }
         ctx.contentType("image/png")
+        // bytes are bytes: no charset, which the server's default type (JSON) would add
+        ctx.res().characterEncoding = null
         ctx.result(image)
     }
 
