@@ -11,33 +11,26 @@ import org.jooq.BindingSQLContext
 import org.jooq.BindingSetSQLOutputContext
 import org.jooq.BindingSetStatementContext
 import org.jooq.Converter
-import org.jooq.DataType
-import org.jooq.Field
 import org.jooq.conf.ParamType
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
 
 /**
- * How the writes the framework makes ([NewColumns], [ChangedColumns]) bind a value of a column: with the column's type,
- * cut at the digits the column keeps ([DataGuard.cut]), a day or a wall-clock time as it is ([Zoneless]), and bytes
- * by `setBytes` ([BYTES]).
+ * Bytes (a [ByteArray], a `VARBINARY`, `BINARY`, `BLOB` or `BYTEA`) bound to a statement and read from it as they are.
+ *
+ * jOOQ binds a `byte[]` on H2 as a `Blob` it makes on the connection, and H2 keeps each such temporary value in the
+ * session until its `LOB_TIMEOUT` (five minutes by default) has passed: every image written held copies of itself in
+ * memory that long, on a pooled connection that never closes. [BytesBinding] binds with `setBytes` and reads with `getBytes`,
+ * on H2 and on PostgreSQL alike.
+ *
+ * `GenerateJooqSchema` gives every binary column this type, so whatever uses a generated column binds through it: an
+ * insert, an update, a condition written by hand. A column declared another way binds through jOOQ's own unless it is
+ * declared with this binding.
  */
-internal object WrittenValue {
+object Binary {
 
-    /** [value] as a bind value of [column]. */
-    @Suppress("UNCHECKED_CAST")
-    fun <C> of(column: Field<C>, value: C): Field<C> =
-        if (value is ByteArray) DSL.`val`(value, BYTES) as Field<C>
-        else DSL.`val`(DataGuard.cut(value, column), Zoneless.of(column))
-
-    /**
-     * Bytes bound by `setBytes`. jOOQ binds a `byte[]` on H2 as a `Blob` it makes on the connection, and H2 keeps each
-     * such temporary value in the session until its `LOB_TIMEOUT` (five minutes by default) has passed: an image
-     * written held two copies of itself in memory that long, on a pooled connection that never closes.
-     */
-    val BYTES: DataType<ByteArray> = SQLDataType.VARBINARY.asConvertedDataType(BytesBinding())
-
-    private class BytesBinding : Binding<ByteArray, ByteArray> {
+    /** The binding of a binary column; `GenerateJooqSchema` names it. */
+    class BytesBinding : Binding<ByteArray, ByteArray> {
 
         private val identity: Converter<ByteArray, ByteArray> =
             Converter.ofNullable(ByteArray::class.java, ByteArray::class.java, { it }, { it })

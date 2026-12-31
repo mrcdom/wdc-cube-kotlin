@@ -49,7 +49,7 @@ class TBook(alias: Name = DSL.name("BOOK"), aliased: Table<Record>? = null) : Ta
     val PUBLISHED: TableField<Record, LocalDateTime?> = createField(DSL.name("PUBLISHED"), SQLDataType.LOCALDATETIME(6), this, "", Zoneless.WallClockBinding())
     val RELEASED: TableField<Record, LocalDate?> = createField(DSL.name("RELEASED"), SQLDataType.LOCALDATE, this, "", Zoneless.DayBinding())
     val CATALOG: TableField<Record, UUID?> = createField(DSL.name("CATALOG"), SQLDataType.UUID, this)
-    val COVER: TableField<Record, ByteArray?> = createField(DSL.name("COVER"), SQLDataType.BLOB, this)
+    val COVER: TableField<Record, ByteArray?> = createField(DSL.name("COVER"), SQLDataType.BLOB, this, "", Binary.BytesBinding())
     val KIND: TableField<Record, String?> = createField(DSL.name("KIND"), SQLDataType.VARCHAR(20), this)
 
     override fun getPrimaryKey(): UniqueKey<Record> =

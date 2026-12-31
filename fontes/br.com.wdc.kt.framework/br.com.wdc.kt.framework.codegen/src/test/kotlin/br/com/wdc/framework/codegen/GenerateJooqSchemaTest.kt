@@ -1,11 +1,15 @@
 package br.com.wdc.framework.codegen
 
+import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.io.TempDir
 
-/** The classes jOOQ generates from a schema: a day and a wall-clock time bound with no zone, and no other column. */
+/**
+ * The classes jOOQ generates from a schema: a day and a wall-clock time bound with no zone, bytes bound by `setBytes`,
+ * and no other column.
+ */
 class GenerateJooqSchemaTest {
 
     @Test
@@ -32,5 +36,43 @@ class GenerateJooqSchemaTest {
             assertTrue("Binding" !in column(other), column(other))
         }
         assertTrue("import br.com.wdc.framework.jooq.Zoneless.WallClockBinding" in table, table)
+    }
+
+    @Test
+    fun theBinaryColumnsOfH2_takeTheBytesBinding(@TempDir base: Path) {
+        val table = render(base, null) {
+            """CREATE TABLE EN_FILE (ID BIGINT PRIMARY KEY, CONTENT VARBINARY(1000), DIGEST BINARY(32),
+               PAYLOAD BINARY VARYING, ARCHIVE BLOB, NAME VARCHAR(100))"""
+        }
+        assertBytes(table, binary = listOf("CONTENT", "DIGEST", "PAYLOAD", "ARCHIVE"), other = listOf("ID", "NAME"))
+    }
+
+    @Test
+    fun aByteaOfPostgres_takesTheBytesBinding(@TempDir base: Path) {
+        EmbeddedPostgres.builder().start().use { pg ->
+            val url = pg.getJdbcUrl("postgres", "postgres")
+            val table = render(base, url) { "CREATE TABLE en_file (id BIGINT PRIMARY KEY, content BYTEA, name VARCHAR(100))" }
+            assertBytes(table, binary = listOf("CONTENT"), other = listOf("ID", "NAME"))
+        }
+    }
+
+    private fun render(base: Path, url: String?, ddl: () -> String): String {
+        val config = GenerateJooqSchema.Config(base)
+            .withPrepare { connection -> connection.createStatement().use { it.execute(ddl()) } }
+            .withTarget(Path.of("src/main/kotlin"), "br.com.wdc.sample.scheme")
+        if (url != null) config.withJdbc(url, "postgres", "postgres")
+        return GenerateJooqSchema.render(config).content("tables/EnFile.kt")
+    }
+
+    private fun assertBytes(table: String, binary: List<String>, other: List<String>) {
+        fun column(name: String) = table.lines().single { it.contains("val $name:") }
+        for (name in binary) {
+            assertTrue(column(name).contains("TableField<Record, ByteArray?>"), column(name))
+            assertTrue(column(name).endsWith("BytesBinding())"), column(name))
+        }
+        for (name in other) {
+            assertTrue("Binding" !in column(name), column(name))
+        }
+        assertTrue("import br.com.wdc.framework.jooq.Binary.BytesBinding" in table, table)
     }
 }

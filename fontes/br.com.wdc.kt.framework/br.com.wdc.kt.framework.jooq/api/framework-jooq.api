@@ -33,6 +33,22 @@ public final class br/com/wdc/framework/jooq/AggregateSpec$Order {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class br/com/wdc/framework/jooq/Binary {
+	public static final field INSTANCE Lbr/com/wdc/framework/jooq/Binary;
+}
+
+public final class br/com/wdc/framework/jooq/Binary$BytesBinding : org/jooq/Binding {
+	public fun <init> ()V
+	public fun converter ()Lorg/jooq/Converter;
+	public fun get (Lorg/jooq/BindingGetResultSetContext;)V
+	public fun get (Lorg/jooq/BindingGetSQLInputContext;)V
+	public fun get (Lorg/jooq/BindingGetStatementContext;)V
+	public fun register (Lorg/jooq/BindingRegisterContext;)V
+	public fun set (Lorg/jooq/BindingSetSQLOutputContext;)V
+	public fun set (Lorg/jooq/BindingSetStatementContext;)V
+	public fun sql (Lorg/jooq/BindingSQLContext;)V
+}
+
 public final class br/com/wdc/framework/jooq/ChangedColumns {
 	public fun <init> (Lorg/jooq/DSLContext;Lorg/jooq/Table;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V
 	public final fun changed (Lkotlin/jvm/functions/Function1;)Z

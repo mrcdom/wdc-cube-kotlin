@@ -233,8 +233,9 @@ abstract class NewColumnsTest(private val database: TestDatabase) {
     }
 
     @Test
-    fun bytes_areBoundAsTheyAre_neverAsABlobMadeOnTheConnection() {
-        // jOOQ binds a byte[] on H2 as a Blob of the connection's, which H2 keeps in the session for minutes
+    fun bytes_ofAGeneratedColumn_areBoundAsTheyAre_byAnyWrite_neverAsABlobMadeOnTheConnection() {
+        // jOOQ's own binds a byte[] on H2 as a Blob of the connection's, which H2 keeps in the session for minutes;
+        // the generated column binds through Binary.BytesBinding
         val noBlobs = DSL.using(
             DefaultConfiguration()
                 .set(DataSourceConnectionProvider(WithoutBlobs(database.dataSource)))
@@ -250,8 +251,12 @@ abstract class NewColumnsTest(private val database: TestDatabase) {
         val changed = ChangedColumns(noBlobs, BOOK, again, book, Book(cover = ByteArray(0)))
         assertTrue(changed.set(BOOK.COVER, Book::cover))
         assertTrue(changed.execute(BOOK.ID.eq(40L)), "an update binds them so too")
-
         assertContentEquals(cover.reversedArray(), plain.select(BOOK.COVER).from(BOOK).where(BOOK.ID.eq(40L)).fetchOne()!!.value1())
+
+        // and a write by hand, through the column alone
+        assertEquals(1, noBlobs.insertInto(BOOK).set(BOOK.ID, 41L).set(BOOK.TITLE, "By hand").set(BOOK.COVER, cover).execute())
+        assertEquals(1, noBlobs.update(BOOK).set(BOOK.COVER, cover.copyOf(10)).where(BOOK.ID.eq(41L)).execute())
+        assertContentEquals(cover.copyOf(10), noBlobs.select(BOOK.COVER).from(BOOK).where(BOOK.COVER.eq(cover.copyOf(10))).fetchOne()!!.value1())
     }
 
     /** A data source whose connections refuse to make a `Blob`, as do the statements they prepare. */

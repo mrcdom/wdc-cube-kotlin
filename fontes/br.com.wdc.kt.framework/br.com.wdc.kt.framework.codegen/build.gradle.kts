@@ -12,6 +12,10 @@ dependencies {
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.h2)
+    // the binary columns as PostgreSQL names them
+    testImplementation(libs.postgresql)
+    testImplementation(libs.embedded.postgres)
+    testImplementation(enforcedPlatform(libs.embedded.postgres.binaries.bom))
     // the texts runtime, generated for the test catalog (src/test/catalog) and committed with the tests
     testImplementation(libs.kotlinx.datetime)
     testRuntimeOnly(libs.logback.classic)

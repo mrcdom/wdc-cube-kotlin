@@ -22,7 +22,8 @@ import org.jooq.meta.jaxb.Target
  * JDBC URL says another (PostgreSQL, say). The classes hold what the application reads: tables, columns, sequences,
  * the primary keys and the relations between tables, without records, indexes or routines. A `DATE` column and a
  * `TIMESTAMP` without time zone are bound as they are, through the types of `br.com.wdc.framework.jooq.Zoneless`, so
- * no value passes through the JVM's zone.
+ * no value passes through the JVM's zone; a binary column (`VARBINARY`, `BINARY`, `BLOB`, `BYTEA`), through
+ * `br.com.wdc.framework.jooq.Binary`, by `setBytes`, so H2 makes no temporary `Blob` for it.
  *
  * A [preparation][Config.withPrepare] runs on the connection first: it makes the schema in the scratch database (the
  * DDL and the migrations). The driver comes with the application.
@@ -86,6 +87,13 @@ object GenerateJooqSchema {
 
     private val counter = AtomicInteger()
 
+    /**
+     * The binary types, as H2 2.x and PostgreSQL name them, with or without their length. jOOQ reads the expression
+     * with `COMMENTS`, so a blank in it is ignored: a blank in a name is `\s`.
+     */
+    private const val BINARY_TYPES =
+        "(?i)(BINARY|VARBINARY|BINARY\\sVARYING|LONGVARBINARY|BLOB|BINARY\\sLARGE\\sOBJECT|BYTEA)(\\s*\\(\\d+\\))?"
+
     /** The classes of the package, by their path from the configuration's base. */
     fun render(config: Config): GeneratedFiles {
         val directory = checkNotNull(config.directory) { "The jOOQ classes need their target" }
@@ -127,6 +135,12 @@ object GenerateJooqSchema {
                         .withUserType("java.time.LocalDate")
                         .withBinding("br.com.wdc.framework.jooq.Zoneless.DayBinding")
                         .withIncludeTypes("(?i)DATE")
+                        .withIgnoreUnused(true),
+                    // bytes bound by setBytes (framework-jooq's Binary): jOOQ's own makes a Blob on H2's connection
+                    ForcedType()
+                        .withUserType("kotlin.ByteArray")
+                        .withBinding("br.com.wdc.framework.jooq.Binary.BytesBinding")
+                        .withIncludeTypes(BINARY_TYPES)
                         .withIgnoreUnused(true),
                 )
             val generate = Generate()
