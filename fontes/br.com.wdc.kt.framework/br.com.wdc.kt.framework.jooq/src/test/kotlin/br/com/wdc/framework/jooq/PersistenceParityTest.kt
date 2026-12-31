@@ -190,6 +190,9 @@ abstract class PersistenceParityTest(private val database: TestDatabase) {
         assertEquals(emptyList(), found("aaa"))
         // a query made only of long words asks for no word, and matches nothing
         assertEquals(emptyList(), found(long))
+        // and is answered as no row, without the database's words function
+        val none = dsl.renderInlined(DSL.selectOne().where(TitleCriteria().name.matchingWords(long).conditions(TITLE)))
+        assertFalse("wdc_words" in none.lowercase(), none)
         assertEquals(emptyList(), found("$long ${"c".repeat(Words.MAX_WORD + 3)}"))
         // a long word beside a short one: the short one alone is asked for
         assertEquals(listOf<String?>("Hash"), found("$long hash"))
