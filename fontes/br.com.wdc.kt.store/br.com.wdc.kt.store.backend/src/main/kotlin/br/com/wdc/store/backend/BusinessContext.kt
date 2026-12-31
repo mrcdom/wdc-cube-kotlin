@@ -2,6 +2,7 @@ package br.com.wdc.store.backend
 
 import br.com.wdc.framework.api.security.CryptoProvider
 import br.com.wdc.framework.api.security.JceCryptoProvider
+import br.com.wdc.framework.auth.JwtSecretRule
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor
 import br.com.wdc.framework.commons.log.Log
@@ -163,9 +164,10 @@ class BusinessContext(private val config: AppConfig) {
 
     /**
      * The key everything the backend proves hangs on: `security.jwt.secret`, which has to be a secret
-     * ([JwtSecretRule]) — too short, or the example's text, and the backend does not start.
+     * ([JwtSecretRule], the framework's sign-in's) — too short, or the example's text, and the backend does not start:
+     * checked here before the mesh's keys are derived from it, and again by the sign-in's settings.
      *
-     * Without it, the backend uses the key of its work directory, `config/jwt.secret` ([JwtSecretRule.ofWorkDirectory]),
+     * Without it, the backend uses the key of its work directory, `config/jwt.secret` ([JwtSecretFile.ofWorkDirectory]),
      * made and written there on the first start without one: the sessions outlive a restart, and there is one way to
      * run, always secure. A key of one work directory is no other instance's, so `cluster.peers` needs the secret set.
      */
@@ -180,12 +182,12 @@ class BusinessContext(private val config: AppConfig) {
                 "key derived from it"
         }
         val configDir = checkNotNull(StoreConfig.configDir) { "Work directory not given" }
-        val (secret, made) = JwtSecretRule.ofWorkDirectory(configDir)
+        val (secret, made) = JwtSecretFile.ofWorkDirectory(configDir)
         StoreConfig.Internals.setJwtSecret(secret)
         if (made) {
-            LOG.warn("No security.jwt.secret: a new key was made and written to {}, which signs the sessions from now on", configDir.resolve(JwtSecretRule.FILE_NAME))
+            LOG.warn("No security.jwt.secret: a new key was made and written to {}, which signs the sessions from now on", configDir.resolve(JwtSecretFile.FILE_NAME))
         } else {
-            LOG.info("No security.jwt.secret: the sessions are signed with the work directory's key ({})", configDir.resolve(JwtSecretRule.FILE_NAME))
+            LOG.info("No security.jwt.secret: the sessions are signed with the work directory's key ({})", configDir.resolve(JwtSecretFile.FILE_NAME))
         }
     }
 

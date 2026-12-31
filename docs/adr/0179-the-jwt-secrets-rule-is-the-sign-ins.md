@@ -1,0 +1,22 @@
+# 0179. The JWT secret's rule is the sign-in's, in the framework
+
+- **Date:** 2026-12-31
+- **Status:** Accepted. Amends [0035](0035-a-login-is-one-users-however-it-is-typed.md): the rule for the secret moves from the Store's backend to `framework-auth`.
+
+## Context
+
+ADR 0035 made a rule for `security.jwt.secret`: at least 32 bytes, and not the text the example configuration shows. It put `JwtSecretRule` in the Store's backend, the one host that checks it before it starts. The rule protects the framework's sign-in, though: `AuthSettings` takes the secret that signs the tokens, and any application that made one with a short secret, or with an example it copied, signed in with no rule at all. The Store's own tests built the settings without it too.
+
+## Decision
+
+- **`JwtSecretRule` is in `framework-auth`**, beside the sign-in it protects. `refusalOf(secret, *alsoPublic)` says why a secret is refused, naming the key and the rule and never the value, and `require(secret, *alsoPublic)` gives it back or throws `IllegalStateException` with that text. A blank secret is refused too.
+- **`AuthSettings` applies it.** Its constructor refuses a secret that breaks the rule. So every application that makes a sign-in gets the rule without calling it.
+- **The public texts the framework refuses are the examples its repository's configurations show** (`JwtSecretRule.PUBLIC_TEXTS`: the text of `work/config/application.example.toml`). An application whose configurations show other examples refuses them too, with `JwtSecretRule.require(secret, *itsExamples)`.
+- **A host that derives other keys from the secret may check it itself, first.** The Store's backend derives the mesh's key and the remote sessions' key from it. It calls `JwtSecretRule.require` in `BusinessContext.requireSecret`, before anything else starts, and the settings check again.
+- **The key a work directory keeps for itself stays the Store's for now**, as `JwtSecretFile`: what was `JwtSecretRule.ofWorkDirectory`. A key the file holds follows the framework's rule.
+
+## Consequences
+
+- The Store's backend no longer has a copy of the rule.
+- An application cannot sign in with a short secret, an empty one, or the example's text. The tests that make the settings use a secret of 32 bytes or more that is no example.
+- The test that the example configuration shows a text the rule refuses stays with the Store, whose file it reads.

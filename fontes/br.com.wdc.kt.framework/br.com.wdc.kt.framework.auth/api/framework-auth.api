@@ -171,6 +171,14 @@ public final class br/com/wdc/framework/auth/AuthenticationServiceImpl : br/com/
 public final class br/com/wdc/framework/auth/AuthenticationServiceImpl$Companion {
 }
 
+public final class br/com/wdc/framework/auth/JwtSecretRule {
+	public static final field INSTANCE Lbr/com/wdc/framework/auth/JwtSecretRule;
+	public static final field MIN_BYTES I
+	public final fun getPUBLIC_TEXTS ()Ljava/util/Set;
+	public final fun refusalOf (Ljava/lang/String;[Ljava/lang/String;)Ljava/lang/String;
+	public final fun require (Ljava/lang/String;[Ljava/lang/String;)Ljava/lang/String;
+}
+
 public final class br/com/wdc/framework/auth/JwtUtil {
 	public static final field INSTANCE Lbr/com/wdc/framework/auth/JwtUtil;
 	public final fun create (Ljava/lang/String;JLjava/lang/String;Ljava/time/Instant;Ljava/lang/String;)Ljava/lang/String;

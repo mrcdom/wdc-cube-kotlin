@@ -11,7 +11,7 @@ dependencies {
 ## What the application gives
 
 - **Its users**, the one thing it implements: `AuthUsers`, with `byLogin(login)` and `byId(id)`. `byLogin` must match by `LoginKey`: the module keys the challenges, the failed sign-ins and the made-up salts by it. Each answers an `AuthUser`: id, login, name, SCRAM verifier, roles and stamp. The stamp changes when anything a session stands for changes; `AuthUsers.stamp(parts)` makes one.
-- **Its settings**: `AuthSettings(users, jwtSecret, { dsl }, scheduler)`, with how the module reaches the database and the server's scheduler, which the expired sessions are evicted on. Optional, with `withX`:
+- **Its settings**: `AuthSettings(users, jwtSecret, { dsl }, scheduler)`, with how the module reaches the database and the server's scheduler, which the expired sessions are evicted on. The secret follows `JwtSecretRule`, which the settings apply: at least 32 bytes, and none of the examples' texts (`JwtSecretRule.PUBLIC_TEXTS`); an application whose own configurations show other examples refuses them with `JwtSecretRule.require(secret, *itsExamples)`. Optional, with `withX`:
   - the tables' names (`AuthTables`, `EN_` and `EN_USER(ID)` unless set);
   - how long a refresh token renews (7 days unless set);
   - the notices to the other instances (`SessionEvents`);

@@ -18,7 +18,8 @@ import org.jooq.DSLContext
  * ```
  *
  * @property users the application's users
- * @property jwtSecret what signs the access tokens, and derives the made-up parameters of an unknown user
+ * @property jwtSecret what signs the access tokens, and derives the made-up parameters of an unknown user: refused
+ * unless it follows [JwtSecretRule]
  * @property dsl the `DSLContext` the tables are read and written with, the application's module's: inside one of its
  * transactions it shares the transaction's connection
  * @property scheduler what runs the eviction of the expired sessions, challenges and forgotten failures: the server's
@@ -30,6 +31,11 @@ class AuthSettings(
     val dsl: () -> DSLContext,
     val scheduler: ScheduledExecutor,
 ) {
+    init {
+        // every application that signs in gets the rule, without calling it
+        JwtSecretRule.require(jwtSecret)
+    }
+
     /** The names of the tables; [AuthTables.DEFAULT] unless set. */
     var tables: AuthTables = AuthTables.DEFAULT
         private set
