@@ -16,6 +16,10 @@ import br.com.wdc.store.api.product.ProductImageUpdate
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.framework.domain.config.AppConfig
 import br.com.wdc.store.api.rest.ImageController
+import br.com.wdc.store.backend.controller.DevDbResetController
+import br.com.wdc.store.backend.controller.DevGcController
+import br.com.wdc.store.backend.controller.DevHeapController
+import br.com.wdc.store.backend.controller.DevReloadController
 import br.com.wdc.store.view.remote.RemoteHostBootstrap
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
@@ -39,6 +43,7 @@ import kotlin.system.exitProcess
  */
 class BackendServer(
     private val port: Int = DEFAULT_PORT,
+    private val devMode: Boolean = false,
     private val cors: CorsSettings = CorsSettings.DEFAULT,
 ) {
 
@@ -190,8 +195,9 @@ class BackendServer(
 
             LOG.info("Starting the WDC Store server on port {}", port)
 
+            val devMode = config.getBoolean("server.devMode", false)
             val cors = CorsSettings.of(config)
-            val server = BackendServer(port, cors)
+            val server = BackendServer(port, devMode, cors)
 
             // Graceful shutdown on JVM termination: also of a start that failed, which the clean-up undoes
             Runtime.getRuntime().addShutdownHook(Thread {
@@ -430,6 +436,14 @@ class BackendServer(
 
         // The mesh between instances (cluster.peers): its route, and the remote view sessions it tells
         businessContext.configureCluster(config, cleanUp)
+
+        // Dev-mode live reload: WebSocket + notify endpoint
+        if (devMode) {
+            DevReloadController.configure(config, cleanUp)
+            DevDbResetController.configure(config)
+            DevHeapController.configure(config)
+            DevGcController.configure(config)
+        }
 
         // SPA fallback: redirect unmatched paths within a frontend context to its index.html.
         // This must be last, after all specific routes are defined.

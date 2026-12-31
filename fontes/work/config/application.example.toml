@@ -46,6 +46,11 @@
 # HTTP port. A port given after --workdir on the command line replaces it, and the SERVER_PORT variable wins over both.
 # port = 8080
 
+# Development mode: enables the live-reload endpoints (/__dev/ws, /__dev/notify), POST /__dev/db-reset, which
+# empties and seeds the database, and the heap and GC endpoints (GET /__dev/heap, POST /__dev/gc). Never in
+# production. Default false.
+# devMode = true
+
 # CORS. allowAll lets any origin read the answers ("*", development), without credentials: the two together stop the
 # start. Otherwise only the origins in allowedHosts get the CORS headers: scheme://host[:port] as the browser sends it,
 # a host without a scheme meaning https, *.example.org for its subdomains. None listed: a desktop shell's three origins,

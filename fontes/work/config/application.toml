@@ -2,7 +2,7 @@
 # The backend reads <work directory>/config/application.toml, then config/application.local.toml over it (its keys
 # win). This file is versioned: it holds no secret and nothing of one machine, and turns no development setting on.
 # Secrets (passwords, security.jwt.secret, tokens), what belongs to one machine, and the development settings
-# (server.cors.allowAll, server.sessionTtlSeconds = 0) go in application.local.toml, which git ignores.
+# (server.devMode, server.cors.allowAll, server.sessionTtlSeconds = 0) go in application.local.toml, which git ignores.
 # Every key, with its default and what it does: application.example.toml. A key left out takes its default.
 
 [database]
