@@ -34,7 +34,7 @@ test('remote view, TypeScript client, in pt-BR: the browser translates what the 
 
 test('remote view, Kotlin client, in pt-BR: the browser translates what the host sends', async ({ page }) => {
   const errors = watchErrors(page)
-  await page.goto('/remote-kotlin/index.html')
+  await page.goto('/remote.react.kotlin/index.html')
   await signIn(page, PT)
   await expect(page.getByText('Produtos').first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Sair' }).first()).toBeAttached()

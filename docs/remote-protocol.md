@@ -234,7 +234,7 @@ ws(s)://<host>/dispatcher/{route}        (and /<context>/dispatcher/{route}, for
 - The bridges ask for the subprotocol `wdc`; nothing on the host reads it.
 - Every message, in both directions, is one JSON text frame holding one JSON object.
 
-The WDC Store's backend registers the route at the root and under `remote-kotlin`, the context of its Kotlin/JS client (`RemoteHostBootstrap`).
+The WDC Store's backend registers the route at the root and under each folder of `deployment/` whose name starts with `remote.` (`RemoteHostModule.contextPathsUnder`), such as `remote.react.kotlin`, the context of its Kotlin/JS client (`RemoteHostBootstrap`).
 
 ### 7.2 The host
 
@@ -776,5 +776,5 @@ Paths are under `fontes/br.com.wdc.kt.framework/br.com.wdc.kt.framework.cube.rem
 | Limits per client address | `sessionsPerAddress`, `sessionInitsPerMinute` (`0` = none) | B `RemoteHosting.kt` (`withAddressLimits`), `RemoteApplicationRegistry.kt` |
 | WDC Store: signing key label | `wdc-store/remote-session-ids/v1`, under `security.jwt.secret` | `br.com.wdc.kt.store.view.remote/remote.host/src/main/kotlin/br/com/wdc/store/view/remote/RemoteSigningKey.kt` (`LABEL`) |
 | WDC Store: session limits and life span | `server.maxSessions`, `server.sessionTtlSeconds`, `server.sessionsPerAddress` (50), `server.sessionInitsPerMinute` (60) | `br.com.wdc.kt.store.view.remote/remote.host/src/main/kotlin/br/com/wdc/store/view/remote/RemoteHostBootstrap.kt` |
-| WDC Store: Kotlin/JS client's context | `remote-kotlin` | `br.com.wdc.kt.store.view.remote/remote.host/src/main/kotlin/br/com/wdc/store/view/remote/RemoteHostBootstrap.kt` (`REMOTE_KOTLIN_CONTEXT`) |
+| WDC Store: Kotlin/JS client's context | `remote.react.kotlin` (a folder of `deployment/` named `remote.*`) | `br.com.wdc.kt.store.view.remote/remote.views/remote.react.kotlin/deploy.sh`; found by `RemoteHostBootstrap.configure` (`RemoteHostModule.contextPathsUnder(deploymentDir, "remote.")`) |
 | WDC Store: storage namespaces | `store.react:` (TypeScript client), `store.react-kt:` (Kotlin/JS client) | `br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript/src/scripts/index.tsx`, `br.com.wdc.kt.store.view.remote/remote.views/remote.react.kotlin/src/jsMain/kotlin/br/com/wdc/store/view/remote/react/kotlin/Main.kt` |

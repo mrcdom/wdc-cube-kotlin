@@ -8,7 +8,7 @@ import { ADMIN, signIn, watchErrors } from './support'
  */
 for (const client of [
   { name: 'TypeScript', path: '/index.html' },
-  { name: 'Kotlin', path: '/remote-kotlin/index.html' },
+  { name: 'Kotlin', path: '/remote.react.kotlin/index.html' },
 ]) {
   test(`remote view, ${client.name} client: the history shows each purchase with its day`, async ({ page }) => {
     const errors = watchErrors(page)

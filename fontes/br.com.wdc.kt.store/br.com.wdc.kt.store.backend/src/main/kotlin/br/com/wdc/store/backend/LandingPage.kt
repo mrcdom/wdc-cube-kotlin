@@ -7,12 +7,12 @@ package br.com.wdc.store.backend
  * The page is `landing/index.html` in the resources; this fills in its markers.
  */
 internal class LandingPage(
-    /** Which clients are there to open: `remote-react`, `remote-kotlin`, `native`, `compose`. */
+    /** Which clients are there to open: `remote-react`, `remote.react.kotlin`, `native`, `compose`. */
     available: Set<String>,
 ) {
 
     companion object {
-        val CLIENTS = listOf("remote-react", "remote-kotlin", "native", "compose")
+        val CLIENTS = listOf("remote-react", "remote.react.kotlin", "native", "compose")
 
         private val TEMPLATE: String by lazy {
             val page = LandingPage::class.java.getResource("/landing/index.html")?.readText()

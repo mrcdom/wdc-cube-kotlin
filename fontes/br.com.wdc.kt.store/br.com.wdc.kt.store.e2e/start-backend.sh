@@ -18,7 +18,7 @@ fi
 
 mkdir -p "$WORK/config" "$WORK/data" "$WORK/log" "$WORK/tmp"
 cp "$FONTES_DIR/work/config/logback.xml" "$WORK/config/logback.xml"
-# the deployed clients (native, compose, remote-kotlin), shared with the development work directory
+# the deployed clients (native, compose, remote.react.kotlin), shared with the development work directory
 ln -sfn "$FONTES_DIR/work/deployment" "$WORK/deployment"
 
 cat > "$WORK/config/application.toml" <<TOML

@@ -6,7 +6,6 @@ import br.com.wdc.framework.commons.net.TrustedProxies
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
-import br.com.wdc.framework.cube.remote.javalin.SessionInitController
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.rest.ClientAddress
@@ -17,7 +16,6 @@ import br.com.wdc.store.api.product.ProductImageUpdate
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.framework.domain.config.AppConfig
 import br.com.wdc.store.view.remote.RemoteHostBootstrap
-import br.com.wdc.store.view.remote.RemoteHostBootstrap.Companion.REMOTE_KOTLIN_CONTEXT
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import io.javalin.Javalin
@@ -353,7 +351,7 @@ class BackendServer(
         businessContext.observability.configure(config)
 
         // Remote host: the id each tab asks for before it opens the socket, the socket, the files of the sessions and
-        // the client's page, at the root and under the Kotlin client's context. Before the API: its session id route is
+        // the client's page, at the root and under each remote context (deployment/remote.*). Before the API: its session id route is
         // under /api, and the web server takes the first route that matches, where the API answers every path no action
         // has; and before the deployed contexts' files, whose route would take `/<context>/api/session/init` first. A
         // page of another site opens a socket only from an origin CORS allows
@@ -435,8 +433,6 @@ class BackendServer(
                 && !path.startsWith("/health")
                 && path != "/metrics"
                 && !path.startsWith("/dispatcher")
-                && !path.startsWith("/$REMOTE_KOTLIN_CONTEXT/dispatcher")
-                && path != "/$REMOTE_KOTLIN_CONTEXT${SessionInitController.PATH}"
                 && path != "/index.html"
                 && path != "/"
                 && !isStaticResource(path)

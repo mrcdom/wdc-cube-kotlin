@@ -6,10 +6,7 @@ import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteHosting
-import br.com.wdc.framework.cube.remote.javalin.DispatcherController
-import br.com.wdc.framework.cube.remote.javalin.DownloadController
-import br.com.wdc.framework.cube.remote.javalin.IndexHtmlController
-import br.com.wdc.framework.cube.remote.javalin.SessionInitController
+import br.com.wdc.framework.cube.remote.javalin.RemoteHostModule
 import br.com.wdc.store.domain.StoreConfig
 import io.javalin.config.JavalinConfig
 
@@ -33,10 +30,8 @@ import io.javalin.config.JavalinConfig
  */
 class RemoteHostBootstrap {
 
-    companion object {
-        /** The deployment context of the remote view's Kotlin client (`remote.react.kotlin`). */
-        const val REMOTE_KOTLIN_CONTEXT = "remote-kotlin"
-    }
+    @Volatile
+    private var module: RemoteHostModule? = null
 
     @Volatile
     private var hosting: RemoteHosting<RemoteStoreApplication>? = null
@@ -62,7 +57,7 @@ class RemoteHostBootstrap {
      * Starts the application registry's background work on [scheduler]: the flush loop and the expiry checker.
      */
     fun start(scheduler: ScheduledExecutor, cleanUp: Defer) {
-        hosting!!.registry().init(scheduler, cleanUp)
+        checkNotNull(module) { "The remote host's routes are not configured" }.start(scheduler, cleanUp)
     }
 
     /**
@@ -87,10 +82,12 @@ class RemoteHostBootstrap {
     }
 
     /**
-     * Registers all the remote host's routes on the given Javalin configuration, at the root and under
-     * [REMOTE_KOTLIN_CONTEXT]: the session's id a page asks for before it opens its socket, the socket, the files the
-     * sessions offer their clients, and the client's page. `server.requireTls` (default `false`), which a host in
-     * production turns on, refuses a socket that came neither over TLS nor through a proxy that ended it.
+     * Registers all the remote host's routes on the given Javalin configuration ([RemoteHostModule]), at the root and
+     * under each remote context: the session's id a page asks for before it opens its socket, the socket, the files
+     * the sessions offer their clients, and the client's page. Context paths are discovered from the work directory's
+     * `deployment/`: its folders whose names start with `remote.` (the Kotlin client's `remote.react.kotlin`).
+     * `server.requireTls` (default `false`), which a host in production turns on, refuses a socket that came neither
+     * over TLS nor through a proxy that ended it.
      *
      * @param proxies the proxies in front whose `X-Real-IP` names a socket's client
      * @param allowedOrigins the origins of other sites whose pages may open a socket (a page of this host always may)
@@ -98,18 +95,14 @@ class RemoteHostBootstrap {
     fun configure(config: JavalinConfig, proxies: TrustedProxies, allowedOrigins: (String) -> Boolean) {
         val appConfig = StoreConfig.config!!
         val registry = configureHosting()
-        SessionInitController.configure(config, registry, REMOTE_KOTLIN_CONTEXT, trustedProxies = proxies)
-        DispatcherController.configure(
-            config,
-            registry,
-            REMOTE_KOTLIN_CONTEXT,
-            trustedProxies = proxies,
-            allowedOrigins = allowedOrigins,
-            requireTls = appConfig.getBoolean("server.requireTls", false),
+        val contextPaths = RemoteHostModule.contextPathsUnder(
+            checkNotNull(StoreConfig.deploymentDir) { "Work directory not set" },
+            "remote.",
         )
-        // the files the sessions offer their clients, by the signed addresses they wrote
-        DownloadController.configure(config, registry, REMOTE_KOTLIN_CONTEXT)
-        // the TypeScript client at the root, the Kotlin one under its context
-        IndexHtmlController.configure(config, REMOTE_KOTLIN_CONTEXT)
+        val routes = RemoteHostModule(registry, proxies, *contextPaths)
+            .withAllowedOrigins(allowedOrigins)
+            .withTlsRequired(appConfig.getBoolean("server.requireTls", false))
+        routes.configure(config)
+        this.module = routes
     }
 }

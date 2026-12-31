@@ -55,7 +55,7 @@ async function withHostLine(page: Page): Promise<{ error: (cause: string) => voi
 
 const CLIENTS = [
   { name: 'TypeScript client', path: '/index.html' },
-  { name: 'Kotlin client', path: '/remote-kotlin/index.html' },
+  { name: 'Kotlin client', path: '/remote.react.kotlin/index.html' },
 ]
 
 for (const client of CLIENTS) {

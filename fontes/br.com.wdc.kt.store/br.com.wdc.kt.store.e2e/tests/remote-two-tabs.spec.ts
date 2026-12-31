@@ -28,5 +28,5 @@ test('remote view, TypeScript client: two tabs that load at once get a session e
 })
 
 test('remote view, Kotlin client: two tabs that load at once get a session each', async ({ context }) => {
-  await twoTabsAtOnce(context, '/remote-kotlin/index.html')
+  await twoTabsAtOnce(context, '/remote.react.kotlin/index.html')
 })

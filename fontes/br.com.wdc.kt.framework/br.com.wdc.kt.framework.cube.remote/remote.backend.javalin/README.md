@@ -5,6 +5,17 @@ The remote Cube backend ([`framework-cube-remote-backend`](../remote.backend/)) 
 Gradle: `implementation("io.github.mrcdom.wdc.kt:framework-cube-remote-backend-javalin:0.5.0")`. It brings the host and Javalin 7.
 
 ```kotlin
+// one application's module: its registry, its contexts (the folders of deployment/ named remote.*), its routes and start
+val module = RemoteHostModule(registry, proxies, *RemoteHostModule.contextPathsUnder(deploymentDir, "remote."))
+    .withAllowedOrigins { origin -> origin == "tauri://localhost" }
+    .withTlsRequired(true)
+Javalin.create { config -> module.configure(config) }
+module.start(scheduler, cleanUp)                                          // the registry's flush and expiry, until cleanUp runs
+```
+
+Or each controller on its own:
+
+```kotlin
 Javalin.create { config ->
     DispatcherController.configure(config, registry, "kotlin-client")    // ws://…/dispatcher/{route}, and under the context
     IndexHtmlController.configure(config, "kotlin-client")                 // /index.html and /kotlin-client/index.html out of caches
@@ -15,6 +26,7 @@ Javalin.create { config ->
 
 | Class | Responsibility |
 |-------|----------------|
+| `RemoteHostModule` | The module of one remote application: `RemoteHostModule(registry, proxies = TrustedProxies.NONE, vararg contextPaths)`, with `withAllowedOrigins(allowed)` and `withTlsRequired(required)` (both off by default, as `UpgradePolicy` says), `configure(config)` (the four controllers below, at the root and under each context path), `start(scheduler, cleanUp)` (`registry.init`), and `security` and `registry`. `contextPathsUnder(deploymentDir, prefix)` gives the names of the folders of `deploymentDir` that start with `prefix` (`"remote."` for the remote shells), none when the folder is missing or cannot be read, which is logged ([ADR 0187](../../../../docs/adr/0187-the-remote-host-is-a-module-and-finds-its-contexts.md)). |
 | `DispatcherController` | `ws://…/dispatcher/{route}`, and `/<context>/dispatcher/{route}` of the contexts it is given (the route is the session id's part before the dot; the whole id comes in the handshake), on Javalin: hands each socket, each message and each close to the core's `RemoteDispatcher`, which holds the protocol — the session id's check, the handshake, the session made from the first message after it, the close codes (`4001`, `4002`, `4003`, `4004`, `1011`, `1008`), the 10 s a socket has to send its handshake, and the wait for a client whose socket closed ([ADR 0082](../../../../docs/adr/0082-the-hosts-protocol-is-in-its-core-and-a-session-is-made-from-the-first-message.md)). What is Javalin's stays here: the route, the checks before the upgrade (`UpgradePolicy`, below), a ping of each socket every 15 s, one `JavalinWebSocketConnection` per socket, handed over for each of its callbacks, and the log of a socket's error (a failure of the socket itself, `RemoteDispatcher.isDisconnection`, is no failure of the session: no alert). |
 | `DownloadController` | `GET /dispatcher/{route}/download/{download}`, at the root and under each context it is given: the file a session offers, at an address signed for that session and valid one hour (404 otherwise), with `Content-Disposition` (`attachment` or `inline`, the name in ASCII and in UTF-8), `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox; default-src 'none'` and no-cache. Its path sits under the session's socket, so the routing that sends the socket to its instance sends the file there too ([ADR 0135](../../../../docs/adr/0135-files-go-over-the-remote-channel.md)). The socket's binary frames (a file the client sends) go to the dispatcher (`receivedBinary`). |
 | `IndexHtmlController` | Before `/index.html`, and `/<context>/index.html` of the contexts it is given (clients served under one): keeps the page out of caches. The page carries no session id. |

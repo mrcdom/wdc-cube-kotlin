@@ -78,9 +78,9 @@ To publish it to the backend:
 br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.kotlin/deploy.sh
 ```
 
-`deploy.sh` builds the production bundle, copies it to `fontes/work/deployment/remote-kotlin/` (not versioned) and
+`deploy.sh` builds the production bundle, copies it to `fontes/work/deployment/remote.react.kotlin/` (not versioned) and
 gzips the JavaScript next to it. The backend serves each folder of its working directory's `deployment/` as a context,
-so with the backend running (`./gradlew :backend:run`) open <http://localhost:8080/remote-kotlin/>. The page must come
+so with the backend running (`./gradlew :backend:run`) open <http://localhost:8080/remote.react.kotlin/>. The page must come
 from the backend: the session id the bridge asks for (`/api/session/init`), the WebSocket and the product images are at the
 backend's root. Deploy again whenever this module or the bridge changes.
 
@@ -89,7 +89,7 @@ backend's root. Deploy again whenever this module or the bridge changes.
 ```
 remote.react.kotlin/
 ├── build.gradle.kts          Kotlin/JS executable, kotlin-wrappers (React, MUI) and the npm packages
-├── deploy.sh                 builds and publishes to fontes/work/deployment/remote-kotlin/
+├── deploy.sh                 builds and publishes to fontes/work/deployment/remote.react.kotlin/
 └── src/jsMain/
     ├── resources/
     │   ├── index.html        the page: fonts, scrollbars, #root

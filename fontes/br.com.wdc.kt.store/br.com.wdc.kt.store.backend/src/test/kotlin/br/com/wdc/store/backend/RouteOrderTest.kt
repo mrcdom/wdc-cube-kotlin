@@ -45,7 +45,7 @@ class RouteOrderTest {
             """.trimIndent(),
         )
         // a deployed remote client, so the API answers under its context as well
-        val context = Files.createDirectories(workDir.resolve("deployment").resolve("remote-kotlin"))
+        val context = Files.createDirectories(workDir.resolve("deployment").resolve("remote.react.kotlin"))
         Files.writeString(context.resolve("index.html"), "<!doctype html><title>remote</title>")
         port = ServerSocket(0).use { it.localPort }
         StoreConfig.Internals.load(workDir)
@@ -67,7 +67,7 @@ class RouteOrderTest {
     @Test
     fun aRemotePage_getsItsSessionId_andAPathNoActionHas_isTheApisToRefuse() {
         HttpClient.newHttpClient().use { http ->
-            for (prefix in listOf("", "/remote-kotlin")) {
+            for (prefix in listOf("", "/remote.react.kotlin")) {
                 val init = get(http, "$prefix/api/session/init")
                 assertEquals(200, init.statusCode(), "$prefix: ${init.body()}")
                 assertTrue(init.body().startsWith("{\"appId\":\""), "$prefix: ${init.body()}")
