@@ -108,7 +108,7 @@ graph TB
         FCR["framework-cube-remote-backend<br/>Remote backend: sessions, views, protocol<br/>(+ backend-javalin: the routes)"]
         PRES["presentation<br/>Presenters (KMP commonMain)"]
         PERS["persistence<br/>Repositories jOOQ + action handlers"]
-        PERSR["api.rest<br/>HTTP API: actions, images"]
+        PERSR["api.rest<br/>HTTP API: actions"]
         DOM["domain<br/>Entities + Interfaces"]
         CUBE["framework-cube<br/>MVP Engine"]
     end
@@ -138,11 +138,11 @@ graph TB
 | **Kotlin bridge** (`:framework-cube-remote-bridge` + `:framework-cube-remote-bridge-react`, framework) | The client side of the protocol in Kotlin/JS, with no UI technology: `RemoteBridge` (session, handshake, WebSocket, history, events), `RemoteScope` (a scope read by name). Its React bindings (`RemoteViews`, `useView`, `remoteView`, with kotlin-wrappers) are a module of their own. |
 | **Remote backend** (`:framework-cube-remote-backend` + `:framework-cube-remote-backend-javalin`, framework) | The server side of the protocol, for any Cube application and free of web-server code: the sessions (`RemoteApplicationRegistry`), each one's work (`RemoteApplicationSupport`: views, dispatch, answer, signed history, life), one `RemoteViewImpl` per scope, the browser tab (`BrowserScope`, `RemoteBrowserPresenter`) and the keys and cipher (`RemoteAppSecurity`, `RemoteDataSecurity`). Its routes on Javalin (`DispatcherController`, `IndexHtmlController`, `SessionInitController`) are a module of their own. |
 | **remote.host** (`:view-remote-host`) | The Store as a remote application: `RemoteStoreApplication` (the Store's application, implementing `RemoteApplication`, with its registry; each scope declares its own `CLASS_ID`), plus the client bundle. |
-| **backend** (`:backend`) | Javalin server that hosts the WebSocket (`/dispatcher/{route}`), serves the React static files, and exposes the HTTP API (the actions, for Compose and native clients, and the products' images, for every view). |
+| **backend** (`:backend`) | Javalin server that hosts the WebSocket (`/dispatcher/{route}`), serves the React static files, and exposes the HTTP API (the actions, for Compose and native clients) and the products' images (`ImageController`, `GET /image/product/{productId}.png`, for every view). |
 | **presentation** (`:store-presentation`) | Shared presenters (KMP commonMain) — the same code used by both React and Compose. |
 | **persistence** (`:store-persistence`) | jOOQ implementation of the repositories (H2 or PostgreSQL). |
 | **api** (`:store-api`) and **api.impl** (`:store-api-impl`) | The contracts of the presentation's actions (`StoreApi`), and what the server does for each (`StoreApiImpls`) — which the remote host's presenters run in process (`RemoteStoreApplication.runner`, a `LocalActionRunner`, under the application's `actions`), for the signed-in user. |
-| **api.rest** (`:store-api-rest`) | The HTTP API: the actions, each at its own route under `/api`, used by Compose and native clients via `api.client` (`:store-api-client`); and `GET /image/product/{productId}.png`, which every view's pages load. |
+| **api.rest** (`:store-api-rest`) | The HTTP API: the actions, each at its own route under `/api`, used by Compose and native clients via `api.client` (`:store-api-client`), and its document. |
 
 ---
 

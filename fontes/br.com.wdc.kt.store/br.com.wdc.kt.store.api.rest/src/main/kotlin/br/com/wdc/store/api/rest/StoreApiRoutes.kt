@@ -15,7 +15,7 @@ import io.javalin.config.JavalinConfig
  * The Store's HTTP API, on Javalin: the actions ([StoreApi]), each at its own route under `/api`
  * (`GET /api/products/{productId}`, `POST /api/purchases`, …), answered by the framework's [ApiDispatcher] through
  * [JavalinApiRoutes]; and the API's document at `/openapi.json` ([StoreApiDocs]). The products' images are
- * [ImageController]'s, which the server registers once, for the root and every context.
+ * the backend's `ImageController`'s, which the server registers once, for the root and every context.
  *
  * An action runs for the user the token (`Authorization: Bearer`) names, told by the registry's authenticator (the
  * `AuthenticationService`'s, [StoreApiImpls.start]), as for the remote views; one that is not public is

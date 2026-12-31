@@ -15,11 +15,11 @@ import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.store.api.product.ProductImageUpdate
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.framework.domain.config.AppConfig
-import br.com.wdc.store.api.rest.ImageController
 import br.com.wdc.store.backend.controller.DevDbResetController
 import br.com.wdc.store.backend.controller.DevGcController
 import br.com.wdc.store.backend.controller.DevHeapController
 import br.com.wdc.store.backend.controller.DevReloadController
+import br.com.wdc.store.backend.controller.ImageController
 import br.com.wdc.store.backend.controller.WebCacheController
 import br.com.wdc.store.view.remote.RemoteHostBootstrap
 import com.google.gson.Gson

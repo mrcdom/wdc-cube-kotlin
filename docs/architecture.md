@@ -188,13 +188,13 @@ graph TB
 | `:view-native-web` | Native web views — React + MUI in Kotlin/JS (kotlin-wrappers), presenters in the browser |
 | `:view-native-ios` | Native iOS views — UIKit built in code |
 | `:view-native-android` | Native Android views — Android Views built in code |
-| `:store-api-rest` | The WDC Store's HTTP API on Javalin (`StoreApiRoutes`): the actions through `:framework-rest`, and the Store's own routes beside them, the products' images and `/openapi.json` |
+| `:store-api-rest` | The WDC Store's HTTP API on Javalin (`StoreApiRoutes`): the actions through `:framework-rest`, and the Store's own route beside them, `/openapi.json` (whose `StoreApiDocs` names the image path) |
 | `:framework-cube-remote-backend` | The remote Cube backend: sessions, one view per scope, the protocol, signed history; its Javalin routes are `:framework-cube-remote-backend-javalin` (clients: the Kotlin and TypeScript bridges) |
 | `:framework-cube-remote-bridge` | The client side of the remote backend in Kotlin/JS, with no UI technology (the Kotlin counterpart of `wdc-cube-kotlin-remote-bridge`); its React bindings are `:framework-cube-remote-bridge-react` |
 | `:view-remote-react-kotlin` | The remote view's client written in Kotlin (React + MUI through kotlin-wrappers), served at `/remote.react.kotlin/` |
 | `:view-remote-host` | The WDC Store as a remote application over `:framework-cube-remote-backend` (its registry, its own routes, the React bundle) |
 | `:view-remote-stress` | Load test of the remote view: virtual clients that speak the protocol to a running backend |
-| `:backend` | Javalin server — HTTP API, the remote view's WebSocket, the web clients and the landing page, metrics and health checks, the mesh between instances; H2 or PostgreSQL |
+| `:backend` | Javalin server — HTTP API, the products' images (`ImageController`), the remote view's WebSocket, the web clients and the landing page, metrics and health checks, the mesh between instances; H2 or PostgreSQL |
 | `:store-tests` | Integration tests — the repositories, the actions in process and over HTTP, the presenters' workflows, sessions and security; generated tests of hostile input and of injected faults; the mutation testing script |
 | `:store-scripts` | Database creation (`DBCreate`), the Store's migrations, and `StoreCodegen`, the Store's configuration of the framework's generators (jOOQ schema, design tokens, UI texts, the remote views' contract) |
 
@@ -433,7 +433,7 @@ See [architecture-persistence.md](architecture-persistence.md) for details of th
 |---------------|--------|-----|
 | `:store-persistence` | Backend | The repositories on jOOQ — direct database access (H2 or PostgreSQL); each query, criteria and projection, becomes a single SQL query with bind parameters |
 | `:store-api-impl` | Backend | What the server does for each action, over the repositories, for the caller |
-| `:store-api-rest` | Backend | The actions over HTTP, each at its own route under `/api`, and the products' images |
+| `:store-api-rest` | Backend | The actions over HTTP, each at its own route under `/api`, and the API's document |
 | `:store-api-client` | Local views (Compose, native) | Calls the actions over HTTP (`HttpActionRunner`); the remote views run them in process (`LocalActionRunner`) |
 
 ---

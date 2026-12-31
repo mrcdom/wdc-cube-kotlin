@@ -17,7 +17,6 @@ import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.api.server.ApiTasks
 import br.com.wdc.store.api.client.OkHttpTransport
 import br.com.wdc.store.api.impl.StoreApiImpls
-import br.com.wdc.store.api.rest.ImageController
 import br.com.wdc.store.api.rest.StoreApiRoutes
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.product.ProductRepository
@@ -37,8 +36,8 @@ import java.nio.file.Paths
 import kotlinx.coroutines.runBlocking
 
 /**
- * Test environment that starts an in-process Javalin serving what the server serves over HTTP — the actions and the
- * products' images ([StoreApiRoutes]) — over the persistence layer (H2 + JDBC repositories), always with security on.
+ * Test environment that starts an in-process Javalin serving the actions as the server serves them over HTTP
+ * ([StoreApiRoutes]) — over the persistence layer (H2 + JDBC repositories), always with security on.
  *
  * A test talks to it as a client does: through the actions, signed in ([actionsAs], [loginAs]) or not
  * ([anonymousActions]), or by plain HTTP on [port]. The repositories it exposes are the server's own, in process: to
@@ -149,8 +148,6 @@ class RestTestEnvironment(
             }
             // the server's registry; tasks for the actions that report, as the backend has
             StoreApiRoutes.configure(config, registry = registry, tasks = tasks)
-            // the products' images, as the backend serves them
-            ImageController.configure(config)
         }.start("127.0.0.1", 0)
 
         port = javalin.port()

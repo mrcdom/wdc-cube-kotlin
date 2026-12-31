@@ -1,4 +1,4 @@
-package br.com.wdc.store.api.rest
+package br.com.wdc.store.backend.controller
 
 import br.com.wdc.framework.api.ApiErrorBody
 import br.com.wdc.framework.commons.serialization.JsonStreamReader

@@ -3,14 +3,17 @@ package br.com.wdc.store.api.rest.doc
 import br.com.wdc.framework.api.server.OpenApiDocument
 import br.com.wdc.framework.api.server.OpenApiWriter
 import br.com.wdc.store.api.StoreApi
-import br.com.wdc.store.api.rest.ImageController
 
 /**
  * The Store API's OpenAPI description, served at `GET /openapi.json` and committed in `docs/openapi.json`: the
- * actions, each from its contract ([OpenApiWriter]); the image route, which is no action ([ImageController]), from its
- * own description ([imageRoute]); and what neither says, here: the intro, the license and the tags.
+ * actions, each from its contract ([OpenApiWriter]); the image route, which is no action (the backend's
+ * `ImageController`, at [IMAGE_PATH]), from its own description ([imageRoute]); and what neither says, here: the
+ * intro, the license and the tags.
  */
 object StoreApiDocs {
+
+    /** The products' image route, which is no action: the backend serves it there, and under each context. */
+    const val IMAGE_PATH = "/image/product/{productId}.png"
 
     private val DESCRIPTION = """
         The WDC Store's actions: each a use case, at a route of its own under `/api`
@@ -79,10 +82,10 @@ object StoreApiDocs {
         tag("purchase", "The caller's purchases: the statement, a receipt, a checkout.")
         tag("session", "Signing in (SCRAM-SHA-256 challenge and proof), resuming, renewing and ending a session; who it is for.")
         tag("task", "Following an action that reports how far it got, asked with `Prefer: respond-async`.")
-        customize { document -> document.path(ImageController.IMAGE_PATH, imageRoute(root.ifEmpty { "/" })) }
+        customize { document -> document.path(IMAGE_PATH, imageRoute(root.ifEmpty { "/" })) }
     }
 
-    /** The products' image route ([ImageController]), which is no action, with its own server: it is not under `/api`. */
+    /** The products' image route ([IMAGE_PATH]), which is no action, with its own server: it is not under `/api`. */
     private fun imageRoute(root: String): Map<String, Any?> = linkedMapOf(
         "get" to linkedMapOf(
             "tags" to listOf("product"),

@@ -1,4 +1,4 @@
-package br.com.wdc.store.api.rest
+package br.com.wdc.store.backend.controller
 
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
@@ -6,6 +6,7 @@ import br.com.wdc.framework.api.server.DatabaseOutage
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.domain.exception.NotFoundException
 import br.com.wdc.framework.rest.JavalinApiRoutes
+import br.com.wdc.store.api.rest.doc.StoreApiDocs
 import br.com.wdc.store.domain.product.ProductRepository
 import io.javalin.config.JavalinConfig
 import io.javalin.http.Context
@@ -91,9 +92,6 @@ class ImageController internal constructor(private val images: Images) {
         const val MIN_SIZE = 16
         const val MAX_SIZE = 1024
 
-        /** The products' image route, which is no action. */
-        const val IMAGE_PATH = "/image/product/{productId}.png"
-
         /** Serves the images of the products, from the repository ([ProductRepository.fetchImage]). */
         fun configure(config: JavalinConfig) {
             // the repository suspends; the web server's thread waits for it
@@ -102,7 +100,7 @@ class ImageController internal constructor(private val images: Images) {
 
         internal fun configure(config: JavalinConfig, images: Images) {
             val controller = ImageController(images)
-            for (path in listOf(IMAGE_PATH, "/<context>$IMAGE_PATH")) {
+            for (path in listOf(StoreApiDocs.IMAGE_PATH, "/<context>${StoreApiDocs.IMAGE_PATH}")) {
                 config.routes.get(path, controller::handle)
                 JavalinApiRoutes.beside(config, path)
             }

@@ -1,43 +1,87 @@
-package br.com.wdc.store.test.repository
+package br.com.wdc.store.backend.controller
 
-import br.com.wdc.store.domain.product.ProductCriteria
+import br.com.wdc.framework.commons.serialization.JsonInputFactory
+import br.com.wdc.framework.commons.serialization.JsonOutputFactory
+import br.com.wdc.framework.commons.serialization.installCommon
+import br.com.wdc.store.backend.BackendServer
+import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.product.Product
-import br.com.wdc.store.test.util.RestTestEnvironment
-import br.com.wdc.store.test.util.TestEnvironmentExtension
+import br.com.wdc.store.domain.product.ProductCriteria
+import br.com.wdc.store.domain.product.ProductRepository
+import br.com.wdc.store.persistence.repository.product.ProductImageCache
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.net.ServerSocket
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.nio.file.Files
+import java.nio.file.Path
 import java.security.MessageDigest
 import javax.imageio.ImageIO
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 
 /**
- * `GET /image/product/{productId}.png` as a browser uses it: the image in the size a screen asks for, and the
- * headers a cache revalidates it with. Written through the server's repository: a new picture reaches what it serves.
+ * `GET /image/product/{productId}.png` as a browser uses it, from the whole backend: the image in the size a screen
+ * asks for, and the headers a cache revalidates it with. Written through the server's repository: a new picture
+ * reaches what it serves.
  */
 class ProductImageEndpointTest {
 
     companion object {
-        private val env = RestTestEnvironment("wedocode-store-rest-product-image")
+        private lateinit var workDir: Path
+        private lateinit var server: BackendServer
+        private var port = 0
 
-        @JvmField
-        @RegisterExtension
-        val envExtension = TestEnvironmentExtension(env)
+        @JvmStatic
+        @BeforeAll
+        fun startServer() {
+            System.setProperty("java.awt.headless", "true")
+            JsonOutputFactory.installCommon()
+            JsonInputFactory.installCommon()
+            workDir = Files.createTempDirectory("product-image")
+            val config = Files.createDirectories(workDir.resolve("config"))
+            Files.writeString(
+                config.resolve("application.toml"),
+                """
+                [database]
+                url = "jdbc:h2:mem:product-image;DB_CLOSE_DELAY=-1"
+
+                [security]
+                jwt.secret = "product-image-test-secret-of-forty-bytes-long"
+                """.trimIndent(),
+            )
+            port = ServerSocket(0).use { it.localPort }
+            StoreConfig.Internals.load(workDir)
+            // the image cache is static and keyed by product id, which another database of the run may have used
+            ProductImageCache.clear()
+            server = BackendServer(port)
+            server.start()
+        }
+
+        @JvmStatic
+        @AfterAll
+        fun stopServer() {
+            if (::server.isInitialized) server.stop()
+            workDir.toFile().deleteRecursively()
+        }
     }
+
+    /** The server's own repository, in process: to arrange the products a test asks for. */
+    private val productRepo: ProductRepository get() = ProductRepository.BEAN.get()
 
     private val http = HttpClient.newHttpClient()
 
     /** [path] is `"<productId>/image"`, with the query after it: `"7/image?size=50"`. */
     private fun get(path: String, ifNoneMatch: String? = null): HttpResponse<ByteArray> {
         val (productId, query) = path.split("/image", limit = 2)
-        val builder = HttpRequest.newBuilder(URI("http://127.0.0.1:${env.port}/image/product/$productId.png$query"))
+        val builder = HttpRequest.newBuilder(URI("http://127.0.0.1:$port/image/product/$productId.png$query"))
         ifNoneMatch?.let { builder.header("If-None-Match", it) }
         return http.send(builder.GET().build(), HttpResponse.BodyHandlers.ofByteArray())
     }
@@ -60,10 +104,10 @@ class ProductImageEndpointTest {
     /** A new product — its key is the server's — with [image], or without one. */
     private fun productWith(image: ByteArray?): Long = runBlocking {
         val product = Product().apply { name = "Pictured"; price = 9.75; description = "d" }
-        assertTrue(env.productRepo.insert(product))
+        assertTrue(productRepo.insert(product))
         val id = product.id!!
         if (image != null) {
-            val stored = env.productRepo.updateImage(
+            val stored = productRepo.updateImage(
                 productId = id,
                 image = image,
             )
@@ -179,7 +223,7 @@ class ProductImageEndpointTest {
         // another shape, so that a scaled copy of the old one left behind would show
         val replacement = png(100, 200)
         val replaced = runBlocking {
-            env.productRepo.updateImage(
+            productRepo.updateImage(
                 productId = id,
                 image = replacement,
             )
@@ -200,7 +244,7 @@ class ProductImageEndpointTest {
         assertEquals(50 to 25, sizeOf(get("$other/image?size=50").body()))
 
         val replaced = runBlocking {
-            env.productRepo.updateImage(
+            productRepo.updateImage(
                 productId = one,
                 image = png(100, 200),
             )
@@ -265,7 +309,7 @@ class ProductImageEndpointTest {
         assertEquals(200, get("$id/image").statusCode())
         assertEquals(200, get("$id/image?size=4").statusCode())
 
-        val deleted = runBlocking { env.productRepo.delete(ProductCriteria().withProductId(id)) }
+        val deleted = runBlocking { productRepo.delete(ProductCriteria().withProductId(id)) }
         assertEquals(1, deleted)
 
         // the route is public: what was deleted must not keep being served to anyone who asks

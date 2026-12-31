@@ -23,7 +23,7 @@ A package per subject holds its actions and its `XxxStructs` (the error enum and
 | `SignOut(refreshToken)` | `POST /auth/logout` (body `{"refreshToken", "persistentToken"}`) | Nothing; **public** | — |
 | `SessionQuery()` | `GET /session` | Who the caller's session is for, as the server knows the user now (`SessionUser`) | — |
 
-A product's image is read by no action: a page points an `<img>` at `GET /image/product/{productId}.png`, served by [`:store-api-rest`](../br.com.wdc.kt.store.api.rest/README.md).
+A product's image is read by no action: a page points an `<img>` at `GET /image/product/{productId}.png`, served by the backend's `ImageController` ([`:backend`](../br.com.wdc.kt.store.backend/README.md#product-images)).
 
 `StoreApi.ALL` lists them, for the server to serve and to check it does each. Each structure an action sends or answers is a `@JsonRecord`: its codec is generated from its constructor by [`framework-api-processor`](../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.api.processor/README.md) (KSP, run once on the common code), and its companion hands it out. A field missing or of another kind is `api.INVALID_INPUT`, named by the structure (`@JsonRecord(what = "a line of the checkout")`).
 
