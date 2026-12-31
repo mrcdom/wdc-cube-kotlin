@@ -15,8 +15,6 @@ import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.rest.ClientAddress
 import br.com.wdc.framework.rest.Cors
 import br.com.wdc.framework.rest.JavalinApiRoutes
-import br.com.wdc.store.backend.supports.LoggingSupport
-import br.com.wdc.framework.domain.config.WorkDir
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.framework.domain.config.AppConfig
 import br.com.wdc.store.api.rest.StoreApiRoutes
@@ -149,11 +147,10 @@ class JavalinApplication(
                 System.err.println(e.message)
                 exitProcess(2)
             }
-            val folders = WorkDir.at(workDir)
-            val logging = LoggingSupport.configure(folders.configDir, folders.logDir)
+            val logging = LogBootstrap.initialize(workDir)
             LOG.info(
                 "Logging configured from {}",
-                logging ?: "the built-in configuration, to the console: there is no config/${LoggingSupport.CONFIG_FILE_NAME}",
+                logging ?: "the built-in configuration, to the console: there is no ${LogBootstrap.CONFIG_FILE}",
             )
 
             val config = StoreConfig.Internals.load(workDir)

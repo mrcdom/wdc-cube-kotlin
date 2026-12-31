@@ -1,4 +1,4 @@
-package br.com.wdc.store.backend.supports
+package br.com.wdc.store.backend
 
 import ch.qos.logback.classic.LoggerContext
 import ch.qos.logback.classic.util.ContextInitializer
@@ -10,13 +10,17 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.io.TempDir
 import org.slf4j.LoggerFactory
 
 /**
  * The backend's logging follows the work directory's `config/logback.xml`, which reaches the `log/` folder through
- * `store.log.dir`; without the file it logs to the console only, and writes nothing to the work directory.
+ * `LOG_DIR`; without the file it logs to the console only, and writes nothing to the work directory.
  */
-class LoggingSupportTest {
+class LogBootstrapTest {
+
+    @TempDir
+    lateinit var folder: Path
 
     @AfterTest
     fun restoreTheDefaultLogging() {
@@ -24,29 +28,30 @@ class LoggingSupportTest {
         val context = LoggerFactory.getILoggerFactory() as LoggerContext
         context.reset()
         ContextInitializer(context).autoConfig()
-        System.clearProperty(LoggingSupport.LOG_DIR_PROPERTY)
     }
 
     @Test
     fun withoutTheFile_theConsoleIsLoggedTo_andNothingIsWritten() {
-        val work = Files.createTempDirectory("work")
+        val work = folder
 
-        assertNull(LoggingSupport.configure(work.resolve("config"), work.resolve("log")))
+        assertNull(LogBootstrap.initialize(work))
         LoggerFactory.getLogger("probe").warn("to the console")
 
-        assertEquals(listOf(work), Files.walk(work).use { it.toList() }, "nothing in the work directory")
+        Files.walk(work).use { written ->
+            assertEquals(listOf(work), written.toList(), "nothing in the work directory")
+        }
     }
 
     @Test
     fun theFileInConfig_decidesWhatIsLogged_andTheLogFolderReceivesIt() {
-        val work = Files.createTempDirectory("work")
+        val work = folder
         val config = Files.createDirectories(work.resolve("config"))
         Files.writeString(
             config.resolve("logback.xml"),
             """
             <configuration>
               <appender name="FILE" class="ch.qos.logback.core.FileAppender">
-                <file>${'$'}{store.log.dir}/probe.log</file>
+                <file>${'$'}{LOG_DIR}/probe.log</file>
                 <encoder><pattern>%level %logger - %msg%n</pattern></encoder>
               </appender>
               <root level="WARN"><appender-ref ref="FILE"/></root>
@@ -54,7 +59,7 @@ class LoggingSupportTest {
             """.trimIndent(),
         )
 
-        assertEquals(config.resolve("logback.xml"), LoggingSupport.configure(config, work.resolve("log")))
+        assertEquals(config.resolve("logback.xml"), LogBootstrap.initialize(work))
         val logger = LoggerFactory.getLogger("probe")
         logger.info("below the configured level")
         logger.warn("written to the file")
