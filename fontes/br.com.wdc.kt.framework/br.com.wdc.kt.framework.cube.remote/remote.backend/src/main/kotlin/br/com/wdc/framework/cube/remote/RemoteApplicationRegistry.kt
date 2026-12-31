@@ -203,19 +203,25 @@ class RemoteApplicationRegistry(
 
     /**
      * Releases the applications past their life with no open socket; one with an open socket gets more life. A socket
-     * that closed counts as none, whether or not its close was told to the session.
+     * that closed counts as none, whether or not its close was told to the session. Runs on a periodic task: whatever
+     * one session throws is logged and the sweep goes on — a periodic task that throws is never run again, and no
+     * session would expire after it.
      */
     fun removeExpireds(now: Long = System.currentTimeMillis()) {
         for (app in apps.values) {
             val session = app.remote
-            if (!session.isExpired(now)) continue
-            // its life was cut when its socket closed, and it came to outlive its connection since (a sign-in that
-            // ended after the drop): it gets the whole life of one that does
-            if (session.waitsAfterDrop && keepsWithoutConnection(app)) {
-                session.extendLife()
-                continue
+            try {
+                if (!session.isExpired(now)) continue
+                // its life was cut when its socket closed, and it came to outlive its connection since (a sign-in that
+                // ended after the drop): it gets the whole life of one that does
+                if (session.waitsAfterDrop && keepsWithoutConnection(app)) {
+                    session.extendLife()
+                    continue
+                }
+                if (!releaseIfIdle(app) && session.wsSession != null) session.extendLife()
+            } catch (e: Throwable) {
+                LOG.error("Expiry error for app {}", RemoteAppSecurity.logName(session.id), e)
             }
-            if (!releaseIfIdle(app) && session.wsSession != null) session.extendLife()
         }
     }
 
@@ -311,16 +317,7 @@ class RemoteApplicationRegistry(
     fun init(scheduler: ScheduledExecutor, cleanUp: Defer, expiryInterval: Duration = 30.seconds) {
         require(expiryInterval.inWholeMilliseconds > 0) { "The expiry interval must be positive: $expiryInterval" }
         check(this.work == null) { "The remote registry is started already" }
-        val expiring = scheduler.scheduleWithFixedDelay(
-            {
-                try {
-                    removeExpireds()
-                } catch (e: Exception) {
-                    LOG.error("Removing expired applications", e)
-                }
-            },
-            expiryInterval, expiryInterval,
-        )
+        val expiring = scheduler.scheduleAtFixedRate({ removeExpireds() }, expiryInterval, expiryInterval)
         val sweeping = try {
             scheduler.scheduleAtFixedRate(::sweep, FLUSH_INTERVAL_MS.milliseconds, FLUSH_INTERVAL_MS.milliseconds)
         } catch (e: Throwable) {
@@ -333,8 +330,16 @@ class RemoteApplicationRegistry(
         LOG.info("RemoteApplicationRegistry initialized")
     }
 
+    /**
+     * What runs the background work, once [init] started it.
+     *
+     * @throws IllegalStateException when the registry is not started
+     */
+    fun scheduler(): ScheduledExecutor =
+        work?.scheduler ?: throw IllegalStateException("the registry is not started: init(scheduler, cleanUp) starts it")
+
     /** The scheduler of the start in force, for what the host runs later (a socket's wait for its handshake). */
-    internal val scheduler: ScheduledExecutor? get() = work?.scheduler
+    internal val schedulerOrNull: ScheduledExecutor? get() = work?.scheduler
 
     /** One start: its scheduler and its two tasks. A start's clean-up stops that start only. */
     private class Work(val scheduler: ScheduledExecutor, val sweeping: Registration, val expiring: Registration)

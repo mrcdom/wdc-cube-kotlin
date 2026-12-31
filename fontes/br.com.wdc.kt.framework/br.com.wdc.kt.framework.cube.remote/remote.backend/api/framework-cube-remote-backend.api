@@ -92,6 +92,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry {
 	public final fun releaseIfIdle (Lbr/com/wdc/framework/cube/remote/RemoteApplication;)Z
 	public final fun removeExpireds (J)V
 	public static synthetic fun removeExpireds$default (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;JILjava/lang/Object;)V
+	public final fun scheduler ()Lbr/com/wdc/framework/commons/concurrent/ScheduledExecutor;
 	public final fun setMaxSessions (I)V
 	public final fun setSessionInitsPerMinute (I)V
 	public final fun setSessionLifeSpan-LRDsOJo (J)V

@@ -39,8 +39,8 @@ node_modules/
 # Maven (legacy)
 target/
 
-# Logback writes here when the log folder property is not set (e.g. store.log.dir_IS_UNDEFINED/)
-*_IS_UNDEFINED/
+# Logback writes here when the log folder property is not set
+LOG_DIR_IS_UNDEFINED/
 
 # Python bytecode
 __pycache__/

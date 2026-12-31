@@ -13,6 +13,7 @@ import br.com.wdc.framework.rest.ClientAddress
 import br.com.wdc.framework.rest.Cors
 import br.com.wdc.framework.rest.JavalinApiRoutes
 import br.com.wdc.framework.commons.util.Defer
+import br.com.wdc.store.api.product.ProductImageUpdate
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.framework.domain.config.AppConfig
 import br.com.wdc.store.view.remote.RemoteHostBootstrap
@@ -77,7 +78,14 @@ class BackendServer(
     }
 
     companion object {
-        private val LOG: Log
+        private var LOG = Log.getLogger("BackendServer")
+
+        /**
+         * The largest request body: the largest image in Base64 (four bytes for every three), with room for the rest of
+         * the JSON. A larger one is a 413. The proxy in front takes as much (`client_max_body_size` in the compose
+         * setup's nginx.conf).
+         */
+        internal const val MAX_REQUEST_SIZE: Long = ProductImageUpdate.MAX_IMAGE * 4L / 3 + 64 * 1024
 
         private const val STATIC_FILES_DIR = "META-INF/resources"
         private const val STATIC_IMAGES_FILES_DIR = "$STATIC_FILES_DIR/images"
@@ -87,13 +95,10 @@ class BackendServer(
 
         private const val DEFAULT_PORT = 8080
 
-        init {
-            Log.setFactory(Slf4jLogFactory())
-            LOG = Log.getLogger("BackendServer")
-        }
-
         private fun isStaticResource(path: String): Boolean {
             return path.endsWith(".js") ||
+                    path.endsWith(".mjs") ||
+                    path.endsWith(".wasm") ||
                     path.endsWith(".css") ||
                     path.endsWith(".html") ||
                     path.endsWith(".json") ||
@@ -105,6 +110,7 @@ class BackendServer(
                     path.endsWith(".woff") ||
                     path.endsWith(".woff2") ||
                     path.endsWith(".ttf") ||
+                    path.endsWith(".otf") ||
                     path == "/"
         }
 
@@ -141,7 +147,6 @@ class BackendServer(
         }
 
         fun doMain(args: Array<String>) {
-            Log.setFactory(Slf4jLogFactory())
             JsonOutputFactory.installCommon()
             JsonInputFactory.installCommon()
 
@@ -153,6 +158,8 @@ class BackendServer(
                 exitProcess(2)
             }
             val logging = LogBootstrap.initialize(workDir)
+            Log.setFactory(Slf4jLogFactory())
+            LOG = Log.getLogger("BackendServer")
             LOG.info(
                 "Logging configured from {}",
                 logging ?: "the built-in configuration, to the console: there is no ${LogBootstrap.CONFIG_FILE}",
@@ -185,12 +192,6 @@ class BackendServer(
             LOG.info("Starting the WDC Store server on port {}", port)
 
             val cors = CorsSettings.of(config)
-            if (cors.allowAll) {
-                LOG.info("CORS: any origin, without credentials (server.cors.allowAll = true)")
-            } else {
-                LOG.info("CORS: allowed origins {}", cors.allowedHosts)
-            }
-
             val server = BackendServer(port, cors)
 
             // Graceful shutdown on JVM termination: also of a start that failed, which the clean-up undoes
@@ -293,6 +294,11 @@ class BackendServer(
 
             // the backend's own pages pass whatever their host and port (Cors skips same-origin requests); these are
             // the other origins allowed to call it
+            if (cors.allowAll) {
+                LOG.info("CORS: any origin, without credentials (server.cors.allowAll=true)")
+            } else {
+                LOG.info("CORS: allowed origins {}", cors.allowedHosts)
+            }
             Cors.install(config) {
                 // an action's answer says what the server took: unless exposed, a page on another origin cannot read it
                 exposedHeaders += Api.SERVER_TIMING_HEADER
@@ -325,6 +331,7 @@ class BackendServer(
             }
 
             config.http.defaultContentType = "application/json"
+            config.http.maxRequestSize = MAX_REQUEST_SIZE
 
             configureRoutes(config)
         }
@@ -341,6 +348,9 @@ class BackendServer(
         config.routes.before { ctx ->
             if ("/dispatcher/" !in ctx.path()) LOG.debug("HTTP {} {}", ctx.method(), ctx.path())
         }
+
+        // times every request; /metrics (with management.token) and the health checks
+        businessContext.observability.configure(config)
 
         // Remote host: the id each tab asks for before it opens the socket, the socket, the files of the sessions and
         // the client's page, at the root and under the Kotlin client's context. Before the API: its session id route is
@@ -402,9 +412,6 @@ class BackendServer(
                 ctx.result(file.inputStream())
             }
         }
-
-        // times every request; /metrics (with management.token) and the health checks
-        businessContext.observability.configure(config)
 
         // the actions and the products' images; an action that reports may be followed as a task
         businessContext.configureApi(config, "")

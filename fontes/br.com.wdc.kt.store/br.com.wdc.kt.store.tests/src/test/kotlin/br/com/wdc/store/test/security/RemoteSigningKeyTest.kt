@@ -1,6 +1,7 @@
-package br.com.wdc.store.view.remote
+package br.com.wdc.store.test.security
 
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
+import br.com.wdc.store.view.remote.RemoteSigningKey
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals

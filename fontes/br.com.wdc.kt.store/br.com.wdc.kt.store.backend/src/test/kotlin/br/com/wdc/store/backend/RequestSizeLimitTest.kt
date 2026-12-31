@@ -4,7 +4,6 @@ import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.store.api.product.ProductImageUpdate
-import br.com.wdc.store.api.rest.StoreApiRoutes
 import br.com.wdc.store.domain.StoreConfig
 import java.net.ServerSocket
 import java.net.URI
@@ -21,7 +20,8 @@ import kotlin.test.assertEquals
 
 /**
  * The whole backend, whose last handler answers every other failure with a 500: a request larger than the web server
- * takes is still refused as too large (413), not as the server's mistake.
+ * takes is still refused as too large (413), not as the server's mistake; and the largest product image, in Base64,
+ * fits.
  */
 class RequestSizeLimitTest {
 
@@ -68,7 +68,7 @@ class RequestSizeLimitTest {
     @Test
     fun aRequestTooLarge_isA413() {
         HttpClient.newHttpClient().use { http ->
-            val tooLarge = challenge(http, """{"userName":"${"y".repeat(StoreApiRoutes.MAX_REQUEST_SIZE.toInt())}"}""")
+            val tooLarge = challenge(http, """{"userName":"${"y".repeat(BackendServer.MAX_REQUEST_SIZE.toInt())}"}""")
             assertEquals(413, tooLarge.statusCode(), tooLarge.body())
             // and a request that fits is answered as usual
             val fits = challenge(http, """{"userName":"jdoe"}""")
@@ -81,7 +81,7 @@ class RequestSizeLimitTest {
         HttpClient.newHttpClient().use { http ->
             val image = Base64.getEncoder().encodeToString(ByteArray(ProductImageUpdate.MAX_IMAGE))
             val answer = http.send(
-                HttpRequest.newBuilder(URI("http://localhost:$port/api/products/1/image"))
+                HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/products/1/image"))
                     .header("Content-Type", "application/json")
                     .PUT(HttpRequest.BodyPublishers.ofString("""{"image":"$image"}"""))
                     .build(),

@@ -140,6 +140,7 @@ class RestTestEnvironment(
 
         javalin = Javalin.create { config ->
             config.jsonMapper(gsonMapper)
+            config.http.maxRequestSize = 10_000_000L
             config.routes.exception(Exception::class.java) { e, ctx ->
                 System.err.println("REST SERVER EXCEPTION on ${ctx.method()} ${ctx.path()}: ${e.message}")
                 e.printStackTrace(System.err)

@@ -100,7 +100,7 @@ class BusinessContext(private val remoteHost: RemoteHostBootstrap) {
 
             // The background work: the remote sessions' flush and expiry, the eviction of expired sessions, the tasks
             // of the actions, and the presenters' timers (ScheduledExecutor.BEAN)
-            val scheduler = ThreadScheduledExecutor.ofVirtualThreads("background")
+            val scheduler = ThreadScheduledExecutor.ofVirtualThreads("ScheduledTasks")
             this.scheduler = scheduler
             ScheduledExecutor.BEAN.set(scheduler)
             cleanUp.push {

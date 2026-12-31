@@ -7,7 +7,6 @@ import br.com.wdc.framework.api.server.OpenApiWriter
 import br.com.wdc.framework.rest.JavalinApiRoutes
 import br.com.wdc.store.api.StoreApi
 import br.com.wdc.store.api.impl.StoreApiImpls
-import br.com.wdc.store.api.product.ProductImageUpdate
 import br.com.wdc.store.api.rest.doc.StoreApiDocs
 import br.com.wdc.store.domain.StoreTransactions
 import io.javalin.config.JavalinConfig
@@ -37,24 +36,16 @@ import io.javalin.config.JavalinConfig
 object StoreApiRoutes {
 
     /**
-     * The largest request body, in bytes; above it, 413. It fits the largest image ([ProductImageUpdate.MAX_IMAGE]) in
-     * Base64, which grows it by a third, and the rest of its JSON. A proxy in front takes as much
-     * (`client_max_body_size` in the Docker's `nginx.conf`).
-     */
-    const val MAX_REQUEST_SIZE: Long = ProductImageUpdate.MAX_IMAGE * 4L / 3 + 64 * 1024
-
-    /**
      * The API's OpenAPI document, as it is served under [context] (at the root without one): with the route of the
      * tasks when they are [followed][tasks].
      */
     fun openApi(context: String? = null, tasks: Boolean = true): OpenApiWriter = StoreApiDocs.writer(rootOf(context), tasks)
 
     /**
-     * Registers the API on the Javalin being configured, under `/<context>` when there is one, and sets the server's
-     * largest request body ([MAX_REQUEST_SIZE]). The actions run in [invoker], the server's by default, the one its
-     * remote views run in too, so a client address has one count of sign-ins either way. With [tasks], the server's, a
-     * client may follow the action that reports how far it got as a task; without, it answers when it is done. Used by
-     * the backend and the tests.
+     * Registers the API on the Javalin being configured, under `/<context>` when there is one. The actions run in
+     * [invoker], the server's by default, the one its remote views run in too, so a client address has one count of
+     * sign-ins either way. With [tasks], the server's, a client may follow the action that reports how far it got as a
+     * task; without, it answers when it is done. Used by the backend and the tests.
      */
     fun configure(
         config: JavalinConfig,
@@ -71,7 +62,6 @@ object StoreApiRoutes {
      */
     fun configure(config: JavalinConfig, context: String?, dispatcher: ApiDispatcher) {
         val root = rootOf(context)
-        config.http.maxRequestSize = MAX_REQUEST_SIZE
         JavalinApiRoutes.configure(config, dispatcher, "$root/api")
         ProductImageRoute.configure(config, root)
         JavalinApiRoutes.document(config, "$root/openapi.json", openApi(context, dispatcher.followsTasks).toJson())

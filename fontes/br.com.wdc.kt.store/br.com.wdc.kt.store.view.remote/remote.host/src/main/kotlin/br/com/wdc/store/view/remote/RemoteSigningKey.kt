@@ -6,7 +6,7 @@ import br.com.wdc.framework.cube.remote.RemoteSigningKey as FrameworkSigningKey
  * The key that signs the Store's remote view session ids and addresses: the framework's ([FrameworkSigningKey]) under
  * the Store's label, derived from the JWT secret.
  */
-internal object RemoteSigningKey {
+object RemoteSigningKey {
 
     private const val LABEL = "wdc-store/remote-session-ids/v1"
 
