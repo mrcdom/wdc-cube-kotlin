@@ -16,9 +16,9 @@ import br.com.wdc.framework.rest.ClientAddress
 import br.com.wdc.framework.rest.Cors
 import br.com.wdc.framework.rest.JavalinApiRoutes
 import br.com.wdc.store.backend.supports.LoggingSupport
-import br.com.wdc.store.backend.supports.WorkDirectory
+import br.com.wdc.framework.domain.config.WorkDir
 import br.com.wdc.store.domain.StoreConfig
-import br.com.wdc.store.domain.config.AppConfig
+import br.com.wdc.framework.domain.config.AppConfig
 import br.com.wdc.store.api.rest.StoreApiRoutes
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
@@ -142,15 +142,16 @@ class JavalinApplication(
             JsonInputFactory.installCommon()
 
             // The work directory is mandatory: the configuration, the log and the runtime folders come from it.
-            StoreConfig.Internals.useWorkDir(WorkDirectory.resolve(args))
+            StoreConfig.Internals.setWorkDir(StoreConfig.resolveWorkDir(args).dir)
+            // read first, as it makes log/ when it is missing
+            val config = StoreConfig.Internals.loadConfig()
             if (LoggingSupport.configure(StoreConfig.configDir!!, StoreConfig.logDir!!)) {
                 LOG.info("Logging configured from {}", StoreConfig.configDir!!.resolve(LoggingSupport.CONFIG_FILE_NAME))
             }
             LOG.info("Work directory: {}", StoreConfig.workDir)
-            val config = StoreConfig.Internals.loadConfig()
             var port = config.getInt("server.port", DEFAULT_PORT)
 
-            val portArgument = WorkDirectory.otherArguments(args).firstOrNull()
+            val portArgument = WorkDir.withoutArg(args).firstOrNull()
             if (portArgument != null) {
                 try {
                     port = portArgument.toInt()

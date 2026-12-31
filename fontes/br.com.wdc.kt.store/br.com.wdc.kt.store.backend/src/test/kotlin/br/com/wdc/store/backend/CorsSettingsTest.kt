@@ -1,7 +1,7 @@
 package br.com.wdc.store.backend
 
 import br.com.wdc.store.backend.JavalinApplication.CorsSettings
-import br.com.wdc.store.domain.config.AppConfig
+import br.com.wdc.framework.domain.config.AppConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

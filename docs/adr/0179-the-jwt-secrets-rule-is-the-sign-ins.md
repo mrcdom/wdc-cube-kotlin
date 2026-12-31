@@ -1,7 +1,7 @@
 # 0179. The JWT secret's rule is the sign-in's, in the framework
 
 - **Date:** 2026-12-31
-- **Status:** Accepted. Amends [0035](0035-a-login-is-one-users-however-it-is-typed.md): the rule for the secret moves from the Store's backend to `framework-auth`.
+- **Status:** Accepted. Amends [0035](0035-a-login-is-one-users-however-it-is-typed.md): the rule for the secret moves from the Store's backend to `framework-auth`. Amended by [0180](0180-the-work-directory-is-the-frameworks.md): the kept key moves there too.
 
 ## Context
 
@@ -13,7 +13,7 @@ ADR 0035 made a rule for `security.jwt.secret`: at least 32 bytes, and not the t
 - **`AuthSettings` applies it.** Its constructor refuses a secret that breaks the rule. So every application that makes a sign-in gets the rule without calling it.
 - **The public texts the framework refuses are the examples its repository's configurations show** (`JwtSecretRule.PUBLIC_TEXTS`: the text of `work/config/application.example.toml`). An application whose configurations show other examples refuses them too, with `JwtSecretRule.require(secret, *itsExamples)`.
 - **A host that derives other keys from the secret may check it itself, first.** The Store's backend derives the mesh's key and the remote sessions' key from it. It calls `JwtSecretRule.require` in `BusinessContext.requireSecret`, before anything else starts, and the settings check again.
-- **The key a work directory keeps for itself stays the Store's for now**, as `JwtSecretFile`: what was `JwtSecretRule.ofWorkDirectory`. A key the file holds follows the framework's rule.
+- **The key a work directory keeps for itself stays the Store's for now**, as `JwtSecretFile`: what was `JwtSecretRule.ofWorkDirectory`. A key the file holds follows the framework's rule. ([0180](0180-the-work-directory-is-the-frameworks.md) moves it to the framework.)
 
 ## Consequences
 

@@ -2,83 +2,75 @@ package br.com.wdc.store.test
 
 import br.com.wdc.store.domain.StoreConfig
 import java.nio.file.Files
-import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The work directory is given from outside, and all the runtime folders come from it. */
+/** The Store's folders are its work directory's ([br.com.wdc.framework.domain.config.WorkDir]), and its settings come from it. */
 class StoreConfigTest {
 
     /** Runs the block and restores the global configuration to what it was: other tests depend on it. */
     private fun <T> preservingTheConfiguration(block: () -> T): T {
-        val saved = listOf(
-            StoreConfig.workDir, StoreConfig.configDir, StoreConfig.dataDir,
-            StoreConfig.logDir, StoreConfig.tmpDir, StoreConfig.deploymentDir,
-        )
+        val workDir = StoreConfig.workDir
         val jwtSecret = StoreConfig.jwtSecret
         val ttl = StoreConfig.refreshTokenTtlDays
         try {
             return block()
         } finally {
-            val setters: List<(Path) -> Unit> = listOf(
-                StoreConfig.Internals::setWorkDir, StoreConfig.Internals::setConfigDir, StoreConfig.Internals::setDataDir,
-                StoreConfig.Internals::setLogDir, StoreConfig.Internals::setTmpDir, StoreConfig.Internals::setDeploymentDir,
-            )
-            saved.zip(setters).forEach { (path, set) -> path?.let(set) }
+            StoreConfig.Internals.setWorkDir(workDir)
             StoreConfig.Internals.setJwtSecret(jwtSecret)
             StoreConfig.Internals.setRefreshTokenTtlDays(ttl)
         }
     }
 
     @Test
-    fun everyRuntimeDirectory_comesFromTheWorkDirectory_andIsCreated() = preservingTheConfiguration {
+    fun theWorkDirectory_comesFromTheArgumentOrTheStoresVariable() {
         val work = Files.createTempDirectory("store-work").toRealPath()
-
-        StoreConfig.Internals.useWorkDir(work)
-
-        assertEquals(work, StoreConfig.workDir!!.toRealPath())
-        val directories = mapOf(
-            "config" to StoreConfig.configDir, "data" to StoreConfig.dataDir, "log" to StoreConfig.logDir,
-            "tmp" to StoreConfig.tmpDir, "deployment" to StoreConfig.deploymentDir,
-        )
-        for ((name, directory) in directories) {
-            assertEquals(work.resolve(name), directory!!.toRealPath(), name)
-            assertTrue(Files.isDirectory(directory), "$name was not created")
-        }
+        assertEquals(work, StoreConfig.resolveWorkDir(emptyArray()) { if (it == "STORE_WORKDIR") "$work" else null }.dir.toRealPath())
+        val refused = assertFailsWith<IllegalStateException> { StoreConfig.resolveWorkDir(emptyArray()) { null } }
+        assertTrue("STORE_WORKDIR" in refused.message!!, refused.message)
     }
 
     @Test
-    fun aWorkDirectoryThatDoesNotExist_isRefused_andNotCreated() = preservingTheConfiguration {
-        val missing = Files.createTempDirectory("store-work").resolve("missing-dir")
+    fun everyRuntimeFolder_isTheWorkDirectorys_andTheOnesItWritesInAreMade() = preservingTheConfiguration {
+        val work = Files.createTempDirectory("store-work").toRealPath()
+        StoreConfig.Internals.setWorkDir(work)
+        val folders = mapOf(
+            "config" to StoreConfig.configDir, "data" to StoreConfig.dataDir, "log" to StoreConfig.logDir,
+            "tmp" to StoreConfig.tmpDir, "deployment" to StoreConfig.deploymentDir,
+        )
+        for ((name, folder) in folders) assertEquals(work.resolve(name), folder, name)
 
-        val e = assertFailsWith<IllegalArgumentException> { StoreConfig.Internals.useWorkDir(missing) }
-
-        assertTrue("does not exist" in e.message!!, e.message)
-        assertTrue(Files.notExists(missing))
+        Files.createDirectories(work.resolve("config"))
+        Files.writeString(work.resolve("config/application.toml"), "")
+        StoreConfig.Internals.loadConfig()
+        for (name in listOf("data", "log", "tmp")) assertTrue(Files.isDirectory(work.resolve(name)), "$name was not made")
     }
 
     @Test
     fun configuration_isReadFromConfigInTheWorkDirectory() = preservingTheConfiguration {
         val work = Files.createTempDirectory("store-work")
-        StoreConfig.Internals.useWorkDir(work)
+        StoreConfig.Internals.setWorkDir(work)
+        StoreConfig.Internals.setJwtSecret(null)
 
         // without the file, the backend does not start
-        kotlin.test.assertFailsWith<IllegalStateException> { StoreConfig.Internals.loadConfig() }
+        assertFailsWith<IllegalStateException> { StoreConfig.Internals.loadConfig() }
         assertNull(StoreConfig.jwtSecret)
 
-        Files.writeString(work.resolve("config/application.toml"), "[server]\nport = 9123\n\n[security]\njwt.secret = \"abc\"\n")
+        Files.createDirectories(work.resolve("config"))
+        Files.writeString(work.resolve("config/application.toml"), "[server]\nport = 9123\n\n[security]\njwt.secret = \" abc \"\n")
         val config = StoreConfig.Internals.loadConfig()
         assertEquals(9123, config.getInt("server.port", 8080))
-        assertEquals("abc", StoreConfig.jwtSecret)
+        assertEquals("abc", StoreConfig.jwtSecret, "trimmed")
     }
 
     @Test
     fun aListOnOneLine_isReadAsAList() = preservingTheConfiguration {
         val work = Files.createTempDirectory("store-work")
-        StoreConfig.Internals.useWorkDir(work)
+        StoreConfig.Internals.setWorkDir(work)
+        Files.createDirectories(work.resolve("config"))
         Files.writeString(
             work.resolve("config/application.toml"),
             "[cluster]\npeers = [\"ws://store-a:8080\", \"ws://store-b:8080\"]\none = \"ws://store-c:8080\"\nnone = []\n",

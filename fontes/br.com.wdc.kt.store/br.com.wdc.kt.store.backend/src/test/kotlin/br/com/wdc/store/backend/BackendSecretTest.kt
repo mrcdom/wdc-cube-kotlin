@@ -1,8 +1,9 @@
 package br.com.wdc.store.backend
 
+import br.com.wdc.framework.auth.JwtSecretFile
 import br.com.wdc.framework.auth.JwtSecretRule
 import br.com.wdc.store.domain.StoreConfig
-import br.com.wdc.store.domain.config.AppConfig
+import br.com.wdc.framework.domain.config.AppConfig
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -18,21 +19,22 @@ import kotlin.test.assertTrue
  * the example's text. Without any, it uses the key its work directory keeps (`config/jwt.secret`), made and written on
  * the first start without one.
  */
-class JwtSecretFileTest {
+class BackendSecretTest {
 
     private val secretBefore = StoreConfig.jwtSecret
-    private val configDirBefore = StoreConfig.configDir
-    private val configDir = Files.createTempDirectory("config")
+    private val workDirBefore = StoreConfig.workDir
+    private val work = Files.createTempDirectory("work")
+    private val configDir = Files.createDirectories(work.resolve("config"))
 
     init {
-        StoreConfig.Internals.setConfigDir(configDir)
+        StoreConfig.Internals.setWorkDir(work)
     }
 
     @AfterTest
     fun restoreTheSecret() {
         StoreConfig.Internals.setJwtSecret(secretBefore)
-        StoreConfig.Internals.setConfigDir(configDirBefore)
-        configDir.toFile().deleteRecursively()
+        StoreConfig.Internals.setWorkDir(workDirBefore)
+        work.toFile().deleteRecursively()
     }
 
     /** The backend's context for a configuration with [secret] and the given `[security]` lines. */
@@ -85,31 +87,6 @@ class JwtSecretFileTest {
             contextWith(none).requireSecret()
             assertEquals(made, StoreConfig.jwtSecret)
         }
-    }
-
-    @Test
-    fun aKeyFileWrittenByHand_isReadAsItIs() {
-        Files.writeString(configDir.resolve(JwtSecretFile.FILE_NAME), "0123456789abcdef0123456789abcdef\r\n")
-        contextWith(secret = null).requireSecret()
-        assertEquals("0123456789abcdef0123456789abcdef", StoreConfig.jwtSecret)
-    }
-
-    @Test
-    fun aKeyFileThatIsNoSecret_isRefused_namingTheFile() {
-        val file = configDir.resolve(JwtSecretFile.FILE_NAME)
-        for (none in listOf("short\n", "", JwtSecretRule.PUBLIC_TEXTS.first())) {
-            Files.writeString(file, none)
-            val refused = assertFailsWith<IllegalStateException> { contextWith(secret = null).requireSecret() }
-            assertTrue(file.toString() in refused.message!!, refused.message)
-        }
-    }
-
-    @Test
-    fun aNameTakenByWhatIsNoFile_isRefused_notLoopedOn() {
-        // a link to nothing: the name is taken, and there is no key behind it
-        Files.createSymbolicLink(configDir.resolve(JwtSecretFile.FILE_NAME), configDir.resolve("nowhere"))
-        val refused = assertFailsWith<IllegalStateException> { contextWith(secret = null).requireSecret() }
-        assertTrue("is not a file" in refused.message!!, refused.message)
     }
 
     @Test

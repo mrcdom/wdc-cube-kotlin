@@ -51,10 +51,6 @@ class TestEnvironment(
 
         val basePath = Paths.get("work")
         StoreConfig.Internals.setWorkDir(basePath)
-        StoreConfig.Internals.setConfigDir(basePath.resolve("config"))
-        StoreConfig.Internals.setDataDir(basePath.resolve("data"))
-        StoreConfig.Internals.setLogDir(basePath.resolve("log"))
-        StoreConfig.Internals.setTmpDir(basePath.resolve("tmp"))
         ScheduledExecutor.BEAN.set(executor)
         // the sign-in's SCRAM exchange is computed in the presentation, with the platform's crypto
         CryptoProvider.BEAN.set(JceCryptoProvider())

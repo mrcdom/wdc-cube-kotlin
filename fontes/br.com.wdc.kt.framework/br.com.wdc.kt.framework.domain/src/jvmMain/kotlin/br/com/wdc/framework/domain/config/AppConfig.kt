@@ -1,11 +1,18 @@
-package br.com.wdc.store.domain.config
+package br.com.wdc.framework.domain.config
 
 import br.com.wdc.framework.commons.log.Log
 import java.nio.file.Files
 import java.nio.file.Path
 
+/**
+ * A host's configuration: the keys of a TOML file, each under its section (`[security]` and `jwt.secret` read as
+ * `security.jwt.secret`), as text, with the reads of a number, a boolean and a list. A work directory loads it from
+ * `config/application.toml` ([WorkDir.load]).
+ */
 class AppConfig private constructor(
     private val properties: Map<String, String>,
+    /** The file it was read from ([load]), which an override keeps; `null` for one made in the code ([empty]). */
+    val file: Path?,
 ) {
 
     fun get(key: String): String? = properties[key]
@@ -36,7 +43,7 @@ class AppConfig private constructor(
     fun withOverride(key: String, value: String): AppConfig {
         val copy = LinkedHashMap(properties)
         copy[key] = value
-        return AppConfig(copy)
+        return AppConfig(copy, file)
     }
 
     companion object {
@@ -52,14 +59,14 @@ class AppConfig private constructor(
             check(Files.exists(path)) { "Configuration file not found: $path" }
             LOG.info("Loading configuration from {}", path)
             try {
-                return AppConfig(parseToml(Files.readString(path)))
+                return AppConfig(parseToml(Files.readString(path)), path)
             } catch (e: java.io.IOException) {
                 throw java.io.UncheckedIOException("The configuration file $path cannot be read", e)
             }
         }
 
         /** A configuration without a file: everything at its default. */
-        fun empty(): AppConfig = AppConfig(emptyMap())
+        fun empty(): AppConfig = AppConfig(emptyMap(), null)
 
         internal fun parseList(value: String?): List<String> {
             val text = value?.trim() ?: return emptyList()

@@ -1,3 +1,41 @@
+public final class br/com/wdc/framework/domain/config/AppConfig {
+	public static final field Companion Lbr/com/wdc/framework/domain/config/AppConfig$Companion;
+	public final fun get (Ljava/lang/String;)Ljava/lang/String;
+	public final fun get (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public final fun getBoolean (Ljava/lang/String;Z)Z
+	public final fun getFile ()Ljava/nio/file/Path;
+	public final fun getInt (Ljava/lang/String;I)I
+	public final fun getList (Ljava/lang/String;)Ljava/util/List;
+	public final fun withOverride (Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/domain/config/AppConfig;
+}
+
+public final class br/com/wdc/framework/domain/config/AppConfig$Companion {
+	public final fun empty ()Lbr/com/wdc/framework/domain/config/AppConfig;
+	public final fun load (Ljava/nio/file/Path;)Lbr/com/wdc/framework/domain/config/AppConfig;
+}
+
+public final class br/com/wdc/framework/domain/config/WorkDir {
+	public static final field ARG Ljava/lang/String;
+	public static final field CONFIG_FILE Ljava/lang/String;
+	public static final field Companion Lbr/com/wdc/framework/domain/config/WorkDir$Companion;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConfigDir ()Ljava/nio/file/Path;
+	public final fun getDataDir ()Ljava/nio/file/Path;
+	public final fun getDeploymentDir ()Ljava/nio/file/Path;
+	public final fun getDir ()Ljava/nio/file/Path;
+	public final fun getLogDir ()Ljava/nio/file/Path;
+	public final fun getTmpDir ()Ljava/nio/file/Path;
+	public fun hashCode ()I
+	public final fun load ()Lbr/com/wdc/framework/domain/config/AppConfig;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/domain/config/WorkDir$Companion {
+	public final fun at (Ljava/nio/file/Path;)Lbr/com/wdc/framework/domain/config/WorkDir;
+	public final fun of ([Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;)Lbr/com/wdc/framework/domain/config/WorkDir;
+	public final fun withoutArg ([Ljava/lang/String;)Ljava/util/List;
+}
+
 public class br/com/wdc/framework/domain/criteria/ComparableCriterion : br/com/wdc/framework/domain/criteria/Criterion {
 	public fun <init> (Ljava/lang/Object;Ljava/lang/String;)V
 	public fun and ()Lbr/com/wdc/framework/domain/criteria/ComparableCriterion;

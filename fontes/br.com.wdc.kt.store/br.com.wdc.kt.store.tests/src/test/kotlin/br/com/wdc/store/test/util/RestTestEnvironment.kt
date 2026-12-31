@@ -115,10 +115,6 @@ class RestTestEnvironment(
 
         val basePath = Paths.get("work")
         StoreConfig.Internals.setWorkDir(basePath)
-        StoreConfig.Internals.setConfigDir(basePath.resolve("config"))
-        StoreConfig.Internals.setDataDir(basePath.resolve("data"))
-        StoreConfig.Internals.setLogDir(basePath.resolve("log"))
-        StoreConfig.Internals.setTmpDir(basePath.resolve("tmp"))
         ScheduledExecutor.BEAN.set(executor)
         StoreRepositoryBootstrap.initialize(ds, dialect = database.dialect, cleanUp = cleanUp)
         StoreRepositoryBootstrap.initializeSecurity(jwtSecret, executor, cleanUp = cleanUp)

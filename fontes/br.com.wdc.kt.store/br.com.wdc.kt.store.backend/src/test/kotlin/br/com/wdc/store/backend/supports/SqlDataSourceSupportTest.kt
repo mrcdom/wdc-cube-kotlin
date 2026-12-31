@@ -1,7 +1,7 @@
 package br.com.wdc.store.backend.supports
 
 import br.com.wdc.framework.commons.util.Defer
-import br.com.wdc.store.domain.config.AppConfig
+import br.com.wdc.framework.domain.config.AppConfig
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
 import java.nio.file.Path
 import java.sql.SQLException

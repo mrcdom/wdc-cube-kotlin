@@ -47,7 +47,7 @@ class RouteOrderTest {
         // a deployed remote client, so the API answers under its context as well
         val context = Files.createDirectories(workDir.resolve("deployment").resolve("remote-kotlin"))
         Files.writeString(context.resolve("index.html"), "<!doctype html><title>remote</title>")
-        StoreConfig.Internals.useWorkDir(workDir)
+        StoreConfig.Internals.setWorkDir(workDir)
         port = ServerSocket(0).use { it.localPort }
         server = JavalinApplication(StoreConfig.Internals.loadConfig(), port)
         server.start()

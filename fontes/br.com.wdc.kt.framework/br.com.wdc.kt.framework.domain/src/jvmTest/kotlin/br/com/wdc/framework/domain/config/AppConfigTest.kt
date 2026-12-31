@@ -1,6 +1,5 @@
-package br.com.wdc.store.test
+package br.com.wdc.framework.domain.config
 
-import br.com.wdc.store.domain.config.AppConfig
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals

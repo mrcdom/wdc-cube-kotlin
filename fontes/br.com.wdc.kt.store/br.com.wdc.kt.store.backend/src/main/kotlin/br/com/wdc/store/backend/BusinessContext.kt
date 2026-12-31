@@ -2,6 +2,7 @@ package br.com.wdc.store.backend
 
 import br.com.wdc.framework.api.security.CryptoProvider
 import br.com.wdc.framework.api.security.JceCryptoProvider
+import br.com.wdc.framework.auth.JwtSecretFile
 import br.com.wdc.framework.auth.JwtSecretRule
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor
@@ -17,7 +18,7 @@ import br.com.wdc.store.backend.cluster.StoreCluster
 import br.com.wdc.store.backend.observability.Observability
 import br.com.wdc.store.backend.supports.SqlDataSourceSupport
 import br.com.wdc.store.domain.StoreConfig
-import br.com.wdc.store.domain.config.AppConfig
+import br.com.wdc.framework.domain.config.AppConfig
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
 import br.com.wdc.framework.auth.AuthenticationServiceImpl
@@ -167,7 +168,7 @@ class BusinessContext(private val config: AppConfig) {
      * ([JwtSecretRule], the framework's sign-in's) — too short, or the example's text, and the backend does not start:
      * checked here before the mesh's keys are derived from it, and again by the sign-in's settings.
      *
-     * Without it, the backend uses the key of its work directory, `config/jwt.secret` ([JwtSecretFile.ofWorkDirectory]),
+     * Without it, the backend uses the key of its work directory, `config/jwt.secret` ([JwtSecretFile], the framework's),
      * made and written there on the first start without one: the sessions outlive a restart, and there is one way to
      * run, always secure. A key of one work directory is no other instance's, so `cluster.peers` needs the secret set.
      */
@@ -182,13 +183,7 @@ class BusinessContext(private val config: AppConfig) {
                 "key derived from it"
         }
         val configDir = checkNotNull(StoreConfig.configDir) { "Work directory not given" }
-        val (secret, made) = JwtSecretFile.ofWorkDirectory(configDir)
-        StoreConfig.Internals.setJwtSecret(secret)
-        if (made) {
-            LOG.warn("No security.jwt.secret: a new key was made and written to {}, which signs the sessions from now on", configDir.resolve(JwtSecretFile.FILE_NAME))
-        } else {
-            LOG.info("No security.jwt.secret: the sessions are signed with the work directory's key ({})", configDir.resolve(JwtSecretFile.FILE_NAME))
-        }
+        StoreConfig.Internals.setJwtSecret(JwtSecretFile.ofConfigFolder(configDir))
     }
 
     /**
