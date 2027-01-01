@@ -9,7 +9,7 @@ import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.BasePresentationTest
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test
 class StoreUndoProbeTest : BasePresentationTest() {
 
     @Test
-    fun everyNavigationOfAVisit_comesBackExactly() = runBlocking {
+    fun everyNavigationOfAVisit_comesBackExactly() = runTest {
         val probe = UndoProbe.install(app)
 
         LoginKeys(app).flip()

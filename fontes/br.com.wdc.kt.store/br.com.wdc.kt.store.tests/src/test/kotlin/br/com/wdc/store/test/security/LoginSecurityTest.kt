@@ -43,6 +43,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.extension.RegisterExtension
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap.authSettings
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap.STORE_DSL
@@ -229,18 +230,18 @@ class ScramLoginTest {
     private fun client() = Client()
 
     @Test
-    fun theUserSignsIn_andTheServerProvesItHoldsTheVerifier(): Unit = runBlocking {
+    fun theUserSignsIn_andTheServerProvesItHoldsTheVerifier() = runTest {
         val result = assertNotNull(client().login("jdoe", "jdoe"))
         assertTrue(result.serverSignature!!.isNotEmpty())
     }
 
     @Test
-    fun aWrongPassword_isRefused(): Unit = runBlocking {
+    fun aWrongPassword_isRefused() = runTest {
         assertNull(client().login("jdoe", "not-the-password"))
     }
 
     @Test
-    fun anUnknownUser_getsAChallengeLikeAKnownOne(): Unit = runBlocking {
+    fun anUnknownUser_getsAChallengeLikeAKnownOne() = runTest {
         val ghost = client().challenge("ghost")
         assertEquals(ghost.salt, client().challenge("ghost").salt, "the same made-up salt every time")
         assertEquals(ScramVerifier.DEFAULT_ITERATIONS, ghost.iterations)
@@ -250,7 +251,7 @@ class ScramLoginTest {
     }
 
     @Test
-    fun aNameWrittenAnotherWay_tellsNothingAboutWhoExists(): Unit = runBlocking {
+    fun aNameWrittenAnotherWay_tellsNothingAboutWhoExists() = runTest {
         // the made-up salt comes from the name exactly as the user is looked up by: were one normalised and not the
         // other, a space added would change the salt of a user that exists and not of one that does not (or the reverse)
         fun salt(name: String) = runBlocking { client().challenge(name).salt }
@@ -259,7 +260,7 @@ class ScramLoginTest {
     }
 
     @Test
-    fun aLoginTypedAnotherWay_isTheSameLogin_toTheChallenge(): Unit = runBlocking {
+    fun aLoginTypedAnotherWay_isTheSameLogin_toTheChallenge() = runTest {
         // asked of the service itself: the challenge action counts the requests of one address
         val server = AuthenticationService.BEAN.get()
         val jdoe = server.challenge("jdoe").salt
@@ -273,7 +274,7 @@ class ScramLoginTest {
     }
 
     @Test
-    fun aLoginTypedAnotherWay_signsInAsTheSameUser(): Unit = runBlocking {
+    fun aLoginTypedAnotherWay_signsInAsTheSameUser() = runTest {
         for (typed in listOf("Jdoe", " jdoe ", "JDOE")) {
             val result = assertNotNull(client().login(typed, "jdoe"), typed)
             assertTrue(result.serverSignature!!.isNotEmpty())
@@ -286,7 +287,7 @@ class ScramLoginTest {
     }
 
     @Test
-    fun aChallengeForALogin_isGoodForTheSameLoginTypedAnotherWay_andForNoOther(): Unit = runBlocking {
+    fun aChallengeForALogin_isGoodForTheSameLoginTypedAnotherWay_andForNoOther() = runTest {
         val server = AuthenticationService.BEAN.get()
         val scram = Scram(JceCryptoProvider())
 
@@ -347,7 +348,7 @@ class ScramLoginTest {
     }
 
     @Test
-    fun aNameTooLongToBeAnyUsers_getsAChallengeLikeAnyOther_andIsRefused(): Unit = runBlocking {
+    fun aNameTooLongToBeAnyUsers_getsAChallengeLikeAnyOther_andIsRefused() = runTest {
         // its key does not fit where a challenge keeps whom it is for: it failed there, unlike any other unknown name
         val name = "n".repeat(101)
         val challenge = client().challenge(name)
@@ -356,7 +357,7 @@ class ScramLoginTest {
     }
 
     @Test
-    fun aNonce_isForTheUserItWasMadeFor_andForOneAttempt(): Unit = runBlocking {
+    fun aNonce_isForTheUserItWasMadeFor_andForOneAttempt() = runTest {
         val auth = client()
         val jdoe = auth.challenge("jdoe")
         val jroesNonce = auth.challenge("jroe").nonce
@@ -373,7 +374,7 @@ class ScramLoginTest {
     }
 
     @Test
-    fun aChallengeAnsweredByOneInstance_isTakenByAnother_once(): Unit = runBlocking {
+    fun aChallengeAnsweredByOneInstance_isTakenByAnother_once() = runTest {
         // two backend instances on the same database: the nonce is there, not in one instance's memory
         val instanceA = AuthenticationService.BEAN.get()
         val instanceB = AuthenticationServiceImpl(authSettings("scram-login-secret-0123456789-0123", NeverScheduled))
@@ -396,7 +397,7 @@ class ScramLoginTest {
     }
 
     @Test
-    fun manyFailuresOnOneUser_makeItWait_evenWithTheRightPassword(): Unit = runBlocking {
+    fun manyFailuresOnOneUser_makeItWait_evenWithTheRightPassword() = runTest {
         repeat(6) { assertNull(client().login("jroe", "wrong-$it")) }
         val e = assertFailsWith<ApiException> { client().login("jroe", "jroe") }
         assertEquals(Api.Error.TOO_MANY_REQUESTS, e.error)
@@ -427,7 +428,7 @@ class InProcessLoginThrottleTest {
     }
 
     @Test
-    fun theSignIn_inTheServersProcess_isThrottledToo(): Unit = runBlocking {
+    fun theSignIn_inTheServersProcess_isThrottledToo() = runTest {
         CryptoProvider.BEAN.set(JceCryptoProvider())
         val previous = AuthenticationService.BEAN.getOrNull()
         AuthenticationService.BEAN.set(AuthenticationServiceImpl(authSettings("in-process-secret-0123456789-0123", NeverScheduled)))
@@ -447,7 +448,7 @@ class InProcessLoginThrottleTest {
     }
 
     @Test
-    fun aSignInServiceNotTheFrameworks_isRefusedBeforeASessionOpens(): Unit = runBlocking {
+    fun aSignInServiceNotTheFrameworks_isRefusedBeforeASessionOpens() = runTest {
         // who a session is for comes from the users of the framework's service: without it, no session is left behind
         CryptoProvider.BEAN.set(JceCryptoProvider())
         val previous = AuthenticationService.BEAN.get()
@@ -464,7 +465,7 @@ class InProcessLoginThrottleTest {
     }
 
     @Test
-    fun theSignIns_inTheServersProcess_countAgainstTheAddressOfTheClient(): Unit = runBlocking {
+    fun theSignIns_inTheServersProcess_countAgainstTheAddressOfTheClient() = runTest {
         CryptoProvider.BEAN.set(JceCryptoProvider())
         val previous = AuthenticationService.BEAN.getOrNull()
         val limitBefore = StoreConfig.authRequestsPerMinute

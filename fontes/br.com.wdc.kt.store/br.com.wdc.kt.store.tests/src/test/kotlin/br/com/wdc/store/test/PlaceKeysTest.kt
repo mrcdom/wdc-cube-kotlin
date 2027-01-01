@@ -17,7 +17,7 @@ import br.com.wdc.store.test.mock.viewimpl.PurchasesPanelViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.BasePresentationTest
 import java.io.File
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
@@ -104,7 +104,7 @@ class PlaceKeysTest : BasePresentationTest() {
     private fun home(): RestrictedViewMock = RestrictedViewMock.cast(app.getRootView()!!.contentView)
 
     @Test
-    fun anAddressWithoutAUsableId_redirectsToTheHome() = runBlocking {
+    fun anAddressWithoutAUsableId_redirectsToTheHome() = runTest {
         signIn()
         for (address in listOf("product?pr-id=abc", "product", "receipt?rc-id=-1", "receipt", "public")) {
             app.flip(address)
@@ -114,7 +114,7 @@ class PlaceKeysTest : BasePresentationTest() {
     }
 
     @Test
-    fun navigatingFromTheState_putsTheNewNamesInTheAddress() = runBlocking {
+    fun navigatingFromTheState_putsTheNewNamesInTheAddress() = runTest {
         signIn()
         ProductKeys(app).apply { productId = DBReset.FLASH_DRIVE_2GB_ID }.flip()
         val productView = ProductViewMock.cast(home().contentView)
@@ -126,7 +126,7 @@ class PlaceKeysTest : BasePresentationTest() {
     }
 
     @Test
-    fun thePurchasesPage_isInTheAddress_andComesBackFromIt() = runBlocking {
+    fun thePurchasesPage_isInTheAddress_andComesBackFromIt() = runTest {
         signIn()
         // the address brings page 1 before the panel knows its capacity: the first capacity keeps it
         app.flip("home?hm-page=2")

@@ -17,7 +17,7 @@ import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
 import br.com.wdc.store.test.mock.viewimpl.ReceiptViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.BasePresentationTest
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
@@ -64,20 +64,20 @@ class OwnerSlotTest : BasePresentationTest() {
     }
 
     @Test
-    fun login_followsTheSlotOfferedNow() = runBlocking {
+    fun login_followsTheSlotOfferedNow() = runTest {
         LoginKeys(app).flip()
         val loginView = LoginViewMock.cast(app.getRootView()!!.contentView)
         assertSame(loginView.scope, reapplyWithANewSlot(loginView.scope))
     }
 
     @Test
-    fun home_followsTheSlotOfferedNow() = runBlocking {
+    fun home_followsTheSlotOfferedNow() = runTest {
         val home = gotoRestricted()
         assertSame(home.scope, reapplyWithANewSlot(home.scope))
     }
 
     @Test
-    fun product_followsTheSlotOfferedNow() = runBlocking {
+    fun product_followsTheSlotOfferedNow() = runTest {
         val home = gotoRestricted()
         home.getProductsPanelScope().onOpenProduct(DBReset.FLASH_DRIVE_2GB_ID)
         val productView = ProductViewMock.cast(RestrictedViewMock.cast(app.getRootView()!!.contentView).contentView)
@@ -86,7 +86,7 @@ class OwnerSlotTest : BasePresentationTest() {
     }
 
     @Test
-    fun cart_followsTheSlotOfferedNow() = runBlocking {
+    fun cart_followsTheSlotOfferedNow() = runTest {
         gotoRestricted()
         CartKeys(app).flip()
         val cartView = CartViewMock.cast(RestrictedViewMock.cast(app.getRootView()!!.contentView).contentView)
@@ -94,7 +94,7 @@ class OwnerSlotTest : BasePresentationTest() {
     }
 
     @Test
-    fun receipt_followsTheSlotOfferedNow() = runBlocking {
+    fun receipt_followsTheSlotOfferedNow() = runTest {
         val home = gotoRestricted()
         home.getPurchasesPanelScope().onOpenReceipt(DBReset.ADMIN_SECOND_PURCHASE_ID)
         val receiptView = ReceiptViewMock.cast(RestrictedViewMock.cast(app.getRootView()!!.contentView).contentView)
@@ -103,7 +103,7 @@ class OwnerSlotTest : BasePresentationTest() {
     }
 
     @Test
-    fun aNavigationThatOffersNoSlot_failsNamingThePlace() = runBlocking {
+    fun aNavigationThatOffersNoSlot_failsNamingThePlace() = runTest {
         LoginKeys(app).flip()
         val loginView = LoginViewMock.cast(app.getRootView()!!.contentView)
         assertEquals("login: no slot was offered by its parent", reapplyWithoutASlot(loginView.scope))

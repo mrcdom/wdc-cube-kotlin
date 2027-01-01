@@ -11,6 +11,7 @@ import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -61,7 +62,7 @@ class SecuredLoginTest {
     }
 
     @Test
-    fun repositoriesInsideTheServer_areNotRestricted_theApiIs() = runBlocking {
+    fun repositoriesInsideTheServer_areNotRestricted_theApiIs() = runTest {
         // Inside the server, the caller of the repository is the presentation, and it is the one that asks only for
         // what belongs to the user. Access control lives at the HTTP boundary (see the SecuredRest* tests).
         login("jdoe")

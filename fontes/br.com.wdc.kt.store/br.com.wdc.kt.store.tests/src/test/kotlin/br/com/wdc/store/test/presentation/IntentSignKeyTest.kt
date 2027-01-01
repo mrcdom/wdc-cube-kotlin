@@ -13,6 +13,7 @@ import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -54,7 +55,7 @@ class IntentSignKeyTest {
     }
 
     @Test
-    fun aClientThatSignsItsAddresses_readsItsUsersKey_afterTheSignIn_andForgetsItOnTheWayOut(): Unit = runBlocking {
+    fun aClientThatSignsItsAddresses_readsItsUsersKey_afterTheSignIn_andForgetsItOnTheWayOut() = runTest {
         val app = newApp(signsItsAddresses = true)
 
         signIn(app)
@@ -67,7 +68,7 @@ class IntentSignKeyTest {
     }
 
     @Test
-    fun aClientThatSignsNone_readsNoKey(): Unit = runBlocking {
+    fun aClientThatSignsNone_readsNoKey() = runTest {
         val app = newApp(signsItsAddresses = false)
 
         signIn(app)
@@ -76,7 +77,7 @@ class IntentSignKeyTest {
     }
 
     @Test
-    fun theKey_isOnlyForASignedInCaller(): Unit = runBlocking {
+    fun theKey_isOnlyForASignedInCaller() = runTest {
         val anonymous = LocalActionRunner(StoreApiImpls.REGISTRY.get()!!.invoker())
 
         val e = assertThrows<ApiException> { runBlocking { anonymous.run(IntentKeyQuery()) } }

@@ -2,6 +2,7 @@ package br.com.wdc.store.test.repository
 
 import br.com.wdc.store.domain.purchase.PurchaseCriteria
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.purchase.Purchase
@@ -38,13 +39,13 @@ abstract class AbstractPurchaseRepositoryTest {
     // :: fetch
 
     @Test
-    fun fetchAll_returnsSeededPurchases() = runBlocking {
+    fun fetchAll_returnsSeededPurchases() = runTest {
         val purchases = repo().fetch(PurchaseCriteria())
         assertEquals(2, purchases.size)
     }
 
     @Test
-    fun fetchById_returnsCorrectPurchase() = runBlocking {
+    fun fetchById_returnsCorrectPurchase() = runTest {
         val purchase = repo().fetchById(DBReset.ADMIN_FIRST_PURCHASE_ID, purchaseProjectionWithUser())
         assertNotNull(purchase)
         assertNotNull(purchase!!.buyDate)
@@ -53,13 +54,13 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun fetchById_nonExistent_returnsNull() = runBlocking {
+    fun fetchById_nonExistent_returnsNull() = runTest {
         val purchase = repo().fetchById(Long.MAX_VALUE, null)
         assertNull(purchase)
     }
 
     @Test
-    fun fetchWithProjection_onlyRequestedFields() = runBlocking {
+    fun fetchWithProjection_onlyRequestedFields() = runTest {
         val projection = Purchase()
         projection.id = PV.i64
         projection.buyDate = PV.instant
@@ -71,7 +72,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun fetchByUserId() = runBlocking {
+    fun fetchByUserId() = runTest {
         val criteria = PurchaseCriteria()
             .withUserId(DBReset.ADMIN_ID)
             .withProjection(purchaseProjectionWithUser())
@@ -83,20 +84,20 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun fetchByUserId_noResults() = runBlocking {
+    fun fetchByUserId_noResults() = runTest {
         val purchases = repo().fetch(PurchaseCriteria().withUserId(DBReset.JOHN_DOE_ID))
         assertTrue(purchases.isEmpty())
     }
 
     @Test
-    fun fetchByPurchaseId() = runBlocking {
+    fun fetchByPurchaseId() = runTest {
         val purchases = repo().fetch(PurchaseCriteria().withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID))
         assertEquals(1, purchases.size)
         assertEquals(DBReset.ADMIN_SECOND_PURCHASE_ID, purchases[0].id)
     }
 
     @Test
-    fun fetchWithOffsetAndLimit() = runBlocking {
+    fun fetchWithOffsetAndLimit() = runTest {
         val purchases = repo().fetch(
             PurchaseCriteria()
                 .withOrderBy(PurchaseCriteria.OrderBy.OLDEST_FIRST),
@@ -106,7 +107,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun fetchWithOrderAscending() = runBlocking {
+    fun fetchWithOrderAscending() = runTest {
         val purchases = repo().fetch(
             PurchaseCriteria()
                 .withOrderBy(PurchaseCriteria.OrderBy.OLDEST_FIRST)
@@ -116,7 +117,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun fetchWithOrderDescending() = runBlocking {
+    fun fetchWithOrderDescending() = runTest {
         val purchases = repo().fetch(
             PurchaseCriteria()
                 .withOrderBy(PurchaseCriteria.OrderBy.NEWEST_FIRST)
@@ -128,19 +129,19 @@ abstract class AbstractPurchaseRepositoryTest {
     // :: count
 
     @Test
-    fun countAll_returnsTwo() = runBlocking {
+    fun countAll_returnsTwo() = runTest {
         val count = repo().count(PurchaseCriteria())
         assertEquals(2, count)
     }
 
     @Test
-    fun countByUserId() = runBlocking {
+    fun countByUserId() = runTest {
         val count = repo().count(PurchaseCriteria().withUserId(DBReset.ADMIN_ID))
         assertEquals(2, count)
     }
 
     @Test
-    fun countNonExistent_returnsZero() = runBlocking {
+    fun countNonExistent_returnsZero() = runTest {
         val count = repo().count(PurchaseCriteria().withPurchaseId(Long.MAX_VALUE))
         assertEquals(0, count)
     }
@@ -148,7 +149,7 @@ abstract class AbstractPurchaseRepositoryTest {
     // :: insert
 
     @Test
-    fun insert_newPurchase() = runBlocking {
+    fun insert_newPurchase() = runTest {
         val purchase = Purchase()
         purchase.buyDate = Clock.System.now()
         purchase.user = User()
@@ -164,7 +165,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun insert_withoutADate_givesBackTheInstantTheColumnKeeps() = runBlocking {
+    fun insert_withoutADate_givesBackTheInstantTheColumnKeeps() = runTest {
         val purchase = Purchase()
         purchase.user = User()
         purchase.user!!.id = DBReset.JOHN_DOE_ID
@@ -176,7 +177,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun insert_ofAnInstantFinerThanTheColumn_givesItBackCutToTheMicrosecond() = runBlocking {
+    fun insert_ofAnInstantFinerThanTheColumn_givesItBackCutToTheMicrosecond() = runTest {
         val purchase = Purchase()
         purchase.user = User()
         purchase.user!!.id = DBReset.JOHN_DOE_ID
@@ -188,7 +189,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun insertForCheckout_withoutADate_givesBackTheInstantTheColumnKeeps() = runBlocking {
+    fun insertForCheckout_withoutADate_givesBackTheInstantTheColumnKeeps() = runTest {
         val purchase = Purchase()
         purchase.user = User()
         purchase.user!!.id = DBReset.JOHN_DOE_ID
@@ -200,7 +201,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun insertForCheckout_ofAnInstantFinerThanTheColumn_givesItBackCutToTheMicrosecond() = runBlocking {
+    fun insertForCheckout_ofAnInstantFinerThanTheColumn_givesItBackCutToTheMicrosecond() = runTest {
         val purchase = Purchase()
         purchase.user = User()
         purchase.user!!.id = DBReset.JOHN_DOE_ID
@@ -214,7 +215,7 @@ abstract class AbstractPurchaseRepositoryTest {
     // :: update
 
     @Test
-    fun update_existingPurchase() = runBlocking {
+    fun update_existingPurchase() = runTest {
         val prj = purchaseProjectionWithUser()
         val original = repo().fetchById(DBReset.ADMIN_FIRST_PURCHASE_ID, prj)
         assertNotNull(original)
@@ -235,7 +236,7 @@ abstract class AbstractPurchaseRepositoryTest {
     // :: insertOrUpdate
 
     @Test
-    fun insertOrUpdate_insertsWhenNew() = runBlocking {
+    fun insertOrUpdate_insertsWhenNew() = runTest {
         val purchase = Purchase()
         purchase.buyDate = Clock.System.now()
         purchase.user = User()
@@ -251,7 +252,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun insertOrUpdate_updatesWhenExisting() = runBlocking {
+    fun insertOrUpdate_updatesWhenExisting() = runTest {
         val purchase = Purchase()
         purchase.id = DBReset.ADMIN_FIRST_PURCHASE_ID
         purchase.buyDate = Clock.System.now()
@@ -269,7 +270,7 @@ abstract class AbstractPurchaseRepositoryTest {
     // :: delete
 
     @Test
-    fun deleteByPurchaseId_removesItsItemsFirst() = runBlocking {
+    fun deleteByPurchaseId_removesItsItemsFirst() = runTest {
         val deleted = repo().delete(PurchaseCriteria().withPurchaseId(DBReset.ADMIN_FIRST_PURCHASE_ID))
         assertEquals(1, deleted)
         assertEquals(1, repo().count(PurchaseCriteria()))
@@ -277,7 +278,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun deleteByUserId() = runBlocking {
+    fun deleteByUserId() = runTest {
         val deleted = repo().delete(PurchaseCriteria().withUserId(DBReset.ADMIN_ID))
         assertEquals(2, deleted)
         assertEquals(0, repo().count(PurchaseCriteria()))
@@ -285,7 +286,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun deleteByProductId_resolvesThePurchasesBeforeRemovingTheItems() = runBlocking {
+    fun deleteByProductId_resolvesThePurchasesBeforeRemovingTheItems() = runTest {
         val deleted = repo().delete(PurchaseCriteria().withProductId(DBReset.THREAD_SEAL_TAPE_ID))
         assertEquals(1, deleted)
         assertEquals(listOf<Long?>(DBReset.ADMIN_FIRST_PURCHASE_ID), repo().fetch(PurchaseCriteria()).map { it.id })
@@ -294,7 +295,7 @@ abstract class AbstractPurchaseRepositoryTest {
 
     /** More purchases than one statement names (1000 a part): they all go, in parts. */
     @Test
-    fun deleteOfManyPurchases_takesThemAll() = runBlocking {
+    fun deleteOfManyPurchases_takesThemAll() = runTest {
         val many = 1_005
         repeat(many) {
             val purchase = Purchase()
@@ -308,13 +309,13 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun deleteNonExistent_returnsZero() = runBlocking {
+    fun deleteNonExistent_returnsZero() = runTest {
         val deleted = repo().delete(PurchaseCriteria().withPurchaseId(Long.MAX_VALUE))
         assertEquals(0, deleted)
     }
 
     @Test
-    fun delete_withEmptyCriteria_isRefused_andDeletesNothing() = runBlocking {
+    fun delete_withEmptyCriteria_isRefused_andDeletesNothing() = runTest {
         assertThrows(BusinessException::class.java) {
             runBlocking { repo().delete(PurchaseCriteria()) }
         }
@@ -323,7 +324,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun update_withoutId_isRefused() = runBlocking<Unit> {
+    fun update_withoutId_isRefused() = runTest {
         assertThrows(BusinessException::class.java) {
             runBlocking { repo().update(Purchase().apply { buyDate = Clock.System.now() }) }
         }
@@ -332,7 +333,7 @@ abstract class AbstractPurchaseRepositoryTest {
     // :: The purchase date
 
     @Test
-    fun buyDate_isTheSameInstantOnTheWayInAndOut() = runBlocking {
+    fun buyDate_isTheSameInstantOnTheWayInAndOut() = runTest {
         // the seed writes 2010-01-01 14:30 and 2011-04-03 09:15, in UTC
         val seeded = repo().fetchById(DBReset.ADMIN_FIRST_PURCHASE_ID)!!
         assertEquals(Instant.parse("2010-01-01T14:30:00Z"), seeded.buyDate)
@@ -344,7 +345,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun criteria_buyDate() = runBlocking {
+    fun criteria_buyDate() = runTest {
         val first = DBReset.ADMIN_FIRST_PURCHASE_ID
         val second = DBReset.ADMIN_SECOND_PURCHASE_ID
         fun byId() = PurchaseCriteria().withOrderBy(PurchaseCriteria.OrderBy.OLDEST_FIRST)
@@ -368,7 +369,7 @@ abstract class AbstractPurchaseRepositoryTest {
     // :: Expressive criteria and ordering
 
     @Test
-    fun criteria_productId_reachesThePurchaseThroughItsItems() = runBlocking {
+    fun criteria_productId_reachesThePurchaseThroughItsItems() = runTest {
         val first = DBReset.ADMIN_FIRST_PURCHASE_ID
         val second = DBReset.ADMIN_SECOND_PURCHASE_ID
         fun byId() = PurchaseCriteria().withOrderBy(PurchaseCriteria.OrderBy.OLDEST_FIRST)
@@ -386,7 +387,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun criteria_or_withinAField() = runBlocking {
+    fun criteria_or_withinAField() = runTest {
         val both = PurchaseCriteria()
             .withOrderBy(PurchaseCriteria.OrderBy.OLDEST_FIRST)
             .withPurchaseId { it.or().eq(DBReset.ADMIN_FIRST_PURCHASE_ID) }
@@ -395,7 +396,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun orderBy_purchaseDate() = runBlocking {
+    fun orderBy_purchaseDate() = runTest {
         val first = DBReset.ADMIN_FIRST_PURCHASE_ID
         val second = DBReset.ADMIN_SECOND_PURCHASE_ID
         assertEquals(listOf<Long?>(second, first), ids(PurchaseCriteria().withOrderBy(PurchaseCriteria.OrderBy.MOST_RECENT_PURCHASE_FIRST)))
@@ -403,7 +404,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun fetchPage_reportsTheTotalAndThePages() = runBlocking {
+    fun fetchPage_reportsTheTotalAndThePages() = runTest {
         val criteria = PurchaseCriteria().withOrderBy(PurchaseCriteria.OrderBy.OLDEST_FIRST)
         val page = repo().fetchPage(criteria, 1, 1)
         assertEquals(listOf<Long?>(DBReset.ADMIN_SECOND_PURCHASE_ID), page.items.map { it.id })
@@ -413,7 +414,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun fetchPage_pastTheLastPage_isTheLast() = runBlocking {
+    fun fetchPage_pastTheLastPage_isTheLast() = runTest {
         // two purchases, one a page: the page after the second is the second
         val criteria = PurchaseCriteria().withOrderBy(PurchaseCriteria.OrderBy.OLDEST_FIRST)
         val page = repo().fetchPage(criteria, 5, 1)
@@ -428,7 +429,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun fetchPage_ofAnEmptyList_isTheFirst() = runBlocking {
+    fun fetchPage_ofAnEmptyList_isTheFirst() = runTest {
         val page = repo().fetchPage(PurchaseCriteria().withUserId(-1L), 3, 10)
         assertEquals(0, page.page)
         assertTrue(page.items.isEmpty())
@@ -438,7 +439,7 @@ abstract class AbstractPurchaseRepositoryTest {
     // :: Purchase items
 
     @Test
-    fun insert_cascadesTheItems() = runBlocking {
+    fun insert_cascadesTheItems() = runTest {
         val purchase = Purchase().apply {
             buyDate = Clock.System.now()
             user = User().apply { id = DBReset.JOHN_DOE_ID }
@@ -462,7 +463,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun fetchWithItems_andTheirProducts() = runBlocking {
+    fun fetchWithItems_andTheirProducts() = runTest {
         val projection = Purchase().apply {
             id = PV.i64
             user = User().apply { id = PV.i64; name = PV.str }
@@ -480,7 +481,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun fetchWithProjectionList_filterItemsByCriteria() = runBlocking {
+    fun fetchWithProjectionList_filterItemsByCriteria() = runTest {
 
         val itemPrj = PurchaseItem()
         itemPrj.id = PV.i64
@@ -503,7 +504,7 @@ abstract class AbstractPurchaseRepositoryTest {
     }
 
     @Test
-    fun fetchWithProjectionList_ordersAndSlicesTheItems() = runBlocking {
+    fun fetchWithProjectionList_ordersAndSlicesTheItems() = runTest {
         fun itemPrj() = PurchaseItem().apply { id = PV.i64; price = PV.f64 }
         fun itemsOf(items: List<PurchaseItem>): List<Double?> {
             val projection = Purchase().apply { id = PV.i64; this.items = items }
@@ -523,97 +524,91 @@ abstract class AbstractPurchaseRepositoryTest {
     // :: The items of a purchase are asked as a slice
 
     @Test
-    fun theItemsOfAPurchase_areAskedWithALimit_andReadPageByPage() {
-        runBlocking {
-            val count = RowCap.MAX_ROWS + 1
-            val purchase = Purchase().apply {
-                user = User().apply { id = DBReset.JOHN_DOE_ID }
-                items = MutableList(count) { PurchaseItem().apply { product = Product().apply { id = DBReset.THREAD_SEAL_TAPE_ID }; amount = 1 } }
-            }
-            assertTrue(repo().insert(purchase))
-            assertEquals(count, purchaseItemRepo().count(PurchaseItemCriteria().withPurchaseId(purchase.id)))
-            fun itemPrj() = PurchaseItem().apply { id = PV.i64 }
-
-            // without a limit: refused by the repository, whatever the number of items — nothing bounds it
-            assertFailsWith<InvalidRequestException> {
-                repo().fetchById(purchase.id!!, Purchase().apply { id = PV.i64; items = listOf(itemPrj()) })
-            }
-            assertFailsWith<InvalidRequestException> {
-                repo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ID, Purchase().apply { id = PV.i64; items = PV.singletonList(itemPrj(), null) })
-            }
-            assertFailsWith<InvalidRequestException> {
-                repo().fetch(PurchaseCriteria().withProjection(Purchase().apply { id = PV.i64; items = listOf(itemPrj()) }))
-            }
-
-            // sliced, the items are read page by page
-            val oldestFirst = PurchaseItemCriteria().withOrderBy(PurchaseItemCriteria.OrderBy.OLDEST_FIRST)
-            val first = repo().fetchById(
-                id = purchase.id!!,
-                projection = Purchase().apply { id = PV.i64; items = PV.singletonList(itemPrj(), oldestFirst, limit = RowCap.MAX_ROWS) },
-            )!!
-            assertEquals(RowCap.MAX_ROWS, first.items!!.size)
-            val rest = repo().fetchById(
-                id = purchase.id!!,
-                projection = Purchase().apply {
-                    id = PV.i64
-                    items = PV.singletonList(itemPrj(), oldestFirst, limit = RowCap.MAX_ROWS, offset = RowCap.MAX_ROWS)
-                },
-            )!!
-            assertEquals(1, rest.items!!.size)
-            assertFalse(rest.items!![0].id in first.items!!.map { it.id })
-
-            // a small purchase is read whole by a slice that holds it
-            val seeded = repo().fetchById(
-                id = DBReset.ADMIN_SECOND_PURCHASE_ID,
-                projection = Purchase().apply { id = PV.i64; items = PV.singletonList(itemPrj(), null, limit = PurchaseRepository.MAX_ITEMS) },
-            )!!
-            assertEquals(2, seeded.items!!.size)
+    fun theItemsOfAPurchase_areAskedWithALimit_andReadPageByPage() = runTest {
+        val count = RowCap.MAX_ROWS + 1
+        val purchase = Purchase().apply {
+            user = User().apply { id = DBReset.JOHN_DOE_ID }
+            items = MutableList(count) { PurchaseItem().apply { product = Product().apply { id = DBReset.THREAD_SEAL_TAPE_ID }; amount = 1 } }
         }
-    }
+        assertTrue(repo().insert(purchase))
+        assertEquals(count, purchaseItemRepo().count(PurchaseItemCriteria().withPurchaseId(purchase.id)))
+        fun itemPrj() = PurchaseItem().apply { id = PV.i64 }
 
-    @Test
-    fun anItemsPurchase_doesNotBringItsItems_theRepositoryOfItemsRefusesIt() {
-        runBlocking {
-            // every item would bring all the items of its purchase: the repository of items knows the way back
-            val itemWithItsPurchasesItems = PurchaseItem().apply {
+        // without a limit: refused by the repository, whatever the number of items — nothing bounds it
+        assertFailsWith<InvalidRequestException> {
+            repo().fetchById(purchase.id!!, Purchase().apply { id = PV.i64; items = listOf(itemPrj()) })
+        }
+        assertFailsWith<InvalidRequestException> {
+            repo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ID, Purchase().apply { id = PV.i64; items = PV.singletonList(itemPrj(), null) })
+        }
+        assertFailsWith<InvalidRequestException> {
+            repo().fetch(PurchaseCriteria().withProjection(Purchase().apply { id = PV.i64; items = listOf(itemPrj()) }))
+        }
+
+        // sliced, the items are read page by page
+        val oldestFirst = PurchaseItemCriteria().withOrderBy(PurchaseItemCriteria.OrderBy.OLDEST_FIRST)
+        val first = repo().fetchById(
+            id = purchase.id!!,
+            projection = Purchase().apply { id = PV.i64; items = PV.singletonList(itemPrj(), oldestFirst, limit = RowCap.MAX_ROWS) },
+        )!!
+        assertEquals(RowCap.MAX_ROWS, first.items!!.size)
+        val rest = repo().fetchById(
+            id = purchase.id!!,
+            projection = Purchase().apply {
                 id = PV.i64
-                purchase = Purchase().apply { id = PV.i64; buyDate = PV.instant; items = listOf(PurchaseItem().apply { id = PV.i64 }) }
-            }
-            assertFailsWith<InvalidRequestException> {
-                purchaseItemRepo().fetch(PurchaseItemCriteria().withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID).withProjection(itemWithItsPurchasesItems))
-            }
-            assertFailsWith<InvalidRequestException> {
-                purchaseItemRepo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ITEM0_ID, itemWithItsPurchasesItems)
-            }
+                items = PV.singletonList(itemPrj(), oldestFirst, limit = RowCap.MAX_ROWS, offset = RowCap.MAX_ROWS)
+            },
+        )!!
+        assertEquals(1, rest.items!!.size)
+        assertFalse(rest.items!![0].id in first.items!!.map { it.id })
 
-            // the item's purchase, without its items, is read
-            val items = purchaseItemRepo().fetch(
-                PurchaseItemCriteria().withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID).withProjection(
-                    PurchaseItem().apply { id = PV.i64; this.purchase = Purchase().apply { id = PV.i64; buyDate = PV.instant } },
-                ),
-            )
-            assertEquals(2, items.size)
-            assertTrue(items.all { it.purchase!!.buyDate != null })
-        }
+        // a small purchase is read whole by a slice that holds it
+        val seeded = repo().fetchById(
+            id = DBReset.ADMIN_SECOND_PURCHASE_ID,
+            projection = Purchase().apply { id = PV.i64; items = PV.singletonList(itemPrj(), null, limit = PurchaseRepository.MAX_ITEMS) },
+        )!!
+        assertEquals(2, seeded.items!!.size)
     }
 
     @Test
-    fun insert_leavesTheDateAsTheRowKeepsIt() {
-        runBlocking {
-            // more precise than the column: the bean says what a read of the row says, not what was sent
-            val purchase = Purchase().apply {
-                buyDate = Instant.parse("2024-07-15T21:45:10.123456789Z")
-                user = User().apply { id = DBReset.JOHN_DOE_ID }
-            }
-            assertTrue(repo().insert(purchase))
-            assertEquals(repo().fetchById(purchase.id!!)!!.buyDate, purchase.buyDate)
+    fun anItemsPurchase_doesNotBringItsItems_theRepositoryOfItemsRefusesIt() = runTest {
+        // every item would bring all the items of its purchase: the repository of items knows the way back
+        val itemWithItsPurchasesItems = PurchaseItem().apply {
+            id = PV.i64
+            purchase = Purchase().apply { id = PV.i64; buyDate = PV.instant; items = listOf(PurchaseItem().apply { id = PV.i64 }) }
         }
+        assertFailsWith<InvalidRequestException> {
+            purchaseItemRepo().fetch(PurchaseItemCriteria().withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID).withProjection(itemWithItsPurchasesItems))
+        }
+        assertFailsWith<InvalidRequestException> {
+            purchaseItemRepo().fetchById(DBReset.ADMIN_SECOND_PURCHASE_ITEM0_ID, itemWithItsPurchasesItems)
+        }
+
+        // the item's purchase, without its items, is read
+        val items = purchaseItemRepo().fetch(
+            PurchaseItemCriteria().withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID).withProjection(
+                PurchaseItem().apply { id = PV.i64; this.purchase = Purchase().apply { id = PV.i64; buyDate = PV.instant } },
+            ),
+        )
+        assertEquals(2, items.size)
+        assertTrue(items.all { it.purchase!!.buyDate != null })
+    }
+
+    @Test
+    fun insert_leavesTheDateAsTheRowKeepsIt() = runTest {
+        // more precise than the column: the bean says what a read of the row says, not what was sent
+        val purchase = Purchase().apply {
+            buyDate = Instant.parse("2024-07-15T21:45:10.123456789Z")
+            user = User().apply { id = DBReset.JOHN_DOE_ID }
+        }
+        assertTrue(repo().insert(purchase))
+        assertEquals(repo().fetchById(purchase.id!!)!!.buyDate, purchase.buyDate)
     }
 
     private suspend fun ids(criteria: PurchaseCriteria): List<Long?> = repo().fetch(criteria).map { it.id }
 
     @Test
-    fun deleteWithOnlyAGroupThatFiltersNothing_isRefused() = runBlocking {
+    fun deleteWithOnlyAGroupThatFiltersNothing_isRefused() = runTest {
         // an alternative group is no criterion of the purchase: alone, and empty, it would be "no filter at all"
         assertThrows(BusinessException::class.java) {
             runBlocking { repo().delete(PurchaseCriteria().withAnyOf(listOf(PurchaseCriteria()))) }

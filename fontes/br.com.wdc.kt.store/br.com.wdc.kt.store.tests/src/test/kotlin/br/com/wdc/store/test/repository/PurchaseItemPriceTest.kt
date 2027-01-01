@@ -11,6 +11,7 @@ import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlin.time.Clock
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -39,7 +40,7 @@ class PurchaseItemPriceTest {
     }
 
     @Test
-    fun purchaseInsertedInProcess_takesTheProductsPrices_notTheOnesSent() = runBlocking {
+    fun purchaseInsertedInProcess_takesTheProductsPrices_notTheOnesSent() = runTest {
         val purchase = Purchase().apply {
             buyDate = Clock.System.now()
             user = User().apply { id = DBReset.JOHN_DOE_ID }
@@ -51,7 +52,7 @@ class PurchaseItemPriceTest {
     }
 
     @Test
-    fun anItemOfAProductThatDoesNotExist_isRefused() = runBlocking {
+    fun anItemOfAProductThatDoesNotExist_isRefused() = runTest {
         val purchase = Purchase().apply {
             buyDate = Clock.System.now()
             user = User().apply { id = DBReset.JOHN_DOE_ID }
@@ -60,6 +61,5 @@ class PurchaseItemPriceTest {
         // the price's subquery finds no product, and the row is refused as a required field with no value (the
         // actions refuse such an item before, with PRODUCT_NOT_FOUND)
         assertThrows(BusinessException::class.java) { runBlocking { env.purchaseRepo.insert(purchase) } }
-        Unit
     }
 }

@@ -14,9 +14,10 @@ import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.fail
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.extension.RegisterExtension
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap.authSettings
+import br.com.wdc.store.test.util.inRealTime
 
 /**
  * Two backend instances on the same database, with no mesh between them: a session ended on one is still accepted by
@@ -46,7 +47,7 @@ class SessionEventsTest {
     }
 
     @Test
-    fun withoutEvents_anotherInstanceKeepsAcceptingIt(): Unit = runBlocking {
+    fun withoutEvents_anotherInstanceKeepsAcceptingIt() = runTest {
         // why the events exist: with none, B keeps the session in memory after A ended it
         val instanceA = AuthenticationService.BEAN.get()
         val instanceB = AuthenticationServiceImpl(authSettings(SECRET, NeverScheduled).withEvents(SessionEvents.NONE))
@@ -54,7 +55,7 @@ class SessionEventsTest {
         assertNotNull(instanceB.resolveToken(session.accessToken))
 
         instanceA.logout(session.refreshToken)
-        delay(1_000)
+        inRealTime { delay(1_000) }
 
         assertNotNull(instanceB.resolveToken(session.accessToken), "kept from memory: the gap the events close")
     }

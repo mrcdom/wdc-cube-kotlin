@@ -12,6 +12,7 @@ import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.scripts.sgbd.DBReset
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import kotlin.test.assertFailsWith
@@ -40,13 +41,13 @@ abstract class AbstractProductRepositoryTest {
     // :: fetch
 
     @Test
-    fun fetchAll_returnsFourProducts() = runBlocking {
+    fun fetchAll_returnsFourProducts() = runTest {
         val products = repo().fetch(ProductCriteria())
         assertEquals(4, products.size)
     }
 
     @Test
-    fun fetch_defaultProjection_bringsEverythingButTheImage() = runBlocking {
+    fun fetch_defaultProjection_bringsEverythingButTheImage() = runTest {
         val product = repo().fetch(ProductCriteria().withProductId(coffeeMaker)).single()
         assertEquals(coffeeMaker, product.id)
         assertEquals("Italian Design Coffee Maker", product.name)
@@ -56,7 +57,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun fetchById_returnsCorrectProduct() = runBlocking {
+    fun fetchById_returnsCorrectProduct() = runTest {
         val product = repo().fetchById(coffeeMaker, null)
         assertNotNull(product)
         assertNotNull(product!!.name)
@@ -64,12 +65,12 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun fetchById_nonExistent_returnsNull() = runBlocking {
+    fun fetchById_nonExistent_returnsNull() = runTest {
         assertNull(repo().fetchById(Long.MAX_VALUE, null))
     }
 
     @Test
-    fun fetchWithProjection_onlyRequestedFields() = runBlocking {
+    fun fetchWithProjection_onlyRequestedFields() = runTest {
         val projection = Product().apply { id = PV.i64; name = PV.str }
 
         val product = repo().fetchById(flashDrive, projection)
@@ -81,21 +82,21 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun fetchWithProjection_withoutId_stillBringsTheId() = runBlocking {
+    fun fetchWithProjection_withoutId_stillBringsTheId() = runTest {
         val product = repo().fetch(ProductCriteria().withProductId(ball).withProjection(Product().apply { name = PV.str })).single()
         assertEquals(ball, product.id)
         assertEquals("Wilson Ball", product.name)
     }
 
     @Test
-    fun fetchByCriteria_productId() = runBlocking {
+    fun fetchByCriteria_productId() = runTest {
         val products = repo().fetch(ProductCriteria().withProductId(ball))
         assertEquals(1, products.size)
         assertEquals(ball, products[0].id)
     }
 
     @Test
-    fun fetchWithOffsetAndLimit() = runBlocking {
+    fun fetchWithOffsetAndLimit() = runTest {
         assertEquals(listOf<Long?>(coffeeMaker, ball), ids(byIdAsc(), limit = 2))
         assertEquals(listOf<Long?>(ball, tape), ids(byIdAsc(), offset = 1, limit = 2))
         assertEquals(listOf<Long?>(tape, flashDrive), ids(byIdAsc(), offset = 2))
@@ -103,7 +104,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun fetchPage_bringsTheSliceAndTheTotals() = runBlocking {
+    fun fetchPage_bringsTheSliceAndTheTotals() = runTest {
         val page = repo().fetchPage(byIdAsc(), page = 1, pageSize = 3)
         assertEquals(listOf<Long?>(flashDrive), page.items.map { it.id })
         assertEquals(1, page.page)
@@ -115,7 +116,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun fetchPage_countsOnlyWhatTheCriteriaSelects() = runBlocking {
+    fun fetchPage_countsOnlyWhatTheCriteriaSelects() = runTest {
         val cheap = ProductCriteria().withPrice { it.lt(50.0) }.withOrderBy(OrderBy.OLDEST_FIRST)
         val page = repo().fetchPage(cheap, page = 0, pageSize = 2)
         assertEquals(listOf<Long?>(ball, tape), page.items.map { it.id })
@@ -126,7 +127,7 @@ abstract class AbstractProductRepositoryTest {
     // :: orderings
 
     @Test
-    fun orderBy_everyConstant() = runBlocking {
+    fun orderBy_everyConstant() = runTest {
         assertEquals(listOf<Long?>(coffeeMaker, ball, tape, flashDrive), ids(ProductCriteria().withOrderBy(OrderBy.OLDEST_FIRST)))
         assertEquals(listOf<Long?>(flashDrive, tape, ball, coffeeMaker), ids(ProductCriteria().withOrderBy(OrderBy.NEWEST_FIRST)))
         assertEquals(listOf<Long?>(flashDrive, coffeeMaker, tape, ball), ids(ProductCriteria().withOrderBy(OrderBy.NAME_A_TO_Z)))
@@ -137,7 +138,7 @@ abstract class AbstractProductRepositoryTest {
     // :: operators
 
     @Test
-    fun criteria_isIn_andNe() = runBlocking {
+    fun criteria_isIn_andNe() = runTest {
         assertEquals(
             listOf<Long?>(coffeeMaker, tape),
             ids(byIdAsc().withProductId { it.isIn(coffeeMaker, tape, Long.MAX_VALUE) }),
@@ -149,7 +150,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun criteria_isIn_emptySet_matchesNothing() = runBlocking {
+    fun criteria_isIn_emptySet_matchesNothing() = runTest {
         val none = { ProductCriteria().withProductId { it.isIn(emptyList()) } }
         assertEquals(emptyList<Long?>(), ids(none()))
         assertEquals(0, repo().count(none()))
@@ -161,7 +162,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun criteria_comparisons() = runBlocking {
+    fun criteria_comparisons() = runTest {
         assertEquals(listOf<Long?>(coffeeMaker), ids(byIdAsc().withPrice { it.gt(45.30) }))
         assertEquals(listOf<Long?>(coffeeMaker, ball), ids(byIdAsc().withPrice { it.ge(45.30) }))
         assertEquals(listOf<Long?>(tape), ids(byIdAsc().withPrice { it.lt(16.0) }))
@@ -169,7 +170,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun criteria_between_isInclusive_andAcceptsOpenBounds() = runBlocking {
+    fun criteria_between_isInclusive_andAcceptsOpenBounds() = runTest {
         assertEquals(listOf<Long?>(ball, flashDrive), ids(byIdAsc().withPrice { it.between(16.0, 45.30) }))
         assertEquals(listOf<Long?>(coffeeMaker, ball), ids(byIdAsc().withPrice { it.between(45.30, null) }))
         assertEquals(listOf<Long?>(tape, flashDrive), ids(byIdAsc().withPrice { it.between(null, 16.0) }))
@@ -177,7 +178,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun criteria_successiveRequestsAreAnd_orIsPerField_andFieldsAreAlwaysAnd() = runBlocking {
+    fun criteria_successiveRequestsAreAnd_orIsPerField_andFieldsAreAlwaysAnd() = runTest {
         assertEquals(
             listOf<Long?>(ball, flashDrive),
             ids(byIdAsc().withPrice { it.ge(16.0) }.withPrice { it.le(45.30) }),
@@ -198,7 +199,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun criteria_emptyAndCleared_filterNothing() = runBlocking {
+    fun criteria_emptyAndCleared_filterNothing() = runTest {
         assertEquals(4, ids(ProductCriteria()).size)
         val criteria = byIdAsc().withProductId { it.eq(coffeeMaker) }
         assertEquals(1, ids(criteria).size)
@@ -211,7 +212,7 @@ abstract class AbstractProductRepositoryTest {
     // :: text
 
     @Test
-    fun criteria_text() = runBlocking {
+    fun criteria_text() = runTest {
         assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.startingWith("wilson") }))
         // two conditions on the same field hold together: names with "o" and with "n"
         assertEquals(
@@ -237,47 +238,43 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun aNameIsComparedAsWritten_andLeavingCaseAsideIsAskedFor() {
-        runBlocking {
-            // the same on H2 and on PostgreSQL: eq, isIn and like see the case of the name
-            assertEquals(emptyList<Long?>(), ids(byIdAsc().withName { it.eq("wilson ball") }))
-            assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.eq("Wilson Ball") }))
-            assertEquals(
-                listOf<Long?>(ball),
-                ids(byIdAsc().withName { it.isIn(listOf("Wilson Ball", "thread seal tape")) }),
-            )
-            assertEquals(emptyList<Long?>(), ids(byIdAsc().withName { it.like("wilson%") }))
-            assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.like("Wilson%") }))
-            assertEquals(
-                listOf<Long?>(coffeeMaker, ball, tape, flashDrive),
-                ids(byIdAsc().withName { it.ne("wilson ball") }),
-            )
-            // ilike, containing and startingWith do not
-            assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.ilike("wilson ball") }))
-            assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.containing("SON B") }))
-            assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.startingWith("WILSON") }))
-        }
+    fun aNameIsComparedAsWritten_andLeavingCaseAsideIsAskedFor() = runTest {
+        // the same on H2 and on PostgreSQL: eq, isIn and like see the case of the name
+        assertEquals(emptyList<Long?>(), ids(byIdAsc().withName { it.eq("wilson ball") }))
+        assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.eq("Wilson Ball") }))
+        assertEquals(
+            listOf<Long?>(ball),
+            ids(byIdAsc().withName { it.isIn(listOf("Wilson Ball", "thread seal tape")) }),
+        )
+        assertEquals(emptyList<Long?>(), ids(byIdAsc().withName { it.like("wilson%") }))
+        assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.like("Wilson%") }))
+        assertEquals(
+            listOf<Long?>(coffeeMaker, ball, tape, flashDrive),
+            ids(byIdAsc().withName { it.ne("wilson ball") }),
+        )
+        // ilike, containing and startingWith do not
+        assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.ilike("wilson ball") }))
+        assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.containing("SON B") }))
+        assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.startingWith("WILSON") }))
     }
 
     @Test
-    fun twoNamesThatDifferOnlyInCase_areTwoNames() {
-        runBlocking {
-            val shouting = Product().apply { name = "WILSON BALL"; price = 1.5; description = "another one" }
-            assertTrue(repo().insert(shouting))
+    fun twoNamesThatDifferOnlyInCase_areTwoNames() = runTest {
+        val shouting = Product().apply { name = "WILSON BALL"; price = 1.5; description = "another one" }
+        assertTrue(repo().insert(shouting))
 
-            assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.eq("Wilson Ball") }))
-            assertEquals(listOf<Long?>(shouting.id), ids(byIdAsc().withName { it.eq("WILSON BALL") }))
-            assertEquals(
-                1,
-                repo().delete(ProductCriteria().withProductId(shouting.id).withName { it.eq("WILSON BALL") }),
-                "the name narrows the key",
-            )
-            assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.ilike("wilson ball") }))
-        }
+        assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.eq("Wilson Ball") }))
+        assertEquals(listOf<Long?>(shouting.id), ids(byIdAsc().withName { it.eq("WILSON BALL") }))
+        assertEquals(
+            1,
+            repo().delete(ProductCriteria().withProductId(shouting.id).withName { it.eq("WILSON BALL") }),
+            "the name narrows the key",
+        )
+        assertEquals(listOf<Long?>(ball), ids(byIdAsc().withName { it.ilike("wilson ball") }))
     }
 
     @Test
-    fun criteria_emptyText_filtersNothing() = runBlocking {
+    fun criteria_emptyText_filtersNothing() = runTest {
         assertEquals(
             4,
             ids(
@@ -292,40 +289,38 @@ abstract class AbstractProductRepositoryTest {
     // :: count
 
     @Test
-    fun countAll_returnsFour() = runBlocking {
+    fun countAll_returnsFour() = runTest {
         assertEquals(4, repo().count(ProductCriteria()))
     }
 
     @Test
-    fun countByProductId_returnsOne() = runBlocking {
+    fun countByProductId_returnsOne() = runTest {
         assertEquals(1, repo().count(ProductCriteria().withProductId(coffeeMaker)))
     }
 
     @Test
-    fun countNonExistent_returnsZero() = runBlocking {
+    fun countNonExistent_returnsZero() = runTest {
         assertEquals(0, repo().count(ProductCriteria().withProductId(Long.MAX_VALUE)))
     }
 
     @Test
-    fun count_honoursTheOperators() = runBlocking {
+    fun count_honoursTheOperators() = runTest {
         assertEquals(3, repo().count(ProductCriteria().withPrice { it.lt(100.0) }))
     }
 
     // :: image
 
     @Test
-    fun insert_leavesThePriceAsTheRowKeepsIt() {
-        runBlocking {
-            // the column keeps two decimal places: the bean says what a read of the row says, not what was sent
-            val product = Product().apply { name = "Rounded"; price = 2.676; description = "Three decimal places" }
-            assertTrue(repo().insert(product))
-            assertEquals(2.68, product.price)
-            assertEquals(product.price, repo().fetchById(product.id!!)!!.price)
-        }
+    fun insert_leavesThePriceAsTheRowKeepsIt() = runTest {
+        // the column keeps two decimal places: the bean says what a read of the row says, not what was sent
+        val product = Product().apply { name = "Rounded"; price = 2.676; description = "Three decimal places" }
+        assertTrue(repo().insert(product))
+        assertEquals(2.68, product.price)
+        assertEquals(product.price, repo().fetchById(product.id!!)!!.price)
     }
 
     @Test
-    fun insert_givesBackThePriceTheColumnKept_halfACentUp() = runBlocking {
+    fun insert_givesBackThePriceTheColumnKept_halfACentUp() = runTest {
         val product = Product().apply { name = "Half a cent"; price = 2.675; description = "Halfway between two cents" }
         assertTrue(repo().insert(product))
         assertEquals(2.68, product.price)
@@ -333,7 +328,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun fetchImage_returnsNonNullForSeededProduct() = runBlocking {
+    fun fetchImage_returnsNonNullForSeededProduct() = runTest {
         val image = repo().fetchImage(coffeeMaker)
         assertNotNull(image)
         assertTrue(image!!.isNotEmpty())
@@ -349,7 +344,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun updateImage_replacesTheImage_withItsRealSize() = runBlocking {
+    fun updateImage_replacesTheImage_withItsRealSize() = runTest {
         val image = ByteArray(1500) { (it % 127).toByte() }
         assertTrue(repo().updateImage(ball, image))
         assertArrayEquals(image, repo().fetchImage(ball))
@@ -358,7 +353,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun theImage_travelsInTheEntity_whenWrittenOrAskedFor() = runBlocking {
+    fun theImage_travelsInTheEntity_whenWrittenOrAskedFor() = runTest {
         val product = Product().apply { name = "With photo"; price = 3.5; description = "d"; image = byteArrayOf(1, 2, 3) }
         assertTrue(repo().insert(product))
         assertArrayEquals(byteArrayOf(1, 2, 3), repo().fetchImage(product.id!!))
@@ -372,7 +367,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun anEmptyImage_isNoImage() = runBlocking {
+    fun anEmptyImage_isNoImage() = runTest {
         assertTrue(repo().updateImage(tape, ByteArray(0)))
         assertNull(repo().fetchImage(tape))
         val product = Product().apply { name = "Empty photo"; price = 1.0; description = "d"; image = ByteArray(0) }
@@ -381,7 +376,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun insertedProduct_hasNoImage() = runBlocking {
+    fun insertedProduct_hasNoImage() = runTest {
         val product = Product().apply { name = "No photo"; price = 1.0; description = "d" }
         repo().insert(product)
         assertNull(repo().fetchImage(product.id!!))
@@ -390,7 +385,7 @@ abstract class AbstractProductRepositoryTest {
     // :: insert
 
     @Test
-    fun insert_withProjection_writesOnlyTheMarkedFields() = runBlocking {
+    fun insert_withProjection_writesOnlyTheMarkedFields() = runTest {
         val product = Product().apply { name = "With photo"; price = 3.5; description = "d"; image = byteArrayOf(1, 2, 3) }
         val projection = Product().apply { name = ""; price = 0.0; description = "" }
         assertTrue(repo().insert(product, projection))
@@ -400,7 +395,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun insert_newProduct() = runBlocking {
+    fun insert_newProduct() = runTest {
         val product = Product().apply {
             name = "USB Keyboard"
             price = 89.90
@@ -417,7 +412,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun aSliceTheRepositoryDoesNotTake_isRefused_theSameInProcessAndThroughRest() = runBlocking {
+    fun aSliceTheRepositoryDoesNotTake_isRefused_theSameInProcessAndThroughRest() = runTest {
         assertFailsWith<InvalidRequestException> { repo().fetch(byIdAsc(), offset = -1, limit = 0) }
         assertFailsWith<InvalidRequestException> { repo().fetch(byIdAsc(), offset = 0, limit = -1) }
         assertFailsWith<InvalidRequestException> { repo().fetch(byIdAsc(), offset = 0, limit = 1001) }
@@ -427,7 +422,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun insert_textWithHalfASurrogatePair_isRefused_andTheTableStillReads() = runBlocking {
+    fun insert_textWithHalfASurrogatePair_isRefused_andTheTableStillReads() = runTest {
         // H2 would store it and then fail every JSON read of the row: the whole listing of products
         assertFailsWith<InvalidRequestException> {
             repo().insert(Product().apply { name = "a\uD800b"; price = 1.0; description = "x" })
@@ -436,7 +431,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun insert_aNumberThatIsNotFinite_isRefused() = runBlocking {
+    fun insert_aNumberThatIsNotFinite_isRefused() = runTest {
         for (bad in listOf(Double.NaN, Double.POSITIVE_INFINITY)) {
             assertFailsWith<InvalidRequestException> {
                 repo().insert(Product().apply { name = "x"; price = bad; description = "x" })
@@ -446,7 +441,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun insert_withoutARequiredField_isTheRequestsFault() = runBlocking {
+    fun insert_withoutARequiredField_isTheRequestsFault() = runTest {
         // NAME is NOT NULL: the database refuses, and that is a 400 (InvalidRequestException), not a server failure
         assertFailsWith<InvalidRequestException> {
             repo().insert(Product().apply { price = 1.0; description = "no name" })
@@ -457,7 +452,7 @@ abstract class AbstractProductRepositoryTest {
     // :: update
 
     @Test
-    fun update_existingProduct() = runBlocking {
+    fun update_existingProduct() = runTest {
         val original = repo().fetchById(flashDrive, null)!!
 
         val updated = Product().apply {
@@ -475,7 +470,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun update_withProjection_changesOnlyTheMarkedFields() = runBlocking {
+    fun update_withProjection_changesOnlyTheMarkedFields() = runTest {
         val original = repo().fetchById(flashDrive)!!
 
         val changes = Product().apply { id = flashDrive; name = "Only the name"; price = 999.0 }
@@ -488,7 +483,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun update_withoutProjectionNorOldBean_writesOnlyTheFieldsWithValue() = runBlocking {
+    fun update_withoutProjectionNorOldBean_writesOnlyTheFieldsWithValue() = runTest {
         val original = repo().fetchById(flashDrive)!!
         // a bean read with a narrow projection (id, name), changed and sent back: what it did not read must not be cleared
         assertTrue(repo().update(Product().apply { id = flashDrive; name = "Only the name, no projection" }))
@@ -500,20 +495,20 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun update_withoutChanges_returnsFalse() = runBlocking {
+    fun update_withoutChanges_returnsFalse() = runTest {
         val original = repo().fetchById(flashDrive)!!
         val same = Product().apply { id = original.id; name = original.name; price = original.price; description = original.description }
         assertFalse(repo().update(same, original))
     }
 
     @Test
-    fun update_nonExistent_returnsFalse() = runBlocking {
+    fun update_nonExistent_returnsFalse() = runTest {
         val ghost = Product().apply { id = Long.MAX_VALUE; name = "x"; price = 1.0; description = "d" }
         assertFalse(repo().update(ghost))
     }
 
     @Test
-    fun update_withoutId_isRefused() = runBlocking<Unit> {
+    fun update_withoutId_isRefused() = runTest {
         assertThrows(BusinessException::class.java) {
             runBlocking { repo().update(Product().apply { name = "no id" }) }
         }
@@ -522,7 +517,7 @@ abstract class AbstractProductRepositoryTest {
     // :: insertOrUpdate
 
     @Test
-    fun insertOrUpdate_insertsWhenThereIsNoOldBean() = runBlocking {
+    fun insertOrUpdate_insertsWhenThereIsNoOldBean() = runTest {
         val product = Product().apply {
             name = "Mouse Wireless"
             price = 49.90
@@ -535,7 +530,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun insertOrUpdate_updatesWhenThereIsAnOldBean() = runBlocking {
+    fun insertOrUpdate_updatesWhenThereIsAnOldBean() = runTest {
         val original = repo().fetchById(tape, null)!!
 
         val product = Product().apply {
@@ -553,7 +548,7 @@ abstract class AbstractProductRepositoryTest {
     // :: delete
 
     @Test
-    fun aDescription_keepsOnlyTheAllowedMarkup_whenWrittenAndWhenChanged() = runBlocking {
+    fun aDescription_keepsOnlyTheAllowedMarkup_whenWrittenAndWhenChanged() = runTest {
         val hostile = "<p>Hi <b>there</b></p><script>alert(1)</script><img src=x onerror=alert(1)><a href=\"javascript:alert(1)\">x</a>"
         val product = Product().apply { name = "Markup"; price = 1.0; description = hostile }
         assertTrue(repo().insert(product))
@@ -565,7 +560,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun delete_byCriteria() = runBlocking {
+    fun delete_byCriteria() = runTest {
         val keyboard = Product().apply { name = "Keyboard"; price = 80.0; description = "d" }
         val mouse = Product().apply { name = "Mouse"; price = 40.0; description = "d" }
         repo().insert(keyboard)
@@ -578,7 +573,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun delete_dropsTheImagesOfTheRowsItDeleted_andNoOther() = runBlocking {
+    fun delete_dropsTheImagesOfTheRowsItDeleted_andNoOther() = runTest {
         val keyboard = Product().apply { name = "Keyboard"; price = 80.0; description = "d" }
         val mouse = Product().apply { name = "Mouse"; price = 40.0; description = "d" }
         repo().insert(keyboard)
@@ -598,12 +593,12 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun deleteNonExistent_returnsZero() = runBlocking {
+    fun deleteNonExistent_returnsZero() = runTest {
         assertEquals(0, repo().delete(ProductCriteria().withProductId(Long.MAX_VALUE)))
     }
 
     @Test
-    fun delete_withEmptyCriteria_isRefused_andDeletesNothing() = runBlocking {
+    fun delete_withEmptyCriteria_isRefused_andDeletesNothing() = runTest {
         assertThrows(BusinessException::class.java) {
             runBlocking { repo().delete(ProductCriteria()) }
         }
@@ -616,7 +611,7 @@ abstract class AbstractProductRepositoryTest {
 
     /** A field set and then cleared filters nothing, and alternative groups alone do not count: the delete is refused. */
     @Test
-    fun delete_withAFieldCleared_andOnlyAlternativeGroups_isRefused() = runBlocking {
+    fun delete_withAFieldCleared_andOnlyAlternativeGroups_isRefused() = runTest {
         val criteria = ProductCriteria().withName("Coffee").withAnyOf(ProductCriteria().withProductId(coffeeMaker))
         criteria.name.clear()
         val refusal = assertThrows(BusinessException::class.java) { runBlocking { repo().delete(criteria) } }
@@ -625,7 +620,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun deleteOfAProductAPurchaseHolds_isRefused_andTheProductAndItsImageStay() = runBlocking {
+    fun deleteOfAProductAPurchaseHolds_isRefused_andTheProductAndItsImageStay() = runTest {
         ProductImageCache.put(coffeeMaker, null, byteArrayOf(1, 2, 3), ProductImageCache.generation())
         assertNotNull(ProductImageCache[coffeeMaker])
 
@@ -638,7 +633,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun anImageWrittenToNoProduct_dropsNothingFromTheCache() = runBlocking {
+    fun anImageWrittenToNoProduct_dropsNothingFromTheCache() = runTest {
         ProductImageCache.put(coffeeMaker, null, byteArrayOf(1, 2, 3), ProductImageCache.generation())
 
         assertFalse(repo().updateImage(Long.MAX_VALUE, byteArrayOf(9)))
@@ -648,7 +643,7 @@ abstract class AbstractProductRepositoryTest {
     // :: the image cache
 
     @Test
-    fun anImageRead_isKept_theOriginalAndEachSize_andTheNextReadIsTheKeptOne() = runBlocking {
+    fun anImageRead_isKept_theOriginalAndEachSize_andTheNextReadIsTheKeptOne() = runTest {
         val original = repo().fetchImage(coffeeMaker)!!
         assertArrayEquals(original, ProductImageCache[coffeeMaker], "the original, as read")
         val small = repo().fetchImage(coffeeMaker, 32)!!
@@ -661,7 +656,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun insideATransaction_theImageIsTheDatabases_andIsNotKept() = runBlocking {
+    fun insideATransaction_theImageIsTheDatabases_andIsNotKept() = runTest {
         ProductImageCache.put(ball, null, byteArrayOf(7), ProductImageCache.generation())
         StoreTransactions.BEAN.get().required {
             assertNotNull(repo().fetchImage(coffeeMaker))
@@ -676,7 +671,7 @@ abstract class AbstractProductRepositoryTest {
     }
 
     @Test
-    fun aProductWithoutAnImage_isReadAgain_notKept() = runBlocking {
+    fun aProductWithoutAnImage_isReadAgain_notKept() = runTest {
         assertTrue(repo().updateImage(tape, ByteArray(0)))
         assertNull(repo().fetchImage(tape, 64))
         assertNull(ProductImageCache[tape])

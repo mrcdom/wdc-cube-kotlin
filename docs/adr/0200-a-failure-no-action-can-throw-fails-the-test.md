@@ -1,7 +1,7 @@
 # 0200. A failure no action can throw fails the test
 
 - **Date:** 2027-01-01
-- **Status:** Accepted; amends [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md), [0165](0165-a-task-learns-it-is-no-longer-wanted-and-a-cancelled-one-leaves-the-queue.md) and [0199](0199-an-answer-that-fails-fails-the-action-it-waited-for.md)
+- **Status:** Accepted; amends [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md), [0165](0165-a-task-learns-it-is-no-longer-wanted-and-a-cancelled-one-leaves-the-queue.md) and [0199](0199-an-answer-that-fails-fails-the-action-it-waited-for.md). The WDC Store's tests that run a `TestHost` are under `runTest` since then, so they are told of such a failure too
 
 ## Context
 

@@ -28,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -69,7 +70,7 @@ class StoreActionsTest {
     }
 
     @Test
-    fun theSignIn_knowsTheUser_andRefusesAWrongPassword() = runBlocking {
+    fun theSignIn_knowsTheUser_andRefusesAWrongPassword() = runTest {
         val session = UserSession { LocalActionRunner(StoreApiImpls.REGISTRY.get()!!.invoker(), throughCodecs = true) }
         val user = session.signIn(userName = "admin", password = "admin").user
         assertEquals(DBReset.ADMIN_ID, user.id)
@@ -80,7 +81,7 @@ class StoreActionsTest {
     }
 
     @Test
-    fun theCatalog_bringsOneProduct_andTheListWithoutDescriptions() = runBlocking {
+    fun theCatalog_bringsOneProduct_andTheListWithoutDescriptions() = runTest {
         val ball = jdoe.run(ProductQuery(DBReset.WILSON_BALL_ID)).product
         assertEquals("Wilson Ball", ball.name)
         assertFalse(ball.description.isNullOrBlank())
@@ -96,13 +97,13 @@ class StoreActionsTest {
     }
 
     @Test
-    fun prices_leaveOutAProductThatIsGone() = runBlocking {
+    fun prices_leaveOutAProductThatIsGone() = runTest {
         val prices = jdoe.run(ProductPricesQuery(listOf(DBReset.WILSON_BALL_ID, 987_654L))).prices
         assertEquals(listOf(DBReset.WILSON_BALL_ID to 45.30), prices.map { it.productId to it.price })
     }
 
     @Test
-    fun checkout_recordsThePurchaseAtTheProductsPrices_forTheCaller() = runBlocking {
+    fun checkout_recordsThePurchaseAtTheProductsPrices_forTheCaller() = runTest {
         val lines = listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 2), PurchaseLine(DBReset.FLASH_DRIVE_2GB_ID, 1))
         val purchaseId = jdoe.run(PurchaseCreate(Checkout("c1", lines))).purchaseId
 
@@ -142,7 +143,7 @@ class StoreActionsTest {
 
     /** The answer of a checkout was lost, and the client sends it again: the purchase it made, and nothing bought twice. */
     @Test
-    fun theSameCheckoutAgain_answersThePurchaseItMade() = runBlocking {
+    fun theSameCheckoutAgain_answersThePurchaseItMade() = runTest {
         val before = purchasesOf(jdoe).totalItems
         val checkout = Checkout("lost-answer", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1)))
         suspend fun buy(runner: LocalActionRunner, it: Checkout) = runner.run(PurchaseCreate(it)).purchaseId
@@ -163,7 +164,7 @@ class StoreActionsTest {
      * first and answers its purchase, instead of failing on the unique id or buying again.
      */
     @Test
-    fun theSameCheckoutTwiceAtOnce_isOnePurchase() = runBlocking {
+    fun theSameCheckoutTwiceAtOnce_isOnePurchase() = runTest {
         val before = purchasesOf(jdoe).totalItems
         repeat(10) { round ->
             val checkout = PurchaseCreate(Checkout("at-once-$round", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1))))

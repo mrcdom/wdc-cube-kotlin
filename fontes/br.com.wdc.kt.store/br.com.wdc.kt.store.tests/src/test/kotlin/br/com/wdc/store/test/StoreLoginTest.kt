@@ -11,13 +11,14 @@ import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.BasePresentationTest
 import java.util.Base64
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class StoreLoginTest : BasePresentationTest() {
 
     @Test
-    fun testLoginFirstAccess() = runBlocking {
+    fun testLoginFirstAccess() = runTest {
         LoginKeys(app).flip()
 
         val rootView = app.getRootView()!!
@@ -27,7 +28,7 @@ class StoreLoginTest : BasePresentationTest() {
     }
 
     @Test
-    fun testLoginFailsWithUnrecognizedUserOrPassword() = runBlocking {
+    fun testLoginFailsWithUnrecognizedUserOrPassword() = runTest {
         LoginKeys(app).flip()
 
         val rootView = app.getRootView()!!
@@ -46,7 +47,7 @@ class StoreLoginTest : BasePresentationTest() {
      * it, through its host.
      */
     @Test
-    fun testLoginFromARemoteView() = runBlocking {
+    fun testLoginFromARemoteView() = runTest {
         LoginKeys(app).flip()
 
         val rootView = app.getRootView()!!
@@ -59,7 +60,7 @@ class StoreLoginTest : BasePresentationTest() {
     }
 
     @Test
-    fun aLoginTypedAnotherWay_isTheSameLogin_withoutAnAuthenticationServiceToo() = runBlocking {
+    fun aLoginTypedAnotherWay_isTheSameLogin_withoutAnAuthenticationServiceToo() = runTest {
         // the presenters check the password themselves here: the user is found by the login as a sign-in compares it
         LoginKeys(app).flip()
 
@@ -73,7 +74,7 @@ class StoreLoginTest : BasePresentationTest() {
     }
 
     @Test
-    fun aLoginWithANoBreakSpaceAround_isTheSameLogin() = runBlocking {
+    fun aLoginWithANoBreakSpaceAround_isTheSameLogin() = runTest {
         LoginKeys(app).flip()
 
         val rootView = app.getRootView()!!
@@ -85,7 +86,7 @@ class StoreLoginTest : BasePresentationTest() {
     }
 
     @Test
-    fun aLoginOfOnlyNoBreakSpaces_isNotRecognized() = runBlocking {
+    fun aLoginOfOnlyNoBreakSpaces_isNotRecognized() = runTest {
         LoginKeys(app).flip()
 
         val rootView = app.getRootView()!!
@@ -95,7 +96,7 @@ class StoreLoginTest : BasePresentationTest() {
     }
 
     @Test
-    fun testLoginSystemAccess() = runBlocking {
+    fun testLoginSystemAccess() = runTest {
         LoginKeys(app).flip()
 
         val rootView = app.getRootView()!!
@@ -152,7 +153,7 @@ class StoreLoginTest : BasePresentationTest() {
     }
 
     @Test
-    fun aSignInBrokenByAnError_doesNotLeaveTheFieldsDisabled() = runBlocking {
+    fun aSignInBrokenByAnError_doesNotLeaveTheFieldsDisabled() = runTest {
         LoginKeys(app).flip()
         val loginView = LoginViewMock.cast(app.getRootView()!!.contentView)
 

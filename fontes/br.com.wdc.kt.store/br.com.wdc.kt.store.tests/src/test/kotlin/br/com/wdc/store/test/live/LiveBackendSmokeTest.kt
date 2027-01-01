@@ -24,6 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
@@ -40,7 +41,7 @@ class LiveBackendSmokeTest {
     private val baseUrl: String? = System.getenv("STORE_LIVE_BACKEND_URL")?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
 
     @Test
-    fun customer_signsIn_browses_buys_andSeesThePurchase() = runBlocking {
+    fun customer_signsIn_browses_buys_andSeesThePurchase() = runTest {
         assumeTrue(baseUrl != null, "set STORE_LIVE_BACKEND_URL to run against a running backend")
         JsonInputFactory.installCommon()
         JsonOutputFactory.installCommon()

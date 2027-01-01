@@ -21,6 +21,7 @@ import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlin.time.Clock
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -105,7 +106,7 @@ class CheckoutTransactionTest {
     }
 
     @Test
-    fun aCartHoldsAtLeastOneOfEachProduct_soACheckoutNeverCarriesAZeroQuantity() = runBlocking {
+    fun aCartHoldsAtLeastOneOfEachProduct_soACheckoutNeverCarriesAZeroQuantity() = runTest {
         val cart = CartManager().apply {
             addProduct(product(DBReset.COFFEE_MAKER_ID, 200.5), 1)
             addProduct(product(DBReset.FLASH_DRIVE_2GB_ID, 16.25), 1)
@@ -119,7 +120,7 @@ class CheckoutTransactionTest {
     }
 
     @Test
-    fun checkout_commitsThePurchaseAndItsItems() = runBlocking {
+    fun checkout_commitsThePurchaseAndItsItems() = runTest {
         val cart = CartManager().apply {
             addProduct(product(DBReset.COFFEE_MAKER_ID, 200.5), 1)
             addProduct(product(DBReset.FLASH_DRIVE_2GB_ID, 16.25), 3)
@@ -133,7 +134,7 @@ class CheckoutTransactionTest {
     }
 
     @Test
-    fun failureInTheMiddleOfTheCheckout_leavesNoOrphanPurchase() = runBlocking {
+    fun failureInTheMiddleOfTheCheckout_leavesNoOrphanPurchase() = runTest {
         val cart = aCart()
 
         withACheckoutThatFailsAfterItsWrites {
@@ -147,7 +148,7 @@ class CheckoutTransactionTest {
     }
 
     @Test
-    fun withoutTheTransactionBoundary_theSameFailureWouldLeaveAnOrphan() = runBlocking {
+    fun withoutTheTransactionBoundary_theSameFailureWouldLeaveAnOrphan() = runTest {
         // proof that the test above discriminates: with a service that opens no transaction, each write commits on its own
         val transactions = StoreTransactions.BEAN.get()
         StoreTransactions.BEAN.set(NoTransactions)
@@ -164,7 +165,7 @@ class CheckoutTransactionTest {
     }
 
     @Test
-    fun repositories_joinTheTransactionOfTheUseCase() = runBlocking {
+    fun repositories_joinTheTransactionOfTheUseCase() = runTest {
         val purchase = Purchase().apply { buyDate = Clock.System.now(); user = User().apply { id = DBReset.JOHN_DOE_ID } }
 
         assertThrows(IllegalStateException::class.java) {
@@ -198,7 +199,7 @@ class CheckoutTransactionTest {
      * the cart stays full, and buying it again is the same purchase, not a second one.
      */
     @Test
-    fun aCheckoutWhoseAnswerIsLost_isBoughtOnceWhenTriedAgain() = runBlocking {
+    fun aCheckoutWhoseAnswerIsLost_isBoughtOnceWhenTriedAgain() = runTest {
         val app = jdoe()
         val real = app.runner
         var lose = true
@@ -227,7 +228,7 @@ class CheckoutTransactionTest {
 
     /** A cart that changed after a failed attempt is another purchase: its id is not the attempt's. */
     @Test
-    fun aCartChangedAfterAFailedAttempt_isAnotherPurchase() = runBlocking {
+    fun aCartChangedAfterAFailedAttempt_isAnotherPurchase() = runTest {
         val app = jdoe()
         val real = app.runner
         var lose = true
@@ -250,7 +251,7 @@ class CheckoutTransactionTest {
     }
 
     @Test
-    fun rollbackOnly_discardsTheWorkWithoutAnException() = runBlocking {
+    fun rollbackOnly_discardsTheWorkWithoutAnException() = runTest {
         StoreTransactions.BEAN.get().required { tx ->
             env.purchaseRepo.insert(Purchase().apply { buyDate = Clock.System.now(); user = User().apply { id = DBReset.JOHN_DOE_ID } })
             tx.setRollbackOnly()

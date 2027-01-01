@@ -23,7 +23,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.extension.RegisterExtension
 
@@ -57,7 +57,7 @@ class SessionFollowsTheUserTest {
     private fun rolesOf(accessToken: String): Set<String>? = server.resolveToken(accessToken)?.roles
 
     @Test
-    fun aRenewal_carriesTheRolesTheUserHasNow() = runBlocking {
+    fun aRenewal_carriesTheRolesTheUserHasNow() = runTest {
         val (access, refresh) = sessionOf("jdoe")
         assertEquals(setOf("CUSTOMER"), rolesOf(access))
 
@@ -70,7 +70,7 @@ class SessionFollowsTheUserTest {
 
     /** The client learns them too: a renewal brings the roles the screens offer by ([UserSession.roles]), and hands its user on. */
     @Test
-    fun theClientsSession_takesTheRolesOfTheRenewal() = runBlocking {
+    fun theClientsSession_takesTheRolesOfTheRenewal() = runTest {
         val session = UserSession { LocalActionRunner(StoreApiImpls.REGISTRY.get()!!.invoker(), throughCodecs = true) }
         assertNotNull(session.signIn(userName = "jdoe", password = "jdoe"))
         assertEquals(setOf("CUSTOMER"), session.roles)
@@ -88,7 +88,7 @@ class SessionFollowsTheUserTest {
     }
 
     @Test
-    fun changingTheRolesOrTheLogin_endsTheUsersSessions() = runBlocking {
+    fun changingTheRolesOrTheLogin_endsTheUsersSessions() = runTest {
         val (jdoeAccess, jdoeRefresh) = sessionOf("jdoe")
         val (jroeAccess, _) = sessionOf("jroe")
 
@@ -123,64 +123,58 @@ class SessionFollowsTheUserTest {
     }
 
     @Test
-    fun changingThePassword_endsTheUsersSessions_andOnlyTheirs() {
-        runBlocking {
-            val (jdoeAccess, jdoeRefresh) = sessionOf("jdoe")
-            val (jroeAccess, _) = sessionOf("jroe")
+    fun changingThePassword_endsTheUsersSessions_andOnlyTheirs() = runTest {
+        val (jdoeAccess, jdoeRefresh) = sessionOf("jdoe")
+        val (jroeAccess, _) = sessionOf("jroe")
 
-            val (adminAccess, _) = sessionOf("admin")
-            val changed = env.userRepo.update(
-                User().apply { id = DBReset.JOHN_DOE_ID; password = PasswordVerifiers.fromPassword("n3w-password") },
-                null,
-                User().apply { password = PV.str },
-            )
-            assertTrue(changed)
+        val (adminAccess, _) = sessionOf("admin")
+        val changed = env.userRepo.update(
+            User().apply { id = DBReset.JOHN_DOE_ID; password = PasswordVerifiers.fromPassword("n3w-password") },
+            null,
+            User().apply { password = PV.str },
+        )
+        assertTrue(changed)
 
-            assertNull(rolesOf(jdoeAccess), "the session made with the old password no longer resolves")
-            assertNull(server.refresh(jdoeRefresh), "and its refresh token renews nothing")
-            assertNotNull(rolesOf(jroeAccess), "another user's session goes on")
-            assertNotNull(rolesOf(adminAccess), "and so does an admin's")
+        assertNull(rolesOf(jdoeAccess), "the session made with the old password no longer resolves")
+        assertNull(server.refresh(jdoeRefresh), "and its refresh token renews nothing")
+        assertNotNull(rolesOf(jroeAccess), "another user's session goes on")
+        assertNotNull(rolesOf(adminAccess), "and so does an admin's")
 
-            assertEquals(Api.Error.SESSION_EXPIRED, assertFailsWith<ApiException> { env.loginAs("jdoe", "jdoe") }.error)
-            assertNotNull(rolesOf(sessionOf("jdoe", "n3w-password").first), "the user signs in again, with the new password")
-        }
+        assertEquals(Api.Error.SESSION_EXPIRED, assertFailsWith<ApiException> { env.loginAs("jdoe", "jdoe") }.error)
+        assertNotNull(rolesOf(sessionOf("jdoe", "n3w-password").first), "the user signs in again, with the new password")
     }
 
     @Test
-    fun anUpdateThatCarriesNoPassword_endsNoSession_evenWhenItProjectsOne() {
-        runBlocking {
-            val (jdoeAccess, _) = sessionOf("jdoe")
+    fun anUpdateThatCarriesNoPassword_endsNoSession_evenWhenItProjectsOne() = runTest {
+        val (jdoeAccess, _) = sessionOf("jdoe")
 
-            // the password marked but not given is left as it is (the repository never clears it): nothing changed
-            val renamed = env.userRepo.update(
-                User().apply { id = DBReset.JOHN_DOE_ID; name = "John Q. Doe" },
-                null,
-                User().apply { name = PV.str; password = PV.str },
-            )
-            assertTrue(renamed)
+        // the password marked but not given is left as it is (the repository never clears it): nothing changed
+        val renamed = env.userRepo.update(
+            User().apply { id = DBReset.JOHN_DOE_ID; name = "John Q. Doe" },
+            null,
+            User().apply { name = PV.str; password = PV.str },
+        )
+        assertTrue(renamed)
 
-            assertNotNull(rolesOf(jdoeAccess))
-        }
+        assertNotNull(rolesOf(jdoeAccess))
     }
 
     @Test
-    fun anAdminWhoChangesTheirOwnPassword_isSignedOutToo() {
-        runBlocking {
-            val (ownAccess, _) = sessionOf("admin")
-            val changed = env.userRepo.update(
-                User().apply { id = DBReset.ADMIN_ID; password = PasswordVerifiers.fromPassword("n3w-admin") },
-                null,
-                User().apply { password = PV.str },
-            )
-            assertTrue(changed, "the request under way is answered")
+    fun anAdminWhoChangesTheirOwnPassword_isSignedOutToo() = runTest {
+        val (ownAccess, _) = sessionOf("admin")
+        val changed = env.userRepo.update(
+            User().apply { id = DBReset.ADMIN_ID; password = PasswordVerifiers.fromPassword("n3w-admin") },
+            null,
+            User().apply { password = PV.str },
+        )
+        assertTrue(changed, "the request under way is answered")
 
-            assertNull(rolesOf(ownAccess), "every session of the user ends, the one that asked included")
-            assertNotNull(rolesOf(sessionOf("admin", "n3w-admin").first))
-        }
+        assertNull(rolesOf(ownAccess), "every session of the user ends, the one that asked included")
+        assertNotNull(rolesOf(sessionOf("admin", "n3w-admin").first))
     }
 
     @Test
-    fun deletingAUserWithASession_endsIt() = runBlocking {
+    fun deletingAUserWithASession_endsIt() = runTest {
         val temp = User().apply { userName = "temp"; password = PasswordVerifiers.fromPassword("t3mp"); name = "Temp"; roles = "CUSTOMER" }
         assertTrue(env.userRepo.insert(temp))
         val (access, refresh) = sessionOf("temp", "t3mp")

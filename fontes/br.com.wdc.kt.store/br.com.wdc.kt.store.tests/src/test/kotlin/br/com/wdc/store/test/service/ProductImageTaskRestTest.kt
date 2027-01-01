@@ -18,6 +18,7 @@ import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TEST_JWT_SECRET
 import br.com.wdc.store.test.util.TestEnvironmentExtension
+import br.com.wdc.store.test.util.inRealTime
 import com.google.gson.JsonParser
 import java.net.URI
 import java.net.http.HttpClient
@@ -25,6 +26,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.util.Base64
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -107,12 +109,13 @@ class ProductImageTaskRestTest {
     }
 
     @Test
-    fun theRunner_followsTheTask_andHandsOverTheSteps() = runBlocking {
+    fun theRunner_followsTheTask_andHandsOverTheSteps() = runTest {
         val transport = Noting(OkHttpTransport("http://127.0.0.1:${env.port}"))
         val session = TestSession(transport)
         checkNotNull(session.signIn("admin"))
         val steps = mutableListOf<Step>()
-        session.actions.run(ProductImageUpdate(DBReset.FLASH_DRIVE_2GB_ID, PNG), ProgressSink { steps += it })
+        // the runner's waits between two looks are real, as the server's work is
+        inRealTime { session.actions.run(ProductImageUpdate(DBReset.FLASH_DRIVE_2GB_ID, PNG), ProgressSink { steps += it }) }
         assertArrayEquals(PNG, env.productRepo.fetchImage(DBReset.FLASH_DRIVE_2GB_ID))
 
         val calls = transport.calls.filter { "/image" in it || Api.TASKS_ROUTE in it }

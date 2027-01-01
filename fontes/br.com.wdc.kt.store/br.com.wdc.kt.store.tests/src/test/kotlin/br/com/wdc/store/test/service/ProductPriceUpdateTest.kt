@@ -14,6 +14,7 @@ import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -50,7 +51,7 @@ class ProductPriceUpdateTest {
         runBlocking { admin.run(ProductQuery(productId)).product.price }
 
     @Test
-    fun anAdmin_changesThePrice_andGetsTheProductWithIt() = runBlocking {
+    fun anAdmin_changesThePrice_andGetsTheProductWithIt() = runTest {
         val product = admin.run(ProductPriceUpdate(DBReset.WILSON_BALL_ID, 49.90)).product
         assertEquals(DBReset.WILSON_BALL_ID, product.id)
         assertEquals(49.90, product.price, 1e-9)
@@ -59,7 +60,7 @@ class ProductPriceUpdateTest {
     }
 
     @Test
-    fun aManager_changesThePriceToo() = runBlocking {
+    fun aManager_changesThePriceToo() = runTest {
         manager.run(ProductPriceUpdate(DBReset.WILSON_BALL_ID, 12.0))
         assertEquals(12.0, priceOf(DBReset.WILSON_BALL_ID), 1e-9)
     }

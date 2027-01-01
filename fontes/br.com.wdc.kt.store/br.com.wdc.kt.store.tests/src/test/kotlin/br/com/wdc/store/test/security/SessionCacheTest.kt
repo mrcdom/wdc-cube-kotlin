@@ -28,7 +28,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.extension.RegisterExtension
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap.authSettings
 
@@ -251,27 +251,25 @@ class SessionCacheTest {
     }
 
     @Test
-    fun aRenewalOfAUserWhoIsGone_endsTheSessionHeldHere() {
-        runBlocking {
-            val temp = User().apply {
-                userName = "temp"
-                password = PasswordVerifiers.fromPassword("t3mp")
-                name = "Temp"
-                roles = "CUSTOMER"
-            }
-            assertTrue(env.userRepo.insert(temp))
-            val cache = cache()
-            val session = cache.signIn(
-                userId = temp.id!!,
-                userName = "temp",
-            )
-
-            // deleted in the server's process: nobody told this cache
-            assertEquals(1, env.userRepo.delete(UserCriteria().withUserId(temp.id)))
-
-            assertNull(cache.refresh(session.refreshToken))
-            assertNull(cache.getBySessionId(session.sessionId), "the copy in memory went with the refusal")
+    fun aRenewalOfAUserWhoIsGone_endsTheSessionHeldHere() = runTest {
+        val temp = User().apply {
+            userName = "temp"
+            password = PasswordVerifiers.fromPassword("t3mp")
+            name = "Temp"
+            roles = "CUSTOMER"
         }
+        assertTrue(env.userRepo.insert(temp))
+        val cache = cache()
+        val session = cache.signIn(
+            userId = temp.id!!,
+            userName = "temp",
+        )
+
+        // deleted in the server's process: nobody told this cache
+        assertEquals(1, env.userRepo.delete(UserCriteria().withUserId(temp.id)))
+
+        assertNull(cache.refresh(session.refreshToken))
+        assertNull(cache.getBySessionId(session.sessionId), "the copy in memory went with the refusal")
     }
 
     // :: Sign-out

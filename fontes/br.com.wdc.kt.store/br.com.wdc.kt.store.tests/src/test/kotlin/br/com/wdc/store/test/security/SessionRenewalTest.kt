@@ -12,7 +12,7 @@ import br.com.wdc.framework.api.session.SessionStructs.SignedIn
 import br.com.wdc.framework.api.session.UserSession
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -51,7 +51,7 @@ class SessionRenewalTest {
     }
 
     @Test
-    fun callsRefusedTogether_renewTheSessionOnce_andAllGoOn() = runBlocking {
+    fun callsRefusedTogether_renewTheSessionOnce_andAllGoOn() = runTest {
         val server = FakeServer()
         val session = UserSession { server }
         session.resume("persistent")
@@ -65,7 +65,7 @@ class SessionRenewalTest {
     }
 
     @Test
-    fun aCallRefusedWithATokenAlreadyReplaced_goesAgainWithoutRenewing() = runBlocking {
+    fun aCallRefusedWithATokenAlreadyReplaced_goesAgainWithoutRenewing() = runTest {
         val server = FakeServer()
         val session = UserSession { server }
         session.resume("persistent")
@@ -76,7 +76,7 @@ class SessionRenewalTest {
     }
 
     @Test
-    fun aRenewalTheServerRefuses_endsTheSession() = runBlocking {
+    fun aRenewalTheServerRefuses_endsTheSession() = runTest {
         val server = FakeServer()
         val session = UserSession { server }
         session.resume("persistent")

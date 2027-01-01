@@ -14,6 +14,7 @@ import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
@@ -51,7 +52,7 @@ class ProductImageUpdateTest {
     private fun imageOf(productId: Long): ByteArray? = runBlocking { ProductRepository.BEAN.get().fetchImage(productId) }
 
     @Test
-    fun anAdministrator_andAManager_replaceTheImage() = runBlocking {
+    fun anAdministrator_andAManager_replaceTheImage() = runTest {
         admin.run(ProductImageUpdate(DBReset.FLASH_DRIVE_2GB_ID, PNG))
         assertArrayEquals(PNG, imageOf(DBReset.FLASH_DRIVE_2GB_ID))
 
@@ -89,7 +90,7 @@ class ProductImageUpdateTest {
     }
 
     @Test
-    fun theChange_reportsTheStepsItReached_andAnImageRefused_onlyTheCheck() = runBlocking {
+    fun theChange_reportsTheStepsItReached_andAnImageRefused_onlyTheCheck() = runTest {
         val steps = mutableListOf<ProductImageUpdate.Step>()
         val sink = ProgressSink<ProductImageUpdate.Step> { steps += it }
         admin.run(ProductImageUpdate(DBReset.FLASH_DRIVE_2GB_ID, PNG), sink)
