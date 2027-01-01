@@ -295,6 +295,21 @@ fun Message.Companion.homeSignOutQuestion(): Message = Message(MessageKeys.HomeS
 /** Welcome, */
 fun Message.Companion.homeWelcome(): Message = Message(MessageKeys.HomeWelcome)
 
+/** This page showcases rendering technologies that target the browser. These are experiments and proofs of concept exploring different approaches to the remote presentation layer of the Cube MVP framework. */
+fun Message.Companion.landingIntro(): Message = Message(MessageKeys.LandingIntro)
+
+/** Error listing frontend contexts. */
+fun Message.Companion.landingListError(): Message = Message(MessageKeys.LandingListError)
+
+/** No frontend context available. */
+fun Message.Companion.landingNoContexts(): Message = Message(MessageKeys.LandingNoContexts)
+
+/** No description available. */
+fun Message.Companion.landingNoDescription(): Message = Message(MessageKeys.LandingNoDescription)
+
+/** WeDoCode — Experimental Frontends */
+fun Message.Companion.landingTitle(): Message = Message(MessageKeys.LandingTitle)
+
 /** Demo access: */
 fun Message.Companion.loginDemoAccess(): Message = Message(MessageKeys.LoginDemoAccess)
 

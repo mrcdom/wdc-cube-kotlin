@@ -6,10 +6,12 @@ const bridges = path.resolve(here, '../../../../br.com.wdc.kt.framework/br.com.w
 
 // The client takes the bridge from its sources, so a change to the bridge shows at once; their own dependencies (the
 // protocol's @noble/*) resolve from their folders, and React from this client's, one copy in the bundle. The bundle
-// goes into the remote host's resources, which the backend serves; images/ there is the backend's, and stays.
+// goes into the work directory's deployment/remote.react.typescript, a context the backend serves at
+// /remote.react.typescript/; public/ (the context's description, context.html, for the landing page) goes with it.
 export default defineConfig({
   root: 'src',
   base: './',
+  publicDir: path.resolve(here, 'public'),
   resolve: {
     alias: [
       { find: /^@root\/(.*)$/, replacement: path.resolve(here, 'src/scripts') + '/$1' },
@@ -22,8 +24,8 @@ export default defineConfig({
     dedupe: ['react', 'react-dom'],
   },
   build: {
-    outDir: path.resolve(here, '../../remote.host/src/main/resources/META-INF/resources'),
-    emptyOutDir: false,
+    outDir: path.resolve(here, '../../../../work/deployment/remote.react.typescript'),
+    emptyOutDir: true,
     sourcemap: true,
     // one bundle: the client is the whole application, its views registered at start; each language's texts but the
     // default's come in a chunk of their own, loaded before the page draws

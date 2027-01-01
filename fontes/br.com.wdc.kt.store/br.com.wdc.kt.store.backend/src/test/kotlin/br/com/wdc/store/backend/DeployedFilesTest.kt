@@ -1,53 +1,116 @@
 package br.com.wdc.store.backend
 
-import java.io.File
+import br.com.wdc.framework.commons.serialization.JsonInputFactory
+import br.com.wdc.framework.commons.serialization.JsonOutputFactory
+import br.com.wdc.framework.commons.serialization.installCommon
+import br.com.wdc.store.domain.StoreConfig
+import java.io.ByteArrayOutputStream
+import java.net.ServerSocket
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.nio.file.Files
+import java.nio.file.Path
+import java.util.zip.GZIPOutputStream
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
-/** A deployed context serves only the files inside its own directory. */
+/**
+ * The whole backend, serving a deployed context's files from `deployment/<context>`: its page at the context's path,
+ * a `.wasm` with its own type and no charset, and the gzipped copy a deploy wrote to a client that takes gzip.
+ */
 class DeployedFilesTest {
 
-    private val deployment: File = Files.createTempDirectory("deployment").toFile()
+    private lateinit var workDir: Path
+    private lateinit var server: BackendServer
+    private var port = 0
+
+    private val wasm = byteArrayOf(0, 0x61, 0x73, 0x6d, 1, 0, 0, 0)
+    private val gzippedWasm = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(wasm) } }.toByteArray()
+
+    @BeforeTest
+    fun setUp() {
+        JsonOutputFactory.installCommon()
+        JsonInputFactory.installCommon()
+        workDir = Files.createTempDirectory("deployed-files")
+        val config = Files.createDirectories(workDir.resolve("config"))
+        Files.writeString(
+            config.resolve("application.toml"),
+            """
+            [database]
+            url = "jdbc:h2:mem:deployed-files;DB_CLOSE_DELAY=-1"
+
+            [security]
+            jwt.secret = "deployed-files-test-secret-of-forty-bytes"
+            """.trimIndent(),
+        )
+        // a client as compose.web's deploy.sh leaves it: its page, its module and the module's gzipped copy
+        val context = Files.createDirectories(workDir.resolve("deployment").resolve("compose"))
+        Files.writeString(context.resolve("index.html"), "<!doctype html><title>compose</title>")
+        Files.write(context.resolve("app.wasm"), wasm)
+        Files.write(context.resolve("app.wasm.gz"), gzippedWasm)
+        Files.writeString(context.resolve("app.js"), "console.log('app')")
+        port = ServerSocket(0).use { it.localPort }
+        // the real path: the static files refuse one reached through a link (the temporary folder, on macOS)
+        StoreConfig.Internals.load(workDir.toRealPath())
+        server = BackendServer(port)
+        server.start()
+    }
 
     @AfterTest
-    fun cleanUp() {
-        deployment.deleteRecursively()
+    fun tearDown() {
+        if (::server.isInitialized) server.stop()
+        workDir.toFile().deleteRecursively()
     }
 
-    private fun fileIn(directory: String, name: String): File =
-        File(deployment, directory).also { it.mkdirs() }.resolve(name).also { it.writeText(name) }
-
-    @Test
-    fun aFileOfTheContext_isServed_alsoFromADirectoryInsideIt() {
-        val index = fileIn(directory = "native", name = "index.html")
-        val script = fileIn(directory = "native/js", name = "app.js")
-        val context = File(deployment, "native")
-
-        assertEquals(index.canonicalFile, deployedFile(contextBaseDir = context, requestedPath = "index.html"))
-        assertEquals(script.canonicalFile, deployedFile(contextBaseDir = context, requestedPath = "js/app.js"))
+    private fun get(path: String, vararg headers: String): HttpResponse<ByteArray> = HttpClient.newHttpClient().use { http ->
+        val request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port$path"))
+        if (headers.isNotEmpty()) request.headers(*headers)
+        http.send(request.GET().build(), HttpResponse.BodyHandlers.ofByteArray())
     }
 
-    @Test
-    fun whatIsNotAFileOfTheContext_isNotServed() {
-        fileIn(directory = "native", name = "index.html")
-        fileIn(directory = "native/js", name = "app.js")
-        fileIn(directory = "other", name = "secret.txt")
-        val context = File(deployment, "native")
-
-        assertNull(deployedFile(contextBaseDir = context, requestedPath = "missing.js"))
-        assertNull(deployedFile(contextBaseDir = context, requestedPath = "js"), "a directory is no file")
-        assertNull(deployedFile(contextBaseDir = context, requestedPath = "../other/secret.txt"))
+    /** The page, following a redirect if the path is answered with one. */
+    private fun page(path: String): HttpResponse<ByteArray> {
+        val answer = get(path)
+        val location = answer.headers().firstValue("Location").orElse(null) ?: return answer
+        return get(location)
     }
 
     @Test
-    fun aDirectoryWhoseNameStartsLikeTheContexts_isNotInsideIt() {
-        fileIn(directory = "native", name = "index.html")
-        fileIn(directory = "native-old", name = "secret.txt")
-        val context = File(deployment, "native")
+    fun theContextsPage_isAnsweredAtItsPath_withOrWithoutTheSlash_andAtItsIndex() {
+        for (path in listOf("/compose", "/compose/", "/compose/index.html")) {
+            val answer = page(path)
+            assertEquals(200, answer.statusCode(), path)
+            assertEquals("<!doctype html><title>compose</title>", String(answer.body()), path)
+        }
+    }
 
-        assertNull(deployedFile(contextBaseDir = context, requestedPath = "../native-old/secret.txt"))
+    @Test
+    fun aWasm_isApplicationWasm_withNoCharset() {
+        val answer = get("/compose/app.wasm")
+        assertEquals(200, answer.statusCode())
+        assertEquals("application/wasm", answer.headers().firstValue("Content-Type").orElse(null))
+        assertContentEquals(wasm, answer.body())
+    }
+
+    @Test
+    fun aClientThatTakesGzip_getsTheCopyTheDeployGzipped_withTheFilesType() {
+        val answer = get("/compose/app.wasm", "Accept-Encoding", "gzip")
+        assertEquals(200, answer.statusCode())
+        assertEquals("gzip", answer.headers().firstValue("Content-Encoding").orElse(null))
+        assertEquals("application/wasm", answer.headers().firstValue("Content-Type").orElse(null))
+        assertTrue(answer.headers().allValues("Vary").joinToString().contains("Accept-Encoding"), "${answer.headers().map()}")
+        assertContentEquals(gzippedWasm, answer.body())
+
+        // a file with no gzipped copy goes as it is
+        val script = get("/compose/app.js", "Accept-Encoding", "gzip")
+        assertEquals(200, script.statusCode())
+        assertEquals(null, script.headers().firstValue("Content-Encoding").orElse(null))
+        assertEquals("console.log('app')", String(script.body()))
     }
 }

@@ -1,7 +1,7 @@
 # 0192. A download under a context is served, and an image has no charset
 
 - **Date:** 2026-12-31
-- **Status:** Accepted. Amends [0189](0189-an-unknown-path-inside-a-context-goes-to-its-page.md) (the single-page fallback leaves every path under `/dispatcher/` alone) and [0188](0188-the-image-route-is-the-image-controller.md) (the image is `image/png`, with no charset).
+- **Status:** Accepted. Amends [0189](0189-an-unknown-path-inside-a-context-goes-to-its-page.md) (the single-page fallback leaves every path under `/dispatcher/` alone) and [0188](0188-the-image-route-is-the-image-controller.md) (the image is `image/png`, with no charset). Amended by [0196](0196-each-deployed-context-is-served-by-the-static-files-and-the-root-lists-them.md) (each context is the static files', and `.wasm` has no charset).
 
 ## Context
 

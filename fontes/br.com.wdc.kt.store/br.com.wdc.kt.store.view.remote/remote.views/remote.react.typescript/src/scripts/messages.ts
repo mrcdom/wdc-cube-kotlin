@@ -109,6 +109,11 @@ export type MessageKey =
   | 'home.signOut'
   | 'home.signOutQuestion'
   | 'home.welcome'
+  | 'landing.intro'
+  | 'landing.listError'
+  | 'landing.noContexts'
+  | 'landing.noDescription'
+  | 'landing.title'
   | 'login.demoAccess'
   | 'login.featureFastDelivery'
   | 'login.featureReturns'
@@ -248,6 +253,11 @@ const TEXTS: Partial<Record<Language, Record<string, string>>> = {
     'home.signOut': 'Sign out',
     'home.signOutQuestion': 'Sign out? Your cart will be emptied.',
     'home.welcome': 'Welcome,',
+    'landing.intro': 'This page showcases rendering technologies that target the browser. These are experiments and proofs of concept exploring different approaches to the remote presentation layer of the Cube MVP framework.',
+    'landing.listError': 'Error listing frontend contexts.',
+    'landing.noContexts': 'No frontend context available.',
+    'landing.noDescription': 'No description available.',
+    'landing.title': 'WeDoCode — Experimental Frontends',
     'login.demoAccess': 'Demo access:',
     'login.featureFastDelivery': 'Fast delivery',
     'login.featureReturns': 'Hassle-free returns',

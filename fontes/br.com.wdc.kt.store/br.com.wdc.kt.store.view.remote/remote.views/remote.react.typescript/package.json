@@ -8,7 +8,7 @@
     "directory": "fontes/br.com.wdc.kt.store/br.com.wdc.kt.store.view.remote/remote.views/remote.react.typescript"
   },
   "scripts": {
-    "clean": "rm -rf ../../remote.host/src/main/resources/META-INF/resources/assets && find ../../remote.host/src/main/resources/META-INF/resources -maxdepth 1 -type f -delete",
+    "clean": "rm -rf ../../../../work/deployment/remote.react.typescript",
     "watch": "vite build --watch",
     "build": "vite build",
     "build:clean": "pnpm run clean && vite build",

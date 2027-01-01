@@ -86,7 +86,8 @@ class RemoteHostBootstrap {
      * Registers all the remote host's routes on the given Javalin configuration ([RemoteHostModule]), at the root and
      * under each remote context: the session's id a page asks for before it opens its socket, the socket, the files
      * the sessions offer their clients, and the client's page. Context paths are discovered from the work directory's
-     * `deployment/`: its folders whose names start with `remote.` (the Kotlin client's `remote.react.kotlin`).
+     * `deployment/`: its folders whose names start with `remote.` (the clients' `remote.react.typescript` and
+     * `remote.react.kotlin`).
      * `server.requireTls` (default `false`), which a host in production turns on, refuses a socket that came neither
      * over TLS nor through a proxy that ended it.
      *

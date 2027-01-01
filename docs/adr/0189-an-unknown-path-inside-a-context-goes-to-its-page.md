@@ -1,7 +1,7 @@
 # 0189. An unknown path inside a context goes to its page
 
 - **Date:** 2026-12-31
-- **Status:** Accepted. Amends [0187](0187-the-remote-host-is-a-module-and-finds-its-contexts.md) (there is no fallback to the landing page left). Amended by [0192](0192-a-download-under-a-context-is-served-and-an-image-has-no-charset.md): a path that contains `/dispatcher/`, a download under a context, is not redirected.
+- **Status:** Accepted. Amends [0187](0187-the-remote-host-is-a-module-and-finds-its-contexts.md) (there is no fallback to the landing page left). Amended by [0192](0192-a-download-under-a-context-is-served-and-an-image-has-no-charset.md): a path that contains `/dispatcher/`, a download under a context, is not redirected. A deployed file is served by the static files: [0196](0196-each-deployed-context-is-served-by-the-static-files-and-the-root-lists-them.md).
 
 ## Context
 

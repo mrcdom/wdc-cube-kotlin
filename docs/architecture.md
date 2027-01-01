@@ -281,7 +281,7 @@ graph LR
 
 ### Remote View — React + WebSocket
 
-Presenters run on the **server**. The React client is responsible only for rendering. Every user interaction is sent to the server over WebSocket, and the server responds with the new scopes serialized as JSON. There are two such clients, speaking the same versioned protocol: one in TypeScript (served at the backend's `/index.html`) and one in Kotlin/JS (`:view-remote-react-kotlin`, at `/remote.react.kotlin/`).
+Presenters run on the **server**. The React client is responsible only for rendering. Every user interaction is sent to the server over WebSocket, and the server responds with the new scopes serialized as JSON. There are two such clients, speaking the same versioned protocol: one in TypeScript (at the backend's `/remote.react.typescript/`) and one in Kotlin/JS (`:view-remote-react-kotlin`, at `/remote.react.kotlin/`).
 
 ```mermaid
 graph LR
@@ -444,7 +444,7 @@ HTTP server based on **Javalin** (Java 21) with:
 
 - **HTTP API** — the presentation's actions (each at its own route under `/api`: `/api/products…`, `/api/purchases…`), the products' images (`/image/product/{productId}.png`); the sign-in is made of actions too (`/api/auth/…`). The tokens are signed with `security.jwt.secret`, or, without it, with the key the work directory keeps (`config/jwt.secret`, made on the first start; [ADR 0067](adr/0067-a-work-directory-keeps-its-own-key.md))
 - **Calls carried out once** — every write carries an `X-Request-Id`, and a write sent again, public or not, gets the first one's answer ([ADR 0024](adr/0024-a-call-is-carried-out-once.md), [architecture-persistence.md](architecture-persistence.md))
-- **WebSocket** — support for the remote view modality (React), and the web clients themselves: the landing page at `/`, the TypeScript remote client at `/index.html`, each deployed client under its context
+- **WebSocket** — support for the remote view modality (React), and the web clients themselves: the landing page at `/`, which lists the deployed contexts, and each deployed client under its context (the folders of `deployment/`, the TypeScript remote client's `remote.react.typescript` among them)
 - **Database** — embedded H2 (or PostgreSQL) with versioned migrations
 - **JWT** — authentication with access token + refresh token, sessions persisted in the database; a persistent token (30 days; random, not a JWT, kept by the server only as its SHA-256 in `EN_PERSISTENT_LOGIN`) opens a new session on the app's next run
 - **Authorization by action** — each action's implementation reads and writes only the caller's data ([security architecture](security-architecture.md))

@@ -24,7 +24,7 @@ Then open http://localhost:8080: the landing page, with every web client. Sign i
 
 ## How it is built
 
-- **The image takes what Gradle built.** It contains the backend's distribution (with the TypeScript remote client inside) and the deployed web clients, copied by the [`Dockerfile`](Dockerfile) onto a Temurin 21 JRE. It has no JDK, Node or Android SDK.
+- **The image takes what Gradle built.** It contains the backend's distribution and the deployed web clients (the TypeScript remote client among them), copied by the [`Dockerfile`](Dockerfile) onto a Temurin 21 JRE. It has no JDK, Node or Android SDK.
 - **Configuration comes from the environment.** [`entrypoint.sh`](entrypoint.sh) writes `config/application.toml` from the environment at start, so no secret goes into the image.
 - **The secrets live in `.env`,** which git ignores and `.dockerignore` keeps out of the build context. Prometheus reads the token as a compose secret.
 - **Startup order:** the first instance creates the tables and loads the demo data on an empty database, and the second waits for it to be healthy.

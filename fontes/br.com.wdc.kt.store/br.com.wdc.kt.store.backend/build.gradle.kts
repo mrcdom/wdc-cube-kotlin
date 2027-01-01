@@ -22,6 +22,8 @@ dependencies {
     api(project(":store-persistence"))
     api(project(":store-domain"))
     api(project(":framework-commons"))
+    // the landing page's texts, in the request's language
+    implementation(project(":store-i18n"))
     api(libs.javalin)
     api(libs.gson)
     implementation(libs.h2)

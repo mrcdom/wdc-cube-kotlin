@@ -49,7 +49,8 @@ class RouteOrderTest {
         val context = Files.createDirectories(workDir.resolve("deployment").resolve("remote.react.kotlin"))
         Files.writeString(context.resolve("index.html"), "<!doctype html><title>remote</title>")
         port = ServerSocket(0).use { it.localPort }
-        StoreConfig.Internals.load(workDir)
+        // the real path: the static files refuse one reached through a link (the temporary folder, on macOS)
+        StoreConfig.Internals.load(workDir.toRealPath())
         server = BackendServer(port)
         server.start()
     }

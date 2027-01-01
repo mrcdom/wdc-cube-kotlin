@@ -150,6 +150,7 @@ src/jsMain/kotlin/br/com/wdc/store/nativeui/web/
 
 src/jsMain/resources/
 ├── index.html             # The page: the #app element and the bundle
+├── context.html           # The client's description on the backend's landing page
 └── styles.css
 
 src/jsTest/kotlin/…/web/

@@ -10,8 +10,9 @@ One folder per language under [`catalog/`](catalog/), each with flat JSON object
 |---|---|
 | `catalog/<language>/common.json` | the texts every technology shows |
 | `catalog/<language>/kotlin.json` | the texts only the Kotlin views show |
+| `catalog/<language>/landing.json` | the backend's landing page |
 
-The languages are `en-US`, the default, and `pt-BR`. A key in two files of a language is refused. Keys are grouped by screen or area: `app.*`, `login.*`, `home.*`, `product.*`, `cart.*`, `receipt.*`, `quantity.*`, `dialog.*`, `alert.*` and `connection.*` (the remote clients' shell), `error.<screen>.*` (what the presenters report), `apiError.*` (an action's failure, by its code: `apiError.<subject>.<name>`, [ADR 0053](../../../docs/adr/0053-an-actions-failure-is-shown-by-the-text-of-its-code.md)), `format.*` (the language's formats). Prices stay in dollars in every language.
+The languages are `en-US`, the default, and `pt-BR`. A key in two files of a language is refused. Keys are grouped by screen or area: `app.*`, `login.*`, `home.*`, `product.*`, `cart.*`, `receipt.*`, `quantity.*`, `dialog.*`, `alert.*` and `connection.*` (the remote clients' shell), `error.<screen>.*` (what the presenters report), `apiError.*` (an action's failure, by its code: `apiError.<subject>.<name>`, [ADR 0053](../../../docs/adr/0053-an-actions-failure-is-shown-by-the-text-of-its-code.md)), `format.*` (the language's formats), `landing.*` (the backend's landing page). Prices stay in dollars in every language.
 
 A placeholder is `{name}`, shown as it is, or `{name,type}`, formatted by the view in the user's language ([ADR 0076](../../../docs/adr/0076-ui-texts-are-grouped-by-screen-and-their-arguments-are-typed.md)):
 

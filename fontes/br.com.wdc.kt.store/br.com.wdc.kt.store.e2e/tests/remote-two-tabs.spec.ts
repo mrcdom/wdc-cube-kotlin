@@ -24,7 +24,7 @@ async function twoTabsAtOnce(context: BrowserContext, path: string) {
 }
 
 test('remote view, TypeScript client: two tabs that load at once get a session each', async ({ context }) => {
-  await twoTabsAtOnce(context, '/index.html')
+  await twoTabsAtOnce(context, '/remote.react.typescript/index.html')
 })
 
 test('remote view, Kotlin client: two tabs that load at once get a session each', async ({ context }) => {

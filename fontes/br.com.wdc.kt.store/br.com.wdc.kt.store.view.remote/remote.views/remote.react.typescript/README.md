@@ -116,13 +116,13 @@ Configured in `vite.config.mts` (`resolve.alias`) and `tsconfig.json` (`paths`, 
 
 ## Build Output
 
-The page and its bundle (`index.html`, `assets/`) are written straight into the `remote.host` module, next to the backend's `images/`, which the build leaves alone:
+The page and its bundle (`index.html`, `assets/`), with what `public/` holds (`context.html`, the description the backend's landing page shows for this client), are written into the work directory's deployment, as a context of their own, which the build empties first:
 
 ```
-../../remote.host/src/main/resources/META-INF/resources/
+fontes/work/deployment/remote.react.typescript/
 ```
 
-This lets the Javalin server serve the static files automatically from the classpath. The bundle is generated, not versioned (the host's `.gitignore` excludes it): run `pnpm run build` after cloning and after changing the client, before starting the backend; without it, the backend starts without the React view.
+The backend serves every folder of `deployment/` at its context, so this client is at `/remote.react.typescript/` (its name starts with `remote.`, so the remote host serves its session id, socket and downloads under it too). The bundle is generated, not versioned (the deployment's `.gitignore` excludes it): run `pnpm run build` after cloning and after changing the client, before starting the backend; without it, the backend starts without this client.
 
 ## Commands
 
@@ -133,13 +133,13 @@ The client is part of the repository's pnpm workspace (`fontes/pnpm-workspace.ya
 # Install dependencies (in fontes/)
 pnpm install
 
-# Development: builds again into the host's resources on each change (reload the page)
+# Development: builds again into the deployment on each change (reload the page)
 pnpm run watch
 
 # Production build
 pnpm run build
 
-# Remove what the build wrote (index.html, assets/ and older bundles; images/ stays)
+# Remove what the build wrote (the deployment's remote.react.typescript/)
 pnpm run clean
 
 # Format code

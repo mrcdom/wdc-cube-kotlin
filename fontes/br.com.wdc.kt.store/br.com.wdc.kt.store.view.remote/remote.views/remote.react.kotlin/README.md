@@ -93,6 +93,7 @@ remote.react.kotlin/
 └── src/jsMain/
     ├── resources/
     │   ├── index.html        the page: fonts, scrollbars, #root
+    │   ├── context.html      the client's description on the backend's landing page
     │   └── favicon.png
     └── kotlin/br/com/wdc/store/view/remote/react/kotlin/
         ├── Main.kt           creates the bridge (with the texts it shows when it stops, from the catalog), registers

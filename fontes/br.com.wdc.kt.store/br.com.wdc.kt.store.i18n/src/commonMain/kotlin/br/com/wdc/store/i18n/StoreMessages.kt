@@ -125,6 +125,11 @@ object MessageKeys {
     const val HomeSignOut = "home.signOut"
     const val HomeSignOutQuestion = "home.signOutQuestion"
     const val HomeWelcome = "home.welcome"
+    const val LandingIntro = "landing.intro"
+    const val LandingListError = "landing.listError"
+    const val LandingNoContexts = "landing.noContexts"
+    const val LandingNoDescription = "landing.noDescription"
+    const val LandingTitle = "landing.title"
     const val LoginDemoAccess = "login.demoAccess"
     const val LoginFeatureFastDelivery = "login.featureFastDelivery"
     const val LoginFeatureReturns = "login.featureReturns"
@@ -456,6 +461,21 @@ fun Messages.homeSignOutQuestion(): String = text(MessageKeys.HomeSignOutQuestio
 /** Welcome, */
 fun Messages.homeWelcome(): String = text(MessageKeys.HomeWelcome)
 
+/** This page showcases rendering technologies that target the browser. These are experiments and proofs of concept exploring different approaches to the remote presentation layer of the Cube MVP framework. */
+fun Messages.landingIntro(): String = text(MessageKeys.LandingIntro)
+
+/** Error listing frontend contexts. */
+fun Messages.landingListError(): String = text(MessageKeys.LandingListError)
+
+/** No frontend context available. */
+fun Messages.landingNoContexts(): String = text(MessageKeys.LandingNoContexts)
+
+/** No description available. */
+fun Messages.landingNoDescription(): String = text(MessageKeys.LandingNoDescription)
+
+/** WeDoCode — Experimental Frontends */
+fun Messages.landingTitle(): String = text(MessageKeys.LandingTitle)
+
 /** Demo access: */
 fun Messages.loginDemoAccess(): String = text(MessageKeys.LoginDemoAccess)
 
@@ -577,7 +597,7 @@ fun Messages.receiptTotal(): String = text(MessageKeys.ReceiptTotal)
 internal object CatalogTexts {
 
     /** The first word of the keys of this catalog: a module's namespace is none of them. */
-    val NAMESPACES: Set<String> = setOf("alert", "apiError", "app", "cart", "connection", "dialog", "error", "format", "home", "login", "product", "quantity", "receipt")
+    val NAMESPACES: Set<String> = setOf("alert", "apiError", "app", "cart", "connection", "dialog", "error", "format", "home", "landing", "login", "product", "quantity", "receipt")
 
     /** The text of [key] in [language] in this catalog; `null` when it has none. */
     fun text(language: Language, key: String): String? = when (language) {
@@ -705,6 +725,11 @@ internal object CatalogTexts {
                 "home.signOut" to "Sign out",
                 "home.signOutQuestion" to "Sign out? Your cart will be emptied.",
                 "home.welcome" to "Welcome,",
+                "landing.intro" to "This page showcases rendering technologies that target the browser. These are experiments and proofs of concept exploring different approaches to the remote presentation layer of the Cube MVP framework.",
+                "landing.listError" to "Error listing frontend contexts.",
+                "landing.noContexts" to "No frontend context available.",
+                "landing.noDescription" to "No description available.",
+                "landing.title" to "WeDoCode — Experimental Frontends",
                 "login.demoAccess" to "Demo access:",
                 "login.featureFastDelivery" to "Fast delivery",
                 "login.featureReturns" to "Hassle-free returns",
@@ -853,6 +878,11 @@ internal object CatalogTexts {
                 "home.signOut" to "Sair",
                 "home.signOutQuestion" to "Sair? Seu carrinho será esvaziado.",
                 "home.welcome" to "Olá,",
+                "landing.intro" to "Esta página apresenta tecnologias de renderização voltadas ao navegador. São experimentos e provas de conceito que exploram abordagens diferentes para a camada de apresentação remota do framework Cube MVP.",
+                "landing.listError" to "Erro ao listar os contextos de frontend.",
+                "landing.noContexts" to "Nenhum contexto de frontend disponível.",
+                "landing.noDescription" to "Sem descrição.",
+                "landing.title" to "WeDoCode — Frontends experimentais",
                 "login.demoAccess" to "Acesso de demonstração:",
                 "login.featureFastDelivery" to "Entrega rápida",
                 "login.featureReturns" to "Devolução sem complicação",

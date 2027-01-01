@@ -24,7 +24,7 @@ test('native web in pt-BR: the texts come from the Portuguese catalog', async ({
 
 test('remote view, TypeScript client, in pt-BR: the browser translates what the host sends', async ({ page }) => {
   const errors = watchErrors(page)
-  await page.goto('/index.html')
+  await page.goto('/remote.react.typescript/index.html')
   await signIn(page, PT)
   await expect(page.getByText('Produtos').first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Sair' }).first()).toBeAttached()

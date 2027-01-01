@@ -1,7 +1,7 @@
 # 0020. One set of design tokens, generated for every view technology
 
 - **Date:** 2026-11-26
-- **Status:** Accepted
+- **Status:** Accepted The landing page lists the deployed contexts, with the tokens' roles: [0196](0196-each-deployed-context-is-served-by-the-static-files-and-the-root-lists-them.md).
 
 ## Context
 

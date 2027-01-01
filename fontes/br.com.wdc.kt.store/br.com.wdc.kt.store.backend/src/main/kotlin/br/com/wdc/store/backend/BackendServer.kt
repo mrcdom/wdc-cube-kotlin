@@ -21,20 +21,26 @@ import br.com.wdc.store.backend.controller.DevGcController
 import br.com.wdc.store.backend.controller.DevHeapController
 import br.com.wdc.store.backend.controller.DevReloadController
 import br.com.wdc.store.backend.controller.ImageController
+import br.com.wdc.store.backend.controller.LandingPageController
 import br.com.wdc.store.backend.controller.WebCacheController
 import br.com.wdc.store.view.remote.RemoteHostBootstrap
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import io.javalin.Javalin
 import io.javalin.config.JavalinConfig
+import io.javalin.http.Context
+import io.javalin.http.HandlerType
 import io.javalin.http.staticfiles.Location
+import jakarta.servlet.DispatcherType
+import org.eclipse.jetty.ee10.servlet.FilterHolder
+import java.util.EnumSet
 import io.javalin.json.JsonMapper
 import java.io.ByteArrayInputStream
-import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.lang.reflect.Type
 import java.nio.file.Files
-import java.nio.file.Paths
+import java.nio.file.Path
 import java.time.Duration
 import kotlin.system.exitProcess
 
@@ -59,10 +65,8 @@ class BackendServer(
          */
         internal const val MAX_REQUEST_SIZE: Long = ProductImageUpdate.MAX_IMAGE * 4L / 3 + 64 * 1024
 
-        private const val STATIC_FILES_DIR = "META-INF/resources"
+        private const val STATIC_FILES_DIR = "/META-INF/resources"
         private const val STATIC_IMAGES_FILES_DIR = "$STATIC_FILES_DIR/images"
-        private const val STATIC_FILES_EXTERNAL_DIR_ENV = "STORE_STATIC_FILES_DIR"
-        private const val STATIC_FILES_EXTERNAL_DIR_PROPERTY = "store.staticFilesDir"
         private const val STATIC_HOSTED_IMAGE_PATH = "/images"
 
         private const val DEFAULT_PORT = 8080
@@ -117,23 +121,6 @@ class BackendServer(
                     path.endsWith(".ttf") ||
                     path.endsWith(".otf") ||
                     path == "/"
-        }
-
-        private fun resolveStaticFilesSettings(): StaticFilesSettings {
-            var customStaticDir = System.getProperty(STATIC_FILES_EXTERNAL_DIR_PROPERTY)
-            if (customStaticDir.isNullOrBlank()) {
-                customStaticDir = System.getenv(STATIC_FILES_EXTERNAL_DIR_ENV)
-            }
-
-            if (!customStaticDir.isNullOrBlank()) {
-                val resolvedPath = Paths.get(customStaticDir).toAbsolutePath().normalize()
-                if (Files.isDirectory(resolvedPath)) {
-                    return StaticFilesSettings(resolvedPath.toString(), Location.EXTERNAL)
-                }
-                LOG.warn("External static files directory does not exist: {} (resolved to {}). Falling back to classpath.", customStaticDir, resolvedPath)
-            }
-
-            return StaticFilesSettings(STATIC_FILES_DIR, Location.CLASSPATH)
         }
 
         @JvmStatic
@@ -217,8 +204,6 @@ class BackendServer(
         }
     }
 
-    private data class StaticFilesSettings(val directory: String, val location: Location)
-
     private val cleanUp = Defer()
 
     /** The remote views' host of this server. */
@@ -230,41 +215,9 @@ class BackendServer(
      * for the REST and the remote views alike; none by default, and then the connection's address is the client's.
      */
     private val trustedProxies = TrustedProxies(StoreConfig.config?.getList("server.trustedProxies") ?: listOf())
-    private val staticFilesSettings = resolveStaticFilesSettings()
-    private val deployedContexts: List<String> = detectDeployedContexts()
+    /** The deployed frontend contexts (`deployment/<context>`), found when the server is configured. */
+    private val deployedContexts = ArrayList<String>()
     private var app: Javalin? = null
-
-    /** The directory of the deployed frontends: `deployment/` under the work directory. */
-    private fun deploymentDir(): File =
-        StoreConfig.deploymentDir?.toFile() ?: throw IllegalStateException("Work directory not set")
-
-    /**
-     * Scans the deployment directory for subdirectories, each representing a deployed frontend
-     * context (e.g. "native" for React/JS, "compose" for Wasm/Compose).
-     */
-    private fun detectDeployedContexts(): List<String> {
-        val deploymentDir = deploymentDir()
-        if (!deploymentDir.isDirectory) return emptyList()
-
-        return deploymentDir.listFiles()
-            ?.filter { it.isDirectory && File(it, "index.html").exists() }
-            ?.map { it.name }
-            ?.sorted()
-            ?: emptyList()
-    }
-
-    /**
-     * The browser clients there to open: the remote React client's bundle (built into the static files) and the
-     * deployed contexts.
-     */
-    private fun availableClients(): Set<String> {
-        val reactBundle = when (staticFilesSettings.location) {
-            Location.EXTERNAL -> File(staticFilesSettings.directory, "index.html").exists()
-            else -> javaClass.classLoader.getResource("${staticFilesSettings.directory}/index.html") != null
-        }
-        val contexts = deployedContexts.toSet()
-        return LandingPage.CLIENTS.filter { if (it == "remote-react") reactBundle else it in contexts }.toSet()
-    }
 
     private fun createJavalinApp(): Javalin {
         val gson = Gson()
@@ -290,6 +243,15 @@ class BackendServer(
                 wsFactory.idleTimeout = Duration.ofMinutes(2)
             }
 
+            // Register MIME types and strip charset for binary/module resources.
+            // BinaryContentTypeFilter ensures .wasm → application/wasm and .mjs → application/javascript
+            // without the charset suffix that Jetty appends and browsers reject.
+            config.jetty.modifyServletContextHandler { handler ->
+                handler.mimeTypes.addMimeMapping("wasm", "application/wasm")
+                handler.mimeTypes.addMimeMapping("mjs", "application/javascript")
+                handler.addFilter(FilterHolder(BinaryContentTypeFilter()), "/*", EnumSet.of(DispatcherType.REQUEST))
+            }
+
             config.jetty.modifyServer { server ->
                 server.connectors.forEach { connector ->
                     if (connector is org.eclipse.jetty.server.ServerConnector) {
@@ -306,11 +268,8 @@ class BackendServer(
             }
             Cors(corsSettings).configure(config)
 
-            config.staticFiles.add { staticFileConfig ->
-                staticFileConfig.directory = staticFilesSettings.directory
-                staticFileConfig.location = staticFilesSettings.location
-                staticFileConfig.precompressMaxSize = 0
-            }
+            // Serve frontend assets from work/deployment/<subdir> (each subdir at its own context)
+            configureFrontendStaticFiles(config)
 
             config.staticFiles.add { staticFileConfig ->
                 staticFileConfig.directory = STATIC_IMAGES_FILES_DIR
@@ -319,17 +278,68 @@ class BackendServer(
                 staticFileConfig.precompressMaxSize = 0
             }
 
-            // Deployed frontends: registered as explicit routes in configureRoutes()
-            for (context in deployedContexts) {
-                val contextDir = File(deploymentDir(), context).absolutePath
-                LOG.info("Deployed frontend registered: /{} -> {}", context, contextDir)
-            }
-
             config.http.defaultContentType = "application/json"
             config.http.maxRequestSize = MAX_REQUEST_SIZE
 
             configureRoutes(config)
         }
+    }
+
+    /**
+     * Scans subdirectories under the work directory's `deployment/` and registers each one as an external static file
+     * source served at its own context path (`/<dirname>/`). The API routes under each context, so its pages reach the
+     * API without cross-origin issues, are registered with the routes, after the remote host's ([configureRoutes]).
+     */
+    private fun configureFrontendStaticFiles(config: JavalinConfig) {
+        val frontendBase = checkNotNull(StoreConfig.deploymentDir) { "Work directory not set" }
+        if (!Files.isDirectory(frontendBase)) {
+            LOG.info("Deployment directory not found: {} — skipping external static files", frontendBase)
+            return
+        }
+
+        try {
+            Files.list(frontendBase).use { subdirs ->
+                subdirs.filter { Files.isDirectory(it) }.sorted().forEach { subdir ->
+                    val dirPath = subdir.toString()
+                    val contextName = subdir.fileName.toString()
+                    val contextPrefix = "/$contextName"
+                    config.staticFiles.add { staticFileConfig ->
+                        staticFileConfig.directory = dirPath
+                        staticFileConfig.location = Location.EXTERNAL
+                        staticFileConfig.hostedPath = contextPrefix
+                        staticFileConfig.precompressMaxSize = 0
+                    }
+                    deployedContexts += contextName
+                    LOG.info("Serving frontend context '{}' from: {} (with API at {}/api/)", contextName, dirPath, contextPrefix)
+                }
+            }
+        } catch (e: IOException) {
+            LOG.warn("Failed to scan frontend directory: {}", frontendBase, e)
+        }
+    }
+
+    /**
+     * Answers a request for a file of a deployed context with its gzipped copy, `<file>.gz`, when the deploy wrote one
+     * and the client takes gzip: `Content-Encoding: gzip`, the file's own type, and `Vary: Accept-Encoding`. Anything
+     * else is left to the context's static files.
+     */
+    private fun servePrecompressed(ctx: Context, contextDir: Path, contextPrefix: String) {
+        if (ctx.method() != HandlerType.GET && ctx.method() != HandlerType.HEAD) return
+        if (!(ctx.header("Accept-Encoding") ?: "").contains("gzip")) return
+        val requested = ctx.path().removePrefix("$contextPrefix/")
+        if (requested.isEmpty() || requested.endsWith("/")) return
+        val gzipped = contextDir.resolve("$requested.gz").normalize()
+        if (!gzipped.startsWith(contextDir) || !Files.isRegularFile(gzipped)) return
+        val type = ctx.req().servletContext.getMimeType(requested) ?: "application/octet-stream"
+        ctx.res().contentType = type
+        // the binary types go with no charset (BinaryContentTypeFilter); the others, text, in UTF-8
+        if (type == "application/wasm") ctx.res().characterEncoding = null
+        ctx.header("Content-Encoding", "gzip")
+        Cors.addVary(ctx, "Accept-Encoding")
+        ctx.result(Files.newInputStream(gzipped))
+        // answered here: the context's static files, which would send the file itself, are skipped, and so are the
+        // handlers after it (this answer is not timed)
+        ctx.skipRemainingHandlers()
     }
 
     private fun configureRoutes(config: JavalinConfig) {
@@ -352,80 +362,29 @@ class BackendServer(
         WebCacheController.configure(config, StoreConfig.config?.getList("server.webCache.hosts") ?: listOf())
 
         // Remote host: the id each tab asks for before it opens the socket, the socket, the files of the sessions and
-        // the client's page, at the root and under each remote context (deployment/remote.*). Before the API: its session id route is
-        // under /api, and the web server takes the first route that matches, where the API answers every path no action
-        // has; and before the deployed contexts' files, whose route would take `/<context>/api/session/init` first. A
-        // page of another site opens a socket only from an origin CORS allows
+        // the client's page, at the root and under each remote context (deployment/remote.*). Before the API: its
+        // session id route is under /api, and the web server takes the first route that matches, where the API answers
+        // every path no action has. A page of another site opens a socket only from an origin CORS allows
         remoteHost.configure(config, trustedProxies) { origin ->
             corsSettings.allowAll || Cors.allows(origin, corsSettings.allowedHosts)
         }
 
         // the actions, the products' images and the document under each deployed context too, so its pages reach them
-        // by a relative address: before the context's files, whose route would take theirs
+        // by a relative address: after the remote host's, whose session id route is under each remote context's /api
         for (context in deployedContexts) businessContext.configureApi(config, "/$context")
 
-        // Serve deployed frontend files with correct MIME types and optional gzip pre-compression
+        // a file a deploy gzipped (`<file>.gz`, beside it) goes as it is to a client that takes gzip; any other is the
+        // context's static files'
+        val frontendBase = checkNotNull(StoreConfig.deploymentDir) { "Work directory not set" }
         for (context in deployedContexts) {
-            val contextBaseDir = File(deploymentDir(), context).canonicalFile
-            config.routes.get("/$context/<path>") { ctx ->
-                val requestedPath = ctx.pathParam("path")
-                val file = deployedFile(
-                    contextBaseDir = contextBaseDir,
-                    requestedPath = requestedPath,
-                )
-                if (file == null) {
-                    ctx.status(404)
-                    return@get
-                }
-                val contentType = when {
-                    requestedPath.endsWith(".js") || requestedPath.endsWith(".mjs") -> "application/javascript"
-                    requestedPath.endsWith(".css") -> "text/css"
-                    requestedPath.endsWith(".wasm") -> "application/wasm"
-                    requestedPath.endsWith(".html") -> "text/html; charset=utf-8"
-                    requestedPath.endsWith(".json") -> "application/json"
-                    requestedPath.endsWith(".png") -> "image/png"
-                    requestedPath.endsWith(".jpg") || requestedPath.endsWith(".jpeg") -> "image/jpeg"
-                    requestedPath.endsWith(".gif") -> "image/gif"
-                    requestedPath.endsWith(".svg") -> "image/svg+xml"
-                    requestedPath.endsWith(".ico") -> "image/x-icon"
-                    requestedPath.endsWith(".map") -> "application/json"
-                    requestedPath.endsWith(".txt") -> "text/plain"
-                    requestedPath.endsWith(".woff") -> "font/woff"
-                    requestedPath.endsWith(".woff2") -> "font/woff2"
-                    requestedPath.endsWith(".ttf") -> "font/ttf"
-                    else -> "application/octet-stream"
-                }
-                // Use servlet API directly to prevent Javalin/Jetty from appending ;charset=utf-8
-                // (WebAssembly.compileStreaming requires exactly "application/wasm" without parameters)
-                ctx.res().setContentType(contentType)
-                ctx.res().characterEncoding = null
-                val acceptEncoding = ctx.header("Accept-Encoding") ?: ""
-                if (acceptEncoding.contains("gzip")) {
-                    val gzFile = File(contextBaseDir, "$requestedPath.gz")
-                    if (gzFile.isFile) {
-                        ctx.header("Content-Encoding", "gzip")
-                        Cors.addVary(ctx, "Accept-Encoding")
-                        ctx.result(gzFile.inputStream())
-                        LOG.debug("Serving pre-compressed: /{}/{}", context, requestedPath)
-                        return@get
-                    }
-                }
-                ctx.result(file.inputStream())
-            }
+            config.routes.before("/$context/*") { ctx -> servePrecompressed(ctx, frontendBase.resolve(context), "/$context") }
         }
 
         // the actions and the products' images; an action that reports may be followed as a task
         businessContext.configureApi(config, "")
 
-        // the landing page: what the demo is, and which client to open
-        val landing = LandingPage(availableClients())
-        config.routes.get("/") { ctx -> ctx.html(landing.html) }
-
-        // Deployed frontend context routes: /{context} and /{context}/ → /{context}/index.html
-        for (context in deployedContexts) {
-            config.routes.get("/$context") { ctx -> ctx.redirect("/$context/index.html") }
-            config.routes.get("/$context/") { ctx -> ctx.redirect("/$context/index.html") }
-        }
+        // Landing page: lists available frontend contexts
+        LandingPageController.configure(config)
 
         // The mesh between instances (cluster.peers): its route, and the remote view sessions it tells
         businessContext.configureCluster(config, cleanUp)
@@ -482,7 +441,6 @@ class BackendServer(
             app.start(port)
             LOG.info("Javalin server started on port {}", port)
             businessContext.startCluster()
-            LOG.info("Static files served from {}: {}", staticFilesSettings.location, staticFilesSettings.directory)
             if (deployedContexts.isNotEmpty()) {
                 LOG.info("Deployed frontends: {}", deployedContexts.joinToString(", ") { "/$it/" })
             }
@@ -507,12 +465,3 @@ class BackendServer(
     }
 }
 
-/**
- * The file a request for [requestedPath] under a deployed context names, or `null` when there is none: no such file,
- * or a path that leaves the context's directory. Compared path by path, not as text: `native-old/secret.txt` is not
- * inside `native`, though its name starts the same.
- */
-internal fun deployedFile(contextBaseDir: File, requestedPath: String): File? {
-    val file = File(contextBaseDir, requestedPath).canonicalFile
-    return file.takeIf { it.toPath().startsWith(contextBaseDir.canonicalFile.toPath()) && it.isFile }
-}
