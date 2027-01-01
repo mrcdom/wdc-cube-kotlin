@@ -135,18 +135,35 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
      * action never sees another one's state halfway. No thread is blocked meanwhile. The actions that wait run in the
      * order they arrived (the lock is fair): a click and then Back run in that order. An action that starts another
      * (directly, or in a coroutine of its own) runs it at once: the lock goes along with the coroutine context.
-     * The guarded actions of [AbstractPresenter] run through here.
+     * The guarded actions of [AbstractPresenter] run through here. The [host][useHost] is told when the turn is given
+     * back ([ClientHost.turnGivenBack]), and what it throws is thrown here.
      */
     suspend fun <T> runAction(block: suspend () -> T): T {
         val mark = currentCoroutineContext()[ActionInProgress]
         if (mark?.app === this && mark.holdsTurn) return block()
-        return actionMutex.withLock {
-            val own = ActionInProgress(this)
-            withContext(own) {
-                own.owner = currentCoroutineContext()[Job]
-                block()
+        var hadTurn = false
+        val result = try {
+            actionMutex.withLock {
+                hadTurn = true
+                val own = ActionInProgress(this)
+                withContext(own) {
+                    own.owner = currentCoroutineContext()[Job]
+                    block()
+                }
             }
+        } catch (failed: Throwable) {
+            // cancelled while it waited for the turn: it has none to give back
+            if (!hadTurn) throw failed
+            try {
+                host?.turnGivenBack()
+            } catch (told: Throwable) {
+                if (told !== failed) told.addSuppressed(failed)
+                throw told
+            }
+            throw failed
         }
+        host?.turnGivenBack()
+        return result
     }
 
     /**
@@ -170,7 +187,8 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
      * returns it. Meanwhile the action lets the others run: the click that answers, Back, a push. Once the answer is
      * given, the action waits for its turn again, behind the ones that arrived before, and goes on. What it read
      * before waiting may have changed by then: the page it asked from may be gone (its presenter released, which
-     * should give the answer that cancels).
+     * should give the answer that cancels). The [host][useHost] is told that the turn is lent, and what it throws is
+     * thrown here ([ClientHost.turnGivenBack]).
      *
      * Only from the action's own coroutine, the one [runAction] runs it in (a nested `runAction` included), directly
      * in its body: a coroutine the action started — `launch`, `async`, and also `coroutineScope` or `withContext` —
@@ -194,6 +212,7 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
         mark.holdsTurn = false
         actionMutex.unlock()
         try {
+            host?.turnGivenBack()
             return answer.await()
         } finally {
             // the turn comes back even when the wait was cancelled: the action that holds the lock gives it back

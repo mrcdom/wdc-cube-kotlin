@@ -70,6 +70,7 @@ final class br.com.wdc.framework.cube.test/TestHost : br.com.wdc.framework.cube/
     final fun requestClientFile(br.com.wdc.framework.cube/ChosenFile, kotlin/Long, kotlin/Boolean): kotlin.coroutines/SuspendFunction0<kotlin/ByteArray> // br.com.wdc.framework.cube.test/TestHost.requestClientFile|requestClientFile(br.com.wdc.framework.cube.ChosenFile;kotlin.Long;kotlin.Boolean){}[0]
     final fun sessionStore(): br.com.wdc.framework.commons.storage/ClientStorage // br.com.wdc.framework.cube.test/TestHost.sessionStore|sessionStore(){}[0]
     final fun startOffTurn(kotlin.coroutines/SuspendFunction0<kotlin/Unit>) // br.com.wdc.framework.cube.test/TestHost.startOffTurn|startOffTurn(kotlin.coroutines.SuspendFunction0<kotlin.Unit>){}[0]
+    final fun turnGivenBack() // br.com.wdc.framework.cube.test/TestHost.turnGivenBack|turnGivenBack(){}[0]
     final fun updateHistory() // br.com.wdc.framework.cube.test/TestHost.updateHistory|updateHistory(){}[0]
     final fun withClientAddress(kotlin/String?): br.com.wdc.framework.cube.test/TestHost // br.com.wdc.framework.cube.test/TestHost.withClientAddress|withClientAddress(kotlin.String?){}[0]
     final suspend fun back(): kotlin/Boolean // br.com.wdc.framework.cube.test/TestHost.back|back(){}[0]

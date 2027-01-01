@@ -15,6 +15,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 
 /** A notes application, outside the framework, tested with no mock application of its own. */
@@ -64,6 +69,58 @@ class TestHostTest {
 
         val onKeepThePresenter = action { scope.extra = listOf(this) }
 
+        private val keep = delivery<String> { scope.extra = listOf(this) }
+
+        private val broken = delivery<String> { throw AssertionError("the answer broke: $it") }
+
+        /** The answer waits for the turn of the action that starts the load. */
+        val onLoadWhatCannotBeShown = action { keep.start { "x" } }
+
+        val onLoadWhatBreaks = action { broken.start { "x" } }
+
+        val onLoadTwoAndTheFirstBreaks = action {
+            broken.start { "x" }
+            load.start { "the second" }
+        }
+
+        private val reporting = delivery<String> { scope.text = it }
+            .reporting<Int> { throw AssertionError("the report broke: $it") }
+
+        val onLoadWhoseReportBreaks = action {
+            reporting.start { progress ->
+                progress.report(1)
+                "done"
+            }
+        }
+
+        private val refused = delivery<String> { error("refused") }
+
+        override fun onActionFailure(e: Exception) = throw IllegalStateException("not handled", e)
+
+        /** The answer's failure gets past its guard as an exception, which the guard of this action would catch. */
+        val onLoadWhatIsRefusedAndAsk = action {
+            refused.start { "x" }
+            app.await(app.asked)
+        }
+
+        /** Another action comes, and waits for the turn, before the load is started. */
+        val onLoadWhatBreaksAfter = actionOf<() -> Unit> { another ->
+            another()
+            broken.start { "x" }
+        }
+
+        val onNothing = action {}
+
+        val onLoadWhatBreaksAndFail = action {
+            broken.start { "x" }
+            throw NotImplementedError("the action broke")
+        }
+
+        val onLoadWhatBreaksAndAsk = action {
+            broken.start { "x" }
+            app.await(app.asked)
+        }
+
         fun onDelete() {
             app.dialogs.confirm(this, "Delete it?") { yes -> if (yes) NotesKeys(app).flipReplacing() }
         }
@@ -91,6 +148,9 @@ class TestHostTest {
         val dialogs = Dialogs<String>(this) {}
         var note: NotePresenter? = null
         var notes: NotesPresenter? = null
+
+        /** What an action waits for, letting the others run. */
+        val asked = CompletableDeferred<Unit>()
 
         init {
             useHost(host)
@@ -180,6 +240,116 @@ class TestHostTest {
                 "NotePresenter, which is no data",
             failure.message,
         )
+    }
+
+    @Test
+    fun aScopeThatCouldNotGoToAClient_changedByTheAnswerOfALoad_failsTheActionThatStartedIt() = runTest {
+        val app = NotesApp()
+        app.host.startAt(noteAddress(3))
+        app.notes!!.scope.content = app.note!!.scope
+
+        // the last step of a test: nothing else is asked of the host
+        val failure = assertFailsWith<AssertionError> { app.note!!.onLoadWhatCannotBeShown() }
+
+        assertEquals(
+            "A remote client could not be shown this screen: NoteScope.extra cannot be written: it holds a " +
+                "NotePresenter, which is no data",
+            failure.message,
+        )
+    }
+
+    @Test
+    fun anAnswerThatBreaks_failsTheActionThatStartedTheLoad_onlyOnce() = runTest {
+        val app = NotesApp()
+        app.host.startAt(noteAddress(3))
+
+        val failure = assertFailsWith<AssertionError> { app.note!!.onLoadWhatBreaks() }
+
+        assertEquals("the answer broke: x", failure.message)
+        app.host.runAllHeld() // told once: nothing is left for the next call
+    }
+
+    @Test
+    fun anActionThatFailsToo_isToldWithTheAnswersFailure() = runTest {
+        val app = NotesApp()
+        app.host.startAt(noteAddress(3))
+
+        val failure = assertFailsWith<AssertionError> { app.note!!.onLoadWhatBreaksAndFail() }
+
+        assertEquals("the answer broke: x", failure.message)
+        assertEquals(listOf<String?>("the action broke"), failure.suppressedExceptions.map { it.message })
+    }
+
+    @Test
+    fun anAnswerThatBreaks_whileTheActionWaits_failsTheAction_andTheTurnIsGivenBack() = runTest {
+        val app = NotesApp()
+        app.host.startAt(noteAddress(3))
+
+        // the question is never answered: the action fails as soon as it lets the answer run
+        val failure = assertFailsWith<AssertionError> { app.note!!.onLoadWhatBreaksAndAsk() }
+
+        assertEquals("the answer broke: x", failure.message)
+        assertEquals("free", app.runAction { "free" })
+    }
+
+    @Test
+    fun anAnswerThatIsRefused_whileTheActionWaits_isNotTakenForAFailureOfTheAction() = runTest {
+        val app = NotesApp()
+        app.host.startAt(noteAddress(3))
+
+        val failure = assertFailsWith<AssertionError> { app.note!!.onLoadWhatIsRefusedAndAsk() }
+
+        assertEquals("A call off the turn failed: not handled", failure.message)
+    }
+
+    @Test
+    fun theFirstOfTwoAnswersThatBreaks_failsTheAction_andTheSecondIsApplied() = runTest {
+        val app = NotesApp()
+        app.host.startAt(noteAddress(3))
+
+        val failure = assertFailsWith<AssertionError> { app.note!!.onLoadTwoAndTheFirstBreaks() }
+
+        assertEquals("the answer broke: x", failure.message)
+        assertEquals("the second", app.note!!.scope.text)
+    }
+
+    @Test
+    fun aReportThatBreaks_failsTheActionThatStartedTheLoad() = runTest {
+        val app = NotesApp()
+        app.host.startAt(noteAddress(3))
+
+        val failure = assertFailsWith<AssertionError> { app.note!!.onLoadWhoseReportBreaks() }
+
+        assertEquals("the report broke: 1", failure.message)
+    }
+
+    @Test
+    fun anAnswerBehindAnotherAction_failsThatAction_whichGivesItTheTurn() = runTest {
+        val app = NotesApp()
+        app.host.startAt(noteAddress(3))
+        var behind: Deferred<Throwable?>? = null
+
+        app.note!!.onLoadWhatBreaksAfter {
+            behind = async(start = CoroutineStart.UNDISPATCHED) { runCatching { app.note!!.onNothing() }.exceptionOrNull() }
+        }
+
+        assertEquals("the answer broke: x", behind!!.await()?.message)
+    }
+
+    @Test
+    fun anActionRunInACoroutineResumedUnconfined_failsToo() = runTest {
+        val app = NotesApp()
+        app.host.startAt(noteAddress(3))
+        val go = CompletableDeferred<Unit>()
+
+        // the action runs inside the loop of the unconfined coroutines, as the coroutine is resumed
+        val failed = async(Dispatchers.Unconfined) {
+            go.await()
+            runCatching { app.note!!.onLoadWhatBreaks() }.exceptionOrNull()
+        }
+        launch(Dispatchers.Unconfined) { go.complete(Unit) }
+
+        assertEquals("the answer broke: x", failed.await()?.message)
     }
 
     @Test

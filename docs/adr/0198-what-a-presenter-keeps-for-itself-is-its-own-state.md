@@ -1,7 +1,7 @@
 # 0198. What a presenter keeps for itself is its own state, not its scope's
 
 - **Date:** 2027-01-01
-- **Status:** Accepted; amends [0061](0061-a-scope-goes-as-a-patch-of-what-changed.md), [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md), [0113](0113-small-choices-settled-by-the-better-form.md), [0137](0137-presenters-are-tested-on-a-test-host.md), [0157](0157-a-forms-checks-run-together-and-each-mark-is-declared-next-to-its-field.md) and [0181](0181-a-prop-is-named-by-its-property-once.md)
+- **Status:** Accepted; amends [0061](0061-a-scope-goes-as-a-patch-of-what-changed.md), [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md), [0113](0113-small-choices-settled-by-the-better-form.md), [0137](0137-presenters-are-tested-on-a-test-host.md), [0157](0157-a-forms-checks-run-together-and-each-mark-is-declared-next-to-its-field.md) and [0181](0181-a-prop-is-named-by-its-property-once.md); amended by [0199](0199-an-answer-that-fails-fails-the-action-it-waited-for.md) (a screen shown by the answer of a load fails the action that gives it its turn)
 
 ## Context
 

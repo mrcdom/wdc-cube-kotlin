@@ -55,6 +55,7 @@ public final class br/com/wdc/framework/cube/test/TestHost : br/com/wdc/framewor
 	public fun sessionStore ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
 	public final fun startAt (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun startOffTurn (Lkotlin/jvm/functions/Function1;)V
+	public fun turnGivenBack ()V
 	public fun updateHistory ()V
 	public final fun withClientAddress (Ljava/lang/String;)Lbr/com/wdc/framework/cube/test/TestHost;
 }

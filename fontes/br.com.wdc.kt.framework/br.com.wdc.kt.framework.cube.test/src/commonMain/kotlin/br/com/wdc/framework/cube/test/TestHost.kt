@@ -12,12 +12,15 @@ import br.com.wdc.framework.cube.Scope
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
@@ -37,8 +40,8 @@ import kotlinx.coroutines.launch
  * - The calls off the turn of the actions — a `Delivery`'s call and each of its reports — run at once, each in a
  *   coroutine of its own, on the caller's thread until it first suspends (none of the caller's context goes with it,
  *   so not its turn): a test sees an answer when the action that asked returns, as the server's actions run
- *   in-process and never really suspend. After [hold] they wait, in the order they came, for the test to run them:
- *   [runHeld], [runHeldOffTurn], [runAllHeld].
+ *   in-process and never really suspend. What an answer's guard does not catch (an [Error]) fails that action. After
+ *   [hold] they wait, in the order they came, for the test to run them: [runHeld], [runHeldOffTurn], [runAllHeld].
  * - The history records each address the application publishes ([history]).
  * - Each scope on show is written as the remote host writes it ([Scope.write]), whole the first time and then what
  *   changed, when a navigation is accepted and after each action: a scope that could not go to a client fails the test
@@ -71,10 +74,19 @@ class TestHost(
         /** The language and time zone of the client of an application under test. */
         val LOCALE: ClientLocale = ClientLocale("en-US", "UTC")
 
+        /**
+         * Resumes a call at once, on the thread that resumes it. [Dispatchers.Unconfined] would not when that thread is
+         * already resuming another of its coroutines: an answer would then run only after the action that gave it the
+         * turn had returned. A call that yields in a long loop nests as deep as it loops.
+         */
+        private object AtOnce : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
+        }
+
         /** What a call started off the turn is while it runs, before [startOffTurn] returns. */
         private val RUNNING = Any()
 
-        /** What it is once [startOffTurn] returned: a failure from then on waits for the next call. */
+        /** What it is once [startOffTurn] returned: a failure from then on waits for [throwFailedCall]. */
         private val RETURNED = Any()
     }
 
@@ -155,7 +167,7 @@ class TestHost(
     suspend fun runHeld(index: Int) {
         throwFailedCall()
         val call = heldCall(index)
-        CoroutineScope(Dispatchers.Unconfined).async(start = CoroutineStart.UNDISPATCHED) { call() }.await()
+        CoroutineScope(AtOnce).async(start = CoroutineStart.UNDISPATCHED) { call() }.await()
     }
 
     /**
@@ -198,9 +210,10 @@ class TestHost(
 
     /**
      * Runs [call] on the caller's thread until it first suspends, unless calls are held ([hold]). Its failure is the
-     * caller's when it fails before it suspends; one that comes later is thrown by the next call the application, or
-     * the test, makes to the host's calls ([startOffTurn], [runHeld], [runHeldOffTurn], [runAllHeld]): a failure off
-     * the turn fails the test, as it would fail the application.
+     * caller's when it fails before it suspends. An answer that waited for a turn fails the action that gives it
+     * the turn ([turnGivenBack]): the one that started the load, unless another action was waiting before the answer. A failure that comes with no action in progress, of a call
+     * that really suspended, is thrown by the next action or the next call to the host's calls ([startOffTurn],
+     * [runHeld], [runHeldOffTurn], [runAllHeld]).
      */
     override fun startOffTurn(call: suspend () -> Unit) {
         throwFailedCall()
@@ -209,13 +222,13 @@ class TestHost(
             if (held.compareAndSet(calls, calls + call)) return
         }
         val outcome = AtomicReference<Any?>(RUNNING)
-        CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+        CoroutineScope(AtOnce).launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 call()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                // before startOffTurn returned, the failure is its caller's; later, it waits for the next call
+                // before startOffTurn returned, the failure is its caller's; later, it waits for throwFailedCall
                 if (!outcome.compareAndSet(RUNNING, e) && failedCall.load() == null) failedCall.store(e)
             }
         }
@@ -223,11 +236,20 @@ class TestHost(
         if (failure is Throwable) throw failure
     }
 
-    /** A call not held that failed after it suspended, until the next call to the host's calls throws it. */
+    /** A call not held that failed after it suspended, until an action's end or a call to the host's calls throws it. */
     private val failedCall = AtomicReference<Throwable?>(null)
 
     private fun throwFailedCall() {
         failedCall.exchange(null)?.let { throw it }
+    }
+
+    /**
+     * Throws the failure of an answer that waited for the turn: the action that gave it the turn fails. Always an
+     * [Error], which the guard of an action that waits ([CubeApplication.await]) does not catch.
+     */
+    override fun turnGivenBack() {
+        val failure = failedCall.exchange(null) ?: return
+        throw failure as? Error ?: AssertionError("A call off the turn failed: ${failure.message}", failure)
     }
 
     /** The test keeps the files the user chose on the application; a file not kept there is gone. */

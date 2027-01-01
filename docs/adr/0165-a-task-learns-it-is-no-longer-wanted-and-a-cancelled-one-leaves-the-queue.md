@@ -1,7 +1,7 @@
 # 0165. A task learns it is no longer wanted, and a cancelled one leaves the queue
 
 - **Date:** 2026-12-30
-- **Status:** Accepted. Amends [0146](0146-a-long-action-reports-how-far-it-got-to-its-caller.md) (the close of the tasks, when a runner asks for one, the wait of a refused look) and [0140](0140-the-background-work-gets-its-scheduler.md) (a cancelled task).
+- **Status:** Accepted. Amends [0146](0146-a-long-action-reports-how-far-it-got-to-its-caller.md) (the close of the tasks, when a runner asks for one, the wait of a refused look) and [0140](0140-the-background-work-gets-its-scheduler.md) (a cancelled task). Amended by [0199](0199-an-answer-that-fails-fails-the-action-it-waited-for.md) (a failed answer that waited for the turn is thrown by the action)
 
 ## Context
 

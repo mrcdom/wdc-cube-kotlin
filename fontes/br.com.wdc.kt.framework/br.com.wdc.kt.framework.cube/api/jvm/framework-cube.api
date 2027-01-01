@@ -133,7 +133,12 @@ public abstract interface class br/com/wdc/framework/cube/ClientHost {
 	public abstract fun requestClientFile (Lbr/com/wdc/framework/cube/ChosenFile;JZ)Lkotlin/jvm/functions/Function1;
 	public abstract fun sessionStore ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
 	public abstract fun startOffTurn (Lkotlin/jvm/functions/Function1;)V
+	public fun turnGivenBack ()V
 	public abstract fun updateHistory ()V
+}
+
+public final class br/com/wdc/framework/cube/ClientHost$DefaultImpls {
+	public static fun turnGivenBack (Lbr/com/wdc/framework/cube/ClientHost;)V
 }
 
 public final class br/com/wdc/framework/cube/ClientInputException : java/lang/IllegalArgumentException {

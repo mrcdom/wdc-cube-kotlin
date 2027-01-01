@@ -15,6 +15,15 @@ interface ClientHost {
     /** Reads a file the user chose from the client ([CubeApplication.requestClientFile]). */
     fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray
 
+    /**
+     * An action gave its turn back ([CubeApplication.runAction]), or lent it while it waits
+     * ([CubeApplication.await]): the answers that waited for the turn may have run by now, on this same thread when
+     * the host runs them at once. Called without the turn, in the coroutine that ran the action: what this throws is
+     * thrown to the action's caller, past its guard, or, for an action that waits, out of its `await`. Nothing by
+     * default; a test host throws here the failure of an answer. The application has no hook of its own for it.
+     */
+    fun turnGivenBack() {}
+
     /** Every delivery started has had its answer applied ([CubeApplication.deliveriesSettled]). */
     fun deliveriesSettled()
 
