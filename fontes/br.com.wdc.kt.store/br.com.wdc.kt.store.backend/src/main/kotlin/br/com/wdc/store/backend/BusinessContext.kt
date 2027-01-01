@@ -153,7 +153,7 @@ class BusinessContext(private val remoteHost: RemoteHostBootstrap) {
 
             // an action that reports runs as a task, on the server's scheduler, for a client that prefers one. Made
             // last, so that it closes first: its tasks are cancelled and waited for while the data source, the
-            // repositories, the authentication and the scheduler they run on are still there
+            // authentication, the mesh and the scheduler they run on are still there
             val tasks = ApiTasks(scheduler)
             cleanUp.push { tasks.close() }
             this.apiDispatcher = ApiDispatcher(apiRegistry, tasks)

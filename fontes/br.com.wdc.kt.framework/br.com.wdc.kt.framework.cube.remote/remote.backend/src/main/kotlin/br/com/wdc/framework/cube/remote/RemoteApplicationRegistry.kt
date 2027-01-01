@@ -305,9 +305,10 @@ class RemoteApplicationRegistry(
      * Starts the registry's background work on [scheduler]: every [FLUSH_INTERVAL_MS] it sends what changed in the
      * sessions outside a client message, or while its events run, and every [expiryInterval] it releases the
      * applications past their life ([removeExpireds]); without it, a screen would draw only what its last answer
-     * carried, and an application whose client went away would stay in memory for good. [cleanUp] stops both, and a
-     * start after it starts again. A start that fails halfway undoes what it scheduled and leaves the registry not
-     * started; the clean-up of a start stops only that start, never a later one.
+     * carried, and an application whose client went away would stay in memory for good. [cleanUp] stops both and
+     * empties the queue of the sessions waiting for a flush, and a start after it starts again. A start that fails
+     * halfway undoes what it scheduled and leaves the registry not started; the clean-up of a start stops only that
+     * start, never a later one.
      *
      * @throws IllegalStateException when it is started already: a second start would leave the first's work running
      *   on a scheduler the caller may stop
@@ -347,6 +348,8 @@ class RemoteApplicationRegistry(
         started.sweeping.remove()
         started.expiring.remove()
         work = null
+        // what waited for a flush goes with the start that would have made it: a later start flushes what changes
+        // after it, each session queued again by its next change
         dirty.clear()
         LOG.info("RemoteApplicationRegistry stopped")
     }

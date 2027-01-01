@@ -14,8 +14,11 @@ class RemoteApplicationRegistryTest {
 
     private val registry = RemoteApplicationRegistry(TEST_SECURITY) { _, _ -> error("no session is made here") }
 
-    /** Keeps what is scheduled on it, never runs it; the [failAt]-th periodic schedule fails. */
-    private class CountingScheduler : ScheduledExecutor {
+    /**
+     * Keeps what is scheduled on it, never runs it; the [failAt]-th periodic schedule fails. The registry's tests start
+     * it with one, and run its work themselves.
+     */
+    internal class CountingScheduler : ScheduledExecutor {
         val live = ArrayList<String>()
         var failAt = 0
         var periodic = 0
