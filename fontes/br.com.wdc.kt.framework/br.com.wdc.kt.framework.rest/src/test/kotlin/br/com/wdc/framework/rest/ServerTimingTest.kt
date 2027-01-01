@@ -16,7 +16,7 @@ class ServerTimingTest {
     private val total = Regex("""^total;dur=\d+\.\d{3}$""")
 
     private val server = RestTestServer { config ->
-        Cors.install(config) { anyOrigin(); exposedHeaders += Api.SERVER_TIMING_HEADER; exposedHeaders += "X-Other" }
+        Cors(CorsSettings(allowAll = true, allowedHosts = listOf(), allowCredentials = false)).configure(config)
         Shop().registry.let { JavalinApiRoutes.configure(config, "", it, ApiDispatcher(it)) }
         JavalinApiRoutes.beside(config, "/beside")
         config.routes.get("/beside") { ctx -> ctx.result("ok") }
@@ -60,8 +60,7 @@ class ServerTimingTest {
             extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "GET"),
         )
         val response = server.client().header("Origin", "https://app.example").get("/api/catalog")
-        val exposed = preflight.header("Access-Control-Expose-Headers")!!
-        assertTrue("Server-Timing" in exposed && "X-Other" in exposed, exposed)
-        assertTrue("Server-Timing" in response.header("Access-Control-Expose-Headers")!!)
+        assertEquals(Api.SERVER_TIMING_HEADER, preflight.header("Access-Control-Expose-Headers"))
+        assertEquals(Api.SERVER_TIMING_HEADER, response.header("Access-Control-Expose-Headers"))
     }
 }

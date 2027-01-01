@@ -23,7 +23,8 @@ import kotlinx.coroutines.runBlocking
  * ```kotlin
  * Javalin.create { config ->
  *     ClientAddress.install(config, TrustedProxies(listOf("172.30.0.10")))
- *     Cors.install(config) { allowOrigins("https://shop.example"); exposedHeaders += Api.SERVER_TIMING_HEADER }
+ *     Cors(CorsSettings(allowAll = false, allowedHosts = listOf("https://shop.example"), allowCredentials = true))
+ *         .configure(config)
  *     JavalinApiRoutes.configure(config, "", registry, ApiDispatcher(registry, tasks))
  *     JavalinApiRoutes.document(config, "/openapi.json", OpenApiWriter(ShopApi.ALL).toJson())
  * }
@@ -39,7 +40,7 @@ import kotlinx.coroutines.runBlocking
  *   no-referrer`, and `Cache-Control: no-store` unless the route said how its answer may be kept;
  * - **says the time the server spent on it**: `Server-Timing: total;dur=<ms>`, which the browser's developer tools
  *   show next to the network time; after the `action` metric the dispatcher wrote for an action carried out
- *   (`action;dur=1.234, total;dur=1.500`). A CORS preflight carries the security headers only.
+ *   (`action;dur=1.234, total;dur=1.500`). A CORS preflight is [Cors]'s, answered before these: it carries neither.
  *
  * The web server takes the first route that matches: a route of another component under the base (a remote view's
  * session id at `/api/session/init`) is registered before these.
@@ -155,8 +156,7 @@ object JavalinApiRoutes {
      * API's failure body, and the request goes no further.
      */
     private fun receive(ctx: Context) {
-        // a CORS preflight is the CORS handler's to answer: it says no time
-        if (ctx.method() != HandlerType.OPTIONS) ctx.attribute(STARTED_AT, System.nanoTime())
+        ctx.attribute(STARTED_AT, System.nanoTime())
         try {
             ctx.bodyAsBytes()
         } catch (refused: HttpResponseException) {

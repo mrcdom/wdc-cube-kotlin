@@ -21,7 +21,8 @@ val tasks = ApiTasks(scheduler)                              // the long actions
 Javalin.create { config ->
     config.http.maxRequestSize = 1_000_000                   // a larger body is refused, 413
     ClientAddress.install(config, TrustedProxies(listOf("172.30.0.10")))
-    Cors.install(config) { allowOrigins("https://shop.example"); exposedHeaders += Api.SERVER_TIMING_HEADER }
+    Cors(CorsSettings(allowAll = false, allowedHosts = listOf("https://shop.example"), allowCredentials = true))
+        .configure(config)
 
     // each action at its method and route under /api, the tasks at /api/tasks/{task}
     JavalinApiRoutes.configure(config, "", registry, ApiDispatcher(registry, tasks))
@@ -44,21 +45,21 @@ The web server takes the first route that matches: a route of another component 
 Every answer under the base, a refusal included, and every route registered with `beside(config, path)`:
 
 - **is answered once its whole body is received.** A route that answers first (a refusal of the path or of the token) would leave the rest of the body on its way: the server then closes the connection with data unread, which resets it, and the client may lose the very answer it was sent. A body over the server's limit (`config.http.maxRequestSize`) is refused, 413, with the API's failure body (`api.INVALID_INPUT`, "The request's body is larger than the server takes"), whatever exception handler the server has;
-- **carries the security headers** (`securityHeaders(ctx)`): `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store` unless the route said how its answer may be kept (an image's `no-cache`, with its `ETag`). A CORS preflight carries them too;
-- **says the time the server spent on it**: `Server-Timing: total;dur=<ms>`, after the `action` measurement the dispatcher wrote for an action carried out (`action;dur=1.234, total;dur=1.500`), which the client's `HttpActionRunner` reads. A refusal says the total only; a CORS preflight says no time. A page on another origin reads it only when CORS exposes it (`exposedHeaders += Api.SERVER_TIMING_HEADER`).
+- **carries the security headers** (`securityHeaders(ctx)`): `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store` unless the route said how its answer may be kept (an image's `no-cache`, with its `ETag`);
+- **says the time the server spent on it**: `Server-Timing: total;dur=<ms>`, after the `action` measurement the dispatcher wrote for an action carried out (`action;dur=1.234, total;dur=1.500`), which the client's `HttpActionRunner` reads. A refusal says the total only. A page on another origin reads it because `Cors` exposes it.
 
 A route served beside the API answers its failures as the API does: `JavalinApiRoutes.answerFailure(ctx, ApiException(...))` writes the status and `{"code", "message", "params"}`, with `Cache-Control: no-store`, and `Retry-After` on a 429 that says its seconds. A server's last exception handler may answer with it too (`ApiException(Api.Error.INTERNAL)`). `JavalinApiRoutes.document(config, path, json)` serves a JSON document (the OpenAPI one) with the security headers.
 
 ## CORS
 
-`Cors.install(config) { … }` answers CORS for the whole server: the API, the pages and the WebSocket hosts alike.
+`Cors(settings).configure(config)` answers CORS for the whole server: the API, the pages and the WebSocket hosts alike. A page of an allowed origin gets the headers that let it read the answers; one of another origin gets none (its browser then keeps the answer from it), but the request is served, not refused.
 
-- `anyOrigin() | allowOrigins(…); allowCredentials; reflectClientOrigin; maxAge; allowMethods; exposedHeaders; path` answers the preflight before the routes, with 204 and the methods the server takes (`allowMethods`, by default `GET, POST, PUT, PATCH, DELETE, OPTIONS`), not the one the browser asked for. A preflight to an action that needs a session is answered without one: the browser sends none.
-- A preflight carries `Access-Control-Max-Age`: `maxAge` seconds, 600 unless set (negative: not sent).
-- An origin without a scheme means `https://`; `*.example.com` allows the subdomains, on `https` with no port written only; the port is part of the origin. An entry is an origin, `scheme://host[:port]`: one with a path, a query, a fragment or a user, or a wildcard otherwise, is refused when CORS is installed, saying why (`Cors.refusalOf`, which a configuration can call as it reads its entries).
-- Every answer carries `Vary: Origin`, unless `anyOrigin()`: a shared cache keeps one copy per origin, the one asked without `Origin` included. `Cors.addVary(ctx, name)` adds another name after it, once.
-- A request from the server's own origin (the `Origin` matches the `Host`) is not a CORS request and passes untouched; one from an origin not allowed is answered without the CORS headers (the browser hides the answer from the page), not refused.
-- `anyOrigin()` with `allowCredentials` is a configuration error: use `reflectClientOrigin`. CORS with no origin at all is one too.
+- `CorsSettings(allowAll, allowedHosts, allowCredentials)` says who: `allowAll` lets any origin read (`Access-Control-Allow-Origin: *`) and none with credentials; otherwise the origins of `allowedHosts`, with `Access-Control-Allow-Credentials: true` when `allowCredentials`. Made with `allowAll` and `allowCredentials`, a wildcard that is not for https or writes a port, or an entry that is no origin, it throws `IllegalArgumentException`, saying why.
+- An entry is an origin as the browser sends it (`scheme://host[:port]`, `tauri://localhost`); a host alone means https; `*.example.org` allows the subdomains of `example.org` on https at its default port, not the domain itself. Origins are compared by their parts, the scheme's default port filled in: `https://x:443` is `https://x`. `Cors.allows(origin, allowed)` answers the same for what else a page of another site may reach (a remote view's socket); an entry that is no origin allows nothing.
+- The preflight (an `OPTIONS` with `Access-Control-Request-Method`) is answered 204 for any path, before routing and before any other handler, a session's included: the browser sends none. It carries `Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS`, the `Access-Control-Request-Headers` the browser asked for as `Access-Control-Allow-Headers`, and `Access-Control-Max-Age: 600`.
+- An allowed origin's answer exposes `Server-Timing` (`Access-Control-Expose-Headers`).
+- Every answer carries `Vary: Origin`, unless `allowAll`: a shared cache keeps one copy per origin, the one asked without `Origin` included. `Cors.addVary(ctx, header)` adds another name after it, once (not after a `*`).
+- A request from the server's own origin (its `Origin` names the request's `Host`, the scheme's default port filled in) is not a CORS request and gets no CORS headers.
 
 ## The client's address
 
@@ -76,7 +77,7 @@ RestTestServer(registry).use { server ->                     // its dispatcher, 
 
 // or with whatever else the server has: CORS, the routes beside the API
 RestTestServer { config ->
-    Cors.install(config) { anyOrigin() }
+    Cors(CorsSettings(allowAll = true, allowedHosts = listOf(), allowCredentials = false)).configure(config)
     JavalinApiRoutes.configure(config, "", registry, ApiDispatcher(registry))
 }.use { server -> … }
 ```
@@ -89,7 +90,7 @@ The `TestClient` sends any verb, with query, fixed or per-call headers and a tex
 src/main/kotlin/br/com/wdc/framework/rest/
 ├── JavalinApiRoutes.kt     # The dispatcher's routes on a Javalin, the routes beside them, their headers and failures
 ├── Cors.kt                 # CORS for the whole server
-├── CorsOptions.kt          # Which origins, with or without credentials
+├── CorsSettings.kt         # Which origins, with or without credentials
 ├── ClientAddress.kt        # ctx.ip() behind a trusted proxy
 └── testing/RestTestServer.kt  # A Javalin in process, its client and its answers
 src/test/kotlin/br/com/wdc/framework/rest/

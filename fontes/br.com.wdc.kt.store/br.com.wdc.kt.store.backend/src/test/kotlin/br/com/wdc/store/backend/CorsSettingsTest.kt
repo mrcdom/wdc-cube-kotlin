@@ -1,7 +1,9 @@
 package br.com.wdc.store.backend
 
-import br.com.wdc.store.backend.BackendServer.CorsSettings
 import br.com.wdc.framework.domain.config.AppConfig
+import br.com.wdc.framework.rest.CorsSettings
+import br.com.wdc.store.backend.BackendServer.Companion.DEFAULT_ALLOWED_HOSTS
+import br.com.wdc.store.backend.BackendServer.Companion.resolveCorsSettings
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,7 +11,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The CORS policy comes from `server.cors.*`, and any origin never goes with credentials. */
+/** The CORS policy comes from `server.cors.*`, any origin never goes with credentials, and a refusal names the section. */
 class CorsSettingsTest {
 
     private fun config(vararg entries: Pair<String, String>): AppConfig {
@@ -24,29 +26,30 @@ class CorsSettingsTest {
 
     @Test
     fun withNoKey_theDefaultOriginsGetTheHeaders_withCredentials() {
-        assertEquals(CorsSettings.DEFAULT, CorsSettings.of(config()))
+        assertEquals(CorsSettings(false, DEFAULT_ALLOWED_HOSTS, true), resolveCorsSettings(config()))
     }
 
     @Test
     fun theListedOrigins_replaceTheDefaults() {
-        val cors = CorsSettings.of(config("server.cors.allowedHosts" to """["https://app.example.org", "*.example.com"]"""))
+        val cors = resolveCorsSettings(config("server.cors.allowedHosts" to """["https://app.example.org", "*.example.com"]"""))
         assertEquals(listOf("https://app.example.org", "*.example.com"), cors.allowedHosts)
         assertTrue(cors.allowCredentials)
     }
 
     @Test
     fun anyOrigin_goesWithoutCredentials_unlessTheyAreAskedFor_andThenTheStartStops() {
-        assertFalse(CorsSettings.of(config("server.cors.allowAll" to "true")).allowCredentials)
-        assertFailsWith<IllegalArgumentException> {
-            CorsSettings.of(config("server.cors.allowAll" to "true", "server.cors.allowCredentials" to "true"))
+        assertFalse(resolveCorsSettings(config("server.cors.allowAll" to "true")).allowCredentials)
+        val refused = assertFailsWith<IllegalArgumentException> {
+            resolveCorsSettings(config("server.cors.allowAll" to "true", "server.cors.allowCredentials" to "true"))
         }
+        assertTrue(refused.message.orEmpty().startsWith("server.cors: allowAll does not combine"), "${refused.message}")
     }
 
     @Test
     fun anEntryThatIsNoOrigin_stopsTheStart_namingTheKey() {
         val refused = assertFailsWith<IllegalArgumentException> {
-            CorsSettings.of(config("server.cors.allowedHosts" to """["https://app.example.org/admin"]"""))
+            resolveCorsSettings(config("server.cors.allowedHosts" to """["https://app.example.org/admin"]"""))
         }
-        assertTrue(refused.message.orEmpty().startsWith("server.cors.allowedHosts: Not a valid origin"), "${refused.message}")
+        assertTrue(refused.message.orEmpty().startsWith("server.cors: Not a valid origin"), "${refused.message}")
     }
 }

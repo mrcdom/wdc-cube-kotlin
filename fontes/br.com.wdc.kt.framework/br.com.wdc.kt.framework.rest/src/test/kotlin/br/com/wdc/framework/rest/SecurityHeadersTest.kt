@@ -23,7 +23,7 @@ class SecurityHeadersTest {
     )
 
     private val server = RestTestServer { config ->
-        Cors.install(config) { anyOrigin() }
+        Cors(CorsSettings(allowAll = true, allowedHosts = listOf(), allowCredentials = false)).configure(config)
         config.http.maxRequestSize = 1000
         Shop().registry.let { JavalinApiRoutes.configure(config, "", it, ApiDispatcher(it)) }
         JavalinApiRoutes.beside(config, "/image/{id}")
@@ -72,14 +72,15 @@ class SecurityHeadersTest {
     }
 
     @Test
-    fun aPreflightAnsweredByCors_carriesThem() {
+    fun aPreflight_isCorsToAnswer_beforeTheApi() {
         val preflight = server.client().send(
             "OPTIONS", "/api/catalog",
             extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "GET"),
         )
         assertEquals(204, preflight.status)
         assertEquals("*", preflight.header("Access-Control-Allow-Origin"))
-        assertAll(preflight, noCache + security)
+        // answered before any other handler: the API's headers are not its
+        assertNull(preflight.header("X-Frame-Options"))
     }
 
     @Test

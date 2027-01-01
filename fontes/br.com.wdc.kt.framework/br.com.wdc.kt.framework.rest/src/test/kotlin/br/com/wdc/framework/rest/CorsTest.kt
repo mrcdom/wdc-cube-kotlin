@@ -1,241 +1,243 @@
 package br.com.wdc.framework.rest
 
-import br.com.wdc.framework.api.server.ApiDispatcher
-import br.com.wdc.framework.api.server.Shop
-import br.com.wdc.framework.rest.testing.RestTestServer
+import io.javalin.Javalin
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNull
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Which origins may read the server's answers, and what a preflight is told. */
+/**
+ * CORS: an origin allowed gets the headers that let its page read the response; one not allowed gets none — the
+ * browser then keeps the response from the page — but is not refused, so a request that is not a browser's reading
+ * across origins still works. A request from the server's own origin is no cross-origin request.
+ */
 class CorsTest {
 
-    /** A server with CORS as [block] says, and two routes. */
-    private fun server(block: CorsOptions.() -> Unit) = RestTestServer { config ->
-        Cors.install(config, block)
-        config.routes.get("/small") { ctx -> ctx.contentType("application/json").result("""{"data":"x"}""") }
-        config.routes.post("/upload") { ctx -> ctx.result(ctx.body().length.toString()) }
+    private val hosts = listOf(
+        "tauri://localhost", "https://store.example.com", "http://localhost:8080", "*.example.org", "shop.example.net",
+    )
+
+    private var app: Javalin? = null
+
+    @AfterTest
+    fun tearDown() {
+        app?.stop()
+    }
+
+    // :: which origins
+
+    @Test
+    fun allowsTheListedOrigins() {
+        assertTrue(Cors.allows("https://store.example.com", hosts))
+        assertTrue(Cors.allows("HTTPS://Store.Example.com", hosts))
+        assertTrue(Cors.allows("http://localhost:8080", hosts))
+        assertTrue(Cors.allows("tauri://localhost", hosts))
+        assertTrue(Cors.allows("https://shop.example.net", hosts), "a host without a scheme means https")
+        assertTrue(Cors.allows("https://a.b.example.org", hosts), "*. allows the subdomains")
     }
 
     @Test
-    fun cors_anyOrigin_withPreflight() {
-        server { anyOrigin(); maxAge = 3600 }.use { server ->
-            val response = server.client().header("Origin", "https://app.example").get("/small")
-            assertEquals("*", response.header("Access-Control-Allow-Origin"))
+    fun refusesTheOthers() {
+        assertFalse(Cors.allows("http://store.example.com", hosts))
+        assertFalse(Cors.allows("https://store.example.com:8443", hosts))
+        assertFalse(Cors.allows("http://localhost:3000", hosts))
+        assertFalse(Cors.allows("http://shop.example.net", hosts))
+        assertFalse(Cors.allows("https://example.org", hosts), "the domain itself is not its subdomain")
+        assertFalse(Cors.allows("https://evilexample.org", hosts))
+        assertFalse(Cors.allows("null", hosts))
+        assertFalse(Cors.allows(null, hosts))
+    }
 
-            val preflight = server.client().send(
-                "OPTIONS", "/small",
-                extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "DELETE", "Access-Control-Request-Headers" to "X-Timezone"),
+    @Test
+    fun anOrigin_isComparedByItsParts_theDefaultPortFilledIn() {
+        assertTrue(Cors.allows("https://store.example.com:443", hosts))
+        assertTrue(Cors.allows("https://store.example.com", listOf("https://store.example.com:443")))
+        assertTrue(Cors.allows("http://shop.example.net", listOf("http://shop.example.net:80")))
+        assertTrue(Cors.allows("https://a.example.org:443", hosts), "*. on the default port, written or not")
+        assertFalse(Cors.allows("https://store.example.com:80", listOf("https://store.example.com")))
+    }
+
+    @Test
+    fun theServersOwnOrigin_isNamedByItsHost() {
+        assertTrue(Cors.isSameOrigin("http://localhost:18080", "localhost:18080"))
+        assertTrue(Cors.isSameOrigin("https://store.example.com", "store.example.com"))
+        assertTrue(Cors.isSameOrigin("https://store.example.com", "Store.Example.com:443"))
+        assertTrue(Cors.isSameOrigin("http://store.example.com:80", "store.example.com"))
+        assertTrue(Cors.isSameOrigin("http://[::1]:8080", "[::1]:8080"))
+
+        assertFalse(Cors.isSameOrigin("http://localhost:3000", "localhost:18080"))
+        assertFalse(Cors.isSameOrigin("http://evil.example.com:18080", "localhost:18080"))
+        assertFalse(Cors.isSameOrigin("https://store.example.com", "store.example.com:80"))
+        assertFalse(Cors.isSameOrigin("null", "localhost:18080"))
+        assertFalse(Cors.isSameOrigin("tauri://localhost", "localhost"))
+        assertFalse(Cors.isSameOrigin(null, "localhost:18080"))
+        assertFalse(Cors.isSameOrigin("http://localhost:18080", null))
+    }
+
+    // :: over HTTP
+
+    /** Its own pages call it from wherever it is reached: not listed, and no CORS headers, which they do not need. */
+    @Test
+    fun aRequestFromTheServersOwnOrigin_isNoCorsRequest() {
+        val port = start(CorsSettings(false, hosts, true))
+
+        val response = get(port, "http://127.0.0.1:$port")
+
+        assertEquals(200, response.statusCode())
+        assertEquals("pong", response.body())
+        assertEquals(null, header(response, "Access-Control-Allow-Origin"))
+        assertEquals("Origin", header(response, "Vary"))
+    }
+
+    @Test
+    fun anAllowedOrigin_getsTheHeaders() {
+        val port = start(CorsSettings(false, hosts, true))
+
+        val response = get(port, "https://store.example.com")
+
+        assertEquals(200, response.statusCode())
+        assertEquals("https://store.example.com", header(response, "Access-Control-Allow-Origin"))
+        assertEquals("true", header(response, "Access-Control-Allow-Credentials"))
+    }
+
+    /** Not a 400: the request is served, without the headers that would let a page of that origin read it. */
+    @Test
+    fun anOriginNotAllowed_isServedWithoutTheHeaders() {
+        val port = start(CorsSettings(false, hosts, true))
+
+        val response = get(port, "https://evil.example.com")
+
+        assertEquals(200, response.statusCode())
+        assertEquals("pong", response.body())
+        assertEquals(null, header(response, "Access-Control-Allow-Origin"))
+    }
+
+    @Test
+    fun thePreflightOfAnAllowedOrigin_isAnswered() {
+        val port = start(CorsSettings(false, hosts, true))
+
+        val request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/ping"))
+            .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+            .header("Origin", "https://store.example.com")
+            .header("Access-Control-Request-Method", "PUT")
+            .header("Access-Control-Request-Headers", "authorization, x-tx-id")
+            .build()
+        val response = HttpClient.newHttpClient().use { it.send(request, HttpResponse.BodyHandlers.ofString()) }
+
+        assertTrue(response.statusCode() / 100 == 2, response.statusCode().toString())
+        assertEquals("https://store.example.com", header(response, "Access-Control-Allow-Origin"))
+        assertTrue(header(response, "Access-Control-Allow-Methods").orEmpty().contains("PUT"))
+        assertEquals("authorization, x-tx-id", header(response, "Access-Control-Allow-Headers"))
+    }
+
+    @Test
+    fun allowAll_letsAnyOriginRead_withoutCredentials() {
+        val port = start(CorsSettings(true, listOf(), false))
+
+        val response = get(port, "https://anywhere.example.com")
+
+        assertEquals("*", header(response, "Access-Control-Allow-Origin"))
+        assertEquals(null, header(response, "Access-Control-Allow-Credentials"))
+        assertEquals("Server-Timing", header(response, "Access-Control-Expose-Headers"))
+    }
+
+    @Test
+    fun allowAll_withCredentials_isRefused() {
+        assertFailsWith<IllegalArgumentException> { CorsSettings(true, listOf(), true) }
+    }
+
+    /** A wildcard is for https, at its default port: any other stops the start, saying why. */
+    @Test
+    fun anInvalidWildcard_isRefusedAtTheStart_withTheReason() {
+        for (invalid in listOf(
+            "http://*.example.org", "https://*.example.org:443", "*.example.org:8443", "*.", "*.example.org/shop",
+            "shop.*.example.org", "*",
+        )) {
+            val refused = assertFailsWith<IllegalArgumentException>(invalid) { CorsSettings(false, listOf(invalid), true) }
+            assertTrue(
+                refused.message.orEmpty().contains("a wildcard is only for https, with no port written"),
+                refused.message,
             )
-            assertEquals(204, preflight.status)
-            assertEquals("*", preflight.header("Access-Control-Allow-Origin"))
-            assertEquals("3600", preflight.header("Access-Control-Max-Age"))
         }
+        // the two ways to write one, both read the same
+        val written = listOf("https://*.example.org")
+        CorsSettings(false, written, true)
+        assertTrue(Cors.allows("https://a.example.org", written))
+        assertFalse(Cors.allows("http://a.example.org", written))
+        assertFalse(Cors.allows("https://a.example.org:8443", written))
     }
 
+    /** An entry that is no origin stops the start, rather than being left out in silence. */
     @Test
-    fun cors_aPreflightToAnActionThatNeedsASession_isAnsweredWithoutOne() {
-        // the browser sends the preflight without a credential
-        RestTestServer { config ->
-            Cors.install(config) { anyOrigin() }
-            Shop().registry.let { JavalinApiRoutes.configure(config, "", it, ApiDispatcher(it)) }
-        }.use { server ->
-            val preflight = server.client().send(
-                "OPTIONS", "/api/orders/mine",
-                extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "GET", "Access-Control-Request-Headers" to "Authorization"),
-            )
-            assertEquals(204, preflight.status)
-            assertEquals("*", preflight.header("Access-Control-Allow-Origin"))
-            // the action still asks for one
-            assertEquals(401, server.client().header("Origin", "https://app.example").get("/api/orders/mine").status)
+    fun anEntryThatIsNoOrigin_isRefusedAtTheStart() {
+        for (invalid in listOf(
+            "https://shop.example.org/", "https://shop.example.org/app", "https://user@shop.example.org",
+            "shop example.org", "https://shop.example.org?x=1", "", "://",
+        )) {
+            val refused = assertFailsWith<IllegalArgumentException>(invalid) { CorsSettings(false, listOf(invalid), true) }
+            assertTrue(refused.message.orEmpty().contains("Not a valid origin"), refused.message)
         }
+        // the forms the class reads
+        CorsSettings(
+            false, listOf("https://shop.example.org", "shop.example.org:8443", "http://localhost:8080", "tauri://localhost"),
+            true,
+        )
     }
 
-    @Test
-    fun cors_restrictedOrigins() {
-        server { allowOrigins("https://ok.example"); allowCredentials = true }.use { server ->
-            assertEquals("https://ok.example", server.client().header("Origin", "https://ok.example").get("/small").header("Access-Control-Allow-Origin"))
-            assertNull(server.client().header("Origin", "https://evil.example").get("/small").header("Access-Control-Allow-Origin"))
-        }
-    }
+    // -------------------------------------------------------------------------
 
     @Test
-    fun cors_notAllowedOrigin_isAnsweredWithoutTheHeaders_notRefused() {
-        server { allowOrigins("https://ok.example"); allowCredentials = true }.use { server ->
-            val response = server.client().header("Origin", "https://evil.example").get("/small")
-            assertEquals(200, response.status)
-            assertNull(response.header("Access-Control-Allow-Origin"))
-            assertNull(response.header("Access-Control-Allow-Credentials"))
-
-            val preflight = server.client().send(
-                "OPTIONS", "/small",
-                extraHeaders = mapOf("Origin" to "https://evil.example", "Access-Control-Request-Method" to "DELETE"),
-            )
-            assertNull(preflight.header("Access-Control-Allow-Origin"))
-            assertNull(preflight.header("Access-Control-Allow-Methods"))
-        }
-    }
-
-    @Test
-    fun cors_sameOrigin_passesWhateverTheAllowedOrigins() {
-        // a browser sends Origin on its own pages' module scripts and POSTs: the server's own origin is not CORS
-        server { allowOrigins("https://ok.example"); allowCredentials = true }.use { server ->
-            val response = server.client().header("Origin", server.baseUrl).post("/upload", "abc")
-            assertEquals(200, response.status)
-            assertEquals("3", response.body)
-            assertNull(response.header("Access-Control-Allow-Origin"))
-        }
-    }
-
-    @Test
-    fun cors_originsWithoutScheme_andWildcardSubdomains() {
-        server { allowOrigins("ok.example", "https://*.apps.example", "http://localhost:3000", "tauri://localhost") }.use { server ->
-            fun allowOrigin(origin: String) = server.client().header("Origin", origin).get("/small").header("Access-Control-Allow-Origin")
-            assertEquals("https://ok.example", allowOrigin("https://ok.example"))
-            assertNull(allowOrigin("http://ok.example"), "no scheme means https")
-            assertEquals("https://a.apps.example", allowOrigin("https://a.apps.example"))
-            assertNull(allowOrigin("https://apps.example"), "the wildcard is for subdomains")
-            assertEquals("http://localhost:3000", allowOrigin("http://localhost:3000"))
-            assertNull(allowOrigin("http://localhost:3001"), "the port is part of the origin")
-            assertEquals("tauri://localhost", allowOrigin("tauri://localhost"), "an app's own scheme, without a port")
-            assertNull(allowOrigin("null"))
-        }
-    }
-
-    @Test
-    fun cors_theServersOwnOrigin_isItsHostAndPort_andOnlyThat() {
-        // with every origin allowed, the headers tell a cross-origin request from one of the server's own
-        server { anyOrigin() }.use { server ->
-            fun allowOrigin(origin: String) = server.client().header("Origin", origin).get("/small").header("Access-Control-Allow-Origin")
-            assertNull(allowOrigin(server.baseUrl), "the server's own origin is not a CORS request")
-            assertEquals("*", allowOrigin("http://127.0.0.1:${server.port - 1}"), "another port is another origin")
-            assertEquals("*", allowOrigin("http://localhost:${server.port}"), "and so is another host on the same port")
-            assertEquals("*", allowOrigin("http://127.0.0.1"), "without a port, the origin is on the scheme's own")
-        }
-    }
-
-    @Test
-    fun cors_aWildcardIsOnlyForHttps_atItsDefaultPort() {
-        for (origin in listOf("http://*.apps.example", "https://*.apps.example:8443", "https://*.apps.example:443")) {
-            val refused = assertFailsWith<IllegalArgumentException>(origin) {
-                server { allowOrigins(origin) }.close()
+    fun everyAnswer_variesByOrigin_whenThePolicyIsNotStar_withOrWithoutOne_andAddsToAVaryAlreadyThere() {
+        val cors = Cors(CorsSettings(false, hosts, true))
+        val app = Javalin.create { config ->
+            cors.configure(config)
+            config.routes.get("/ping") { ctx -> ctx.result("pong") }
+            config.routes.get("/encoded") { ctx ->
+                Cors.addVary(ctx, "Accept-Encoding")
+                ctx.result("pong")
             }
-            assertTrue("only for https" in refused.message.orEmpty(), "the refusal says why: ${refused.message}")
+        }
+        this.app = app
+        app.start("127.0.0.1", 0)
+        val port = app.port()
+
+        assertEquals("Origin", header(get(port, "https://store.example.com"), "Vary"))
+        assertEquals("Origin", header(get(port, "https://evil.example.com"), "Vary"), "a refused origin too")
+        val none = HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/ping")).build()
+        val encoded = HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/encoded")).build()
+        HttpClient.newHttpClient().use { http ->
+            assertEquals("Origin", header(http.send(none, HttpResponse.BodyHandlers.ofString()), "Vary"), "no Origin at all")
+            assertEquals("Origin, Accept-Encoding", header(http.send(encoded, HttpResponse.BodyHandlers.ofString()), "Vary"))
         }
     }
 
     @Test
-    fun cors_anEntryThatIsNoOrigin_isRefusedAtTheStart_sayingWhy() {
-        for (entry in listOf("https://x/", "https://x/admin", "https://u@x", "https://x?a=1", "https://x#f", "x y", "://")) {
-            val refused = assertFailsWith<IllegalArgumentException>(entry) {
-                server { allowOrigins(entry) }.close()
-            }
-            assertTrue("Not a valid origin" in refused.message.orEmpty(), "the refusal says why: ${refused.message}")
-        }
-        // a wildcard with a path is told about the path, not about the wildcard
-        assertTrue("no path" in Cors.refusalOf("*.example.com/app").orEmpty(), Cors.refusalOf("*.example.com/app"))
-        assertNull(Cors.refusalOf("https://x:8443"))
-        assertNull(Cors.refusalOf("x.example"))
+    fun allowAll_doesNotVary() {
+        val port = start(CorsSettings(true, listOf(), false))
+        assertEquals(null, header(get(port, "https://anywhere.example.com"), "Vary"))
     }
 
-    @Test
-    fun cors_everyAnswerVariesByOrigin_unlessAnyOriginMayReadIt() {
-        server { allowOrigins("https://ok.example") }.use { server ->
-            // a shared cache keeps the copy asked without Origin apart from the one an allowed page asks for
-            assertEquals("Origin", server.client().get("/small").header("Vary"))
-            assertEquals("Origin", server.client().header("Origin", "https://evil.example").get("/small").header("Vary"))
-            assertEquals("Origin", server.client().header("Origin", "https://ok.example").get("/small").header("Vary"))
-            assertEquals("Origin", server.client().header("Origin", server.baseUrl).get("/small").header("Vary"))
+    private fun start(settings: CorsSettings): Int {
+        val cors = Cors(settings)
+        val app = Javalin.create { config ->
+            cors.configure(config)
+            config.routes.get("/ping") { ctx -> ctx.result("pong") }
         }
-        server { anyOrigin() }.use { server ->
-            assertNull(server.client().header("Origin", "https://a.example").get("/small").header("Vary"))
-        }
+        this.app = app
+        app.start("127.0.0.1", 0)
+        return app.port()
     }
 
-    @Test
-    fun cors_aPreflightIsKeptTenMinutes_unlessSaidOtherwise() {
-        server { anyOrigin() }.use { server ->
-            val preflight = server.client().send(
-                "OPTIONS", "/small",
-                extraHeaders = mapOf("Origin" to "https://app.example", "Access-Control-Request-Method" to "GET"),
-            )
-            assertEquals("600", preflight.header("Access-Control-Max-Age"))
-        }
+    private fun get(port: Int, origin: String): HttpResponse<String> {
+        val request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/ping")).header("Origin", origin).build()
+        return HttpClient.newHttpClient().use { it.send(request, HttpResponse.BodyHandlers.ofString()) }
     }
 
-    @Test
-    fun cors_aWildcardReachesSubdomainsOnly_andTheDefaultPortMayBeWritten() {
-        server { allowOrigins("https://*.apps.example", "https://ok.example") }.use { server ->
-            fun allowOrigin(origin: String) = server.client().header("Origin", origin).get("/small").header("Access-Control-Allow-Origin")
-            assertEquals("https://a.b.apps.example", allowOrigin("https://a.b.apps.example"))
-            assertNull(allowOrigin("https://evilapps.example"), "a name that merely ends like the domain is not its subdomain")
-            assertNull(allowOrigin("https://apps.example.evil.test"))
-            assertNull(allowOrigin("http://a.apps.example"), "the scheme is part of the origin")
-            assertNull(allowOrigin("https://a.apps.example:8443"), "and so is the port")
-
-            assertEquals("https://ok.example:443", allowOrigin("https://ok.example:443"), "the scheme's own port, written out")
-            assertNull(allowOrigin("https://ok.example:8443"))
-            assertNull(allowOrigin("https://ok.example.evil.test"))
-        }
-    }
-
-    @Test
-    fun cors_thePreflightAnswersWhatWasAsked_andCredentialsGoOnlyWhenAllowed() {
-        fun preflight(server: RestTestServer, vararg asked: Pair<String, String>) =
-            server.client().send("OPTIONS", "/small", extraHeaders = mapOf("Origin" to "https://ok.example", *asked))
-
-        server { allowOrigins("https://ok.example"); allowCredentials = true; maxAge = 0 }.use { server ->
-            val both = preflight(server, "Access-Control-Request-Method" to "DELETE", "Access-Control-Request-Headers" to "X-Timezone")
-            assertEquals("GET, POST, PUT, PATCH, DELETE, OPTIONS", both.header("Access-Control-Allow-Methods"), "the methods the server takes, not the one asked")
-            assertEquals("X-Timezone", both.header("Access-Control-Allow-Headers"))
-            assertEquals("0", both.header("Access-Control-Max-Age"), "zero is an age too: do not cache")
-            assertEquals("true", both.header("Access-Control-Allow-Credentials"))
-
-            val methodOnly = preflight(server, "Access-Control-Request-Method" to "PUT")
-            assertEquals("GET, POST, PUT, PATCH, DELETE, OPTIONS", methodOnly.header("Access-Control-Allow-Methods"))
-            assertNull(methodOnly.header("Access-Control-Allow-Headers"))
-            assertEquals("0", methodOnly.header("Access-Control-Max-Age"))
-
-            assertEquals("true", server.client().header("Origin", "https://ok.example").get("/small").header("Access-Control-Allow-Credentials"))
-        }
-        server { allowOrigins("https://ok.example") }.use { server ->
-            val answer = preflight(server, "Access-Control-Request-Method" to "PUT")
-            assertEquals("https://ok.example", answer.header("Access-Control-Allow-Origin"))
-            assertEquals("600", answer.header("Access-Control-Max-Age"), "ten minutes unless one is configured")
-            assertNull(answer.header("Access-Control-Allow-Credentials"))
-        }
-        // reflecting the caller's origin is how "any origin" goes with credentials
-        server { reflectClientOrigin = true; allowCredentials = true }.use { server ->
-            val response = server.client().header("Origin", "https://anywhere.example").get("/small")
-            assertEquals("https://anywhere.example", response.header("Access-Control-Allow-Origin"))
-            assertEquals("true", response.header("Access-Control-Allow-Credentials"))
-        }
-        // and CORS turned on with nothing allowed is a mistake in the configuration
-        assertFailsWith<IllegalArgumentException> { server { }.close() }
-    }
-
-    @Test
-    fun cors_anyOriginWithCredentials_isAConfigurationError() {
-        assertFailsWith<IllegalArgumentException> {
-            server { anyOrigin(); allowCredentials = true }.close()
-        }
-    }
-
-    @Test
-    fun aNameAddedToVary_goesAfterWhatIsThere_once_whateverItsCase() {
-        assertEquals("Origin, Accept-Encoding", Cors.varyWith("Origin", "Accept-Encoding"))
-        assertEquals("Accept-Encoding", Cors.varyWith(null, "Accept-Encoding"))
-        assertEquals("Origin, accept-encoding", Cors.varyWith("Origin, accept-encoding", "Accept-Encoding"))
-    }
-
-    @Test
-    fun aPageWithNoOrigin_getsNoCorsAnswer_evenWhenAnyOriginMayRead() {
-        server { anyOrigin() }.use { server ->
-            val answer = server.client().header("Origin", "null").get("/small")
-            assertEquals(200, answer.status)
-            assertNull(answer.header("Access-Control-Allow-Origin"))
-        }
-    }
+    private fun header(response: HttpResponse<*>, name: String): String? = response.headers().firstValue(name).orElse(null)
 }

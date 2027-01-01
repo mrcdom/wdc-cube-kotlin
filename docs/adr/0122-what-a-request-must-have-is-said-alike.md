@@ -1,7 +1,7 @@
 # 0122. What a request must have is said alike
 
 - **Date:** 2026-12-24
-- **Status:** Accepted; amended by [0174](0174-the-framework-serves-the-actions-and-no-rest-toolkit.md): `JavalinApiRoutes` writes the security headers, and `RestApi` is gone
+- **Status:** Accepted; amended by [0174](0174-the-framework-serves-the-actions-and-no-rest-toolkit.md): `JavalinApiRoutes` writes the security headers, and `RestApi` is gone; `Cors.addVary` adds nothing after a `*`, by [ADR 0193](0193-cors-takes-its-settings-and-answers-the-preflight-first.md)
 
 ## Context
 

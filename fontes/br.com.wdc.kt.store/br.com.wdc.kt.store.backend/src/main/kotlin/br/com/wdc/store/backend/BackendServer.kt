@@ -10,6 +10,7 @@ import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.rest.ClientAddress
 import br.com.wdc.framework.rest.Cors
+import br.com.wdc.framework.rest.CorsSettings
 import br.com.wdc.framework.rest.JavalinApiRoutes
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.store.api.product.ProductImageUpdate
@@ -45,42 +46,8 @@ import kotlin.system.exitProcess
 class BackendServer(
     private val port: Int = DEFAULT_PORT,
     private val devMode: Boolean = false,
-    private val cors: CorsSettings = CorsSettings.DEFAULT,
+    private val corsSettings: CorsSettings = CorsSettings(false, DEFAULT_ALLOWED_HOSTS, true),
 ) {
-
-    /**
-     * The CORS policy (`server.cors.*`). With [allowAll], any origin may read the answers (`*`, for development), and
-     * none with credentials: a page of any site could otherwise act as the user, so the two together stop the start.
-     * Otherwise only [allowedHosts] get the CORS headers.
-     */
-    data class CorsSettings(val allowAll: Boolean, val allowedHosts: List<String>, val allowCredentials: Boolean) {
-        init {
-            require(!(allowAll && allowCredentials)) {
-                "server.cors.allowAll does not combine with server.cors.allowCredentials: any site's page could act as the user"
-            }
-            // refused here, naming the key, before the server says which origins it allows
-            for (host in allowedHosts) {
-                Cors.refusalOf(host)?.let { throw IllegalArgumentException("server.cors.allowedHosts: $it") }
-            }
-        }
-
-        companion object {
-            /** A desktop shell's three origins and the local development hosts. */
-            val DEFAULT_ALLOWED_HOSTS = listOf(
-                "tauri://localhost", "https://tauri.localhost", "http://tauri.localhost",
-                "http://localhost:8080", "http://store-wdc.localhost:8080",
-            )
-
-            val DEFAULT = CorsSettings(allowAll = false, allowedHosts = DEFAULT_ALLOWED_HOSTS, allowCredentials = true)
-
-            /** Reads `server.cors.allowAll`, `allowedHosts` (the defaults when none) and `allowCredentials`. */
-            fun of(config: AppConfig): CorsSettings {
-                val allowAll = config.getBoolean("server.cors.allowAll", false)
-                val hosts = config.getList("server.cors.allowedHosts").ifEmpty { DEFAULT_ALLOWED_HOSTS }
-                return CorsSettings(allowAll, hosts, config.getBoolean("server.cors.allowCredentials", !allowAll))
-            }
-        }
-    }
 
     companion object {
         private var LOG = Log.getLogger("BackendServer")
@@ -99,6 +66,39 @@ class BackendServer(
         private const val STATIC_HOSTED_IMAGE_PATH = "/images"
 
         private const val DEFAULT_PORT = 8080
+
+        /**
+         * CORS allowlist applied when `server.cors.allowAll` is `false`. Covers the Tauri desktop app (its three origin
+         * schemes), Android WebView and local dev hosts.
+         */
+        internal val DEFAULT_ALLOWED_HOSTS = listOf(
+            "tauri://localhost", "https://tauri.localhost", "http://tauri.localhost",
+            "http://localhost:8080", "http://store-wdc.localhost:8080",
+        )
+
+        /**
+         * Resolves the CORS policy from configuration (section `[server]`):
+         * - `cors.allowAll` — when `true`, any origin may read the answers, without credentials (development). Default
+         *   `false`.
+         * - `cors.allowedHosts` — the allowlist used when `allowAll` is `false`. When absent/blank, falls back to
+         *   [DEFAULT_ALLOWED_HOSTS].
+         * - `cors.allowCredentials` — whether to allow cookies/auth headers cross-origin. Default `true`, and `false`
+         *   with `allowAll`, which refuses it.
+         *
+         * @throws IllegalArgumentException for a policy [CorsSettings] refuses, naming `server.cors`
+         */
+        internal fun resolveCorsSettings(config: AppConfig): CorsSettings {
+            val allowAll = config.getBoolean("server.cors.allowAll", false)
+            val allowCredentials = config.getBoolean("server.cors.allowCredentials", !allowAll)
+            // a TOML list or a comma-separated text, each entry trimmed of its quotes
+            val listed = config.getList("server.cors.allowedHosts")
+            val allowedHosts = listed.ifEmpty { DEFAULT_ALLOWED_HOSTS }
+            try {
+                return CorsSettings(allowAll, allowedHosts, allowCredentials)
+            } catch (refused: IllegalArgumentException) {
+                throw IllegalArgumentException("server.cors: ${refused.message}", refused)
+            }
+        }
 
         private fun isStaticResource(path: String): Boolean {
             return path.endsWith(".js") ||
@@ -197,8 +197,8 @@ class BackendServer(
             LOG.info("Starting the WDC Store server on port {}", port)
 
             val devMode = config.getBoolean("server.devMode", false)
-            val cors = CorsSettings.of(config)
-            val server = BackendServer(port, devMode, cors)
+            val corsSettings = resolveCorsSettings(config)
+            val server = BackendServer(port, devMode, corsSettings)
 
             // Graceful shutdown on JVM termination: also of a start that failed, which the clean-up undoes
             Runtime.getRuntime().addShutdownHook(Thread {
@@ -298,24 +298,13 @@ class BackendServer(
                 }
             }
 
-            // the backend's own pages pass whatever their host and port (Cors skips same-origin requests); these are
-            // the other origins allowed to call it
-            if (cors.allowAll) {
+            // CORS, from config (server.cors.*): an allowed origin gets the headers, another is served without them
+            if (corsSettings.allowAll) {
                 LOG.info("CORS: any origin, without credentials (server.cors.allowAll=true)")
             } else {
-                LOG.info("CORS: allowed origins {}", cors.allowedHosts)
+                LOG.info("CORS: allowed origins {}", corsSettings.allowedHosts)
             }
-            Cors.install(config) {
-                // an action's answer says what the server took: unless exposed, a page on another origin cannot read it
-                exposedHeaders += Api.SERVER_TIMING_HEADER
-                maxAge = 600
-                if (cors.allowAll) {
-                    anyOrigin()
-                } else {
-                    allowOrigins(*cors.allowedHosts.toTypedArray())
-                    allowCredentials = cors.allowCredentials
-                }
-            }
+            Cors(corsSettings).configure(config)
 
             config.staticFiles.add { staticFileConfig ->
                 staticFileConfig.directory = staticFilesSettings.directory
@@ -367,7 +356,9 @@ class BackendServer(
         // under /api, and the web server takes the first route that matches, where the API answers every path no action
         // has; and before the deployed contexts' files, whose route would take `/<context>/api/session/init` first. A
         // page of another site opens a socket only from an origin CORS allows
-        remoteHost.configure(config, trustedProxies) { origin -> cors.allowAll || Cors.allows(origin, cors.allowedHosts) }
+        remoteHost.configure(config, trustedProxies) { origin ->
+            corsSettings.allowAll || Cors.allows(origin, corsSettings.allowedHosts)
+        }
 
         // the actions, the products' images and the document under each deployed context too, so its pages reach them
         // by a relative address: before the context's files, whose route would take theirs

@@ -6,31 +6,28 @@ public final class br/com/wdc/framework/rest/ClientAddress {
 
 public final class br/com/wdc/framework/rest/Cors {
 	public static final field Companion Lbr/com/wdc/framework/rest/Cors$Companion;
+	public fun <init> (Lbr/com/wdc/framework/rest/CorsSettings;)V
+	public final fun configure (Lio/javalin/config/JavalinConfig;)V
 }
 
 public final class br/com/wdc/framework/rest/Cors$Companion {
 	public final fun addVary (Lio/javalin/http/Context;Ljava/lang/String;)V
-	public final fun allows (Ljava/lang/String;Ljava/util/Collection;)Z
-	public final fun install (Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/rest/CorsOptions;Ljava/util/List;)V
-	public final fun install (Lio/javalin/config/JavalinConfig;Lkotlin/jvm/functions/Function1;)V
-	public static synthetic fun install$default (Lbr/com/wdc/framework/rest/Cors$Companion;Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/rest/CorsOptions;Ljava/util/List;ILjava/lang/Object;)V
-	public final fun refusalOf (Ljava/lang/String;)Ljava/lang/String;
+	public final fun allows (Ljava/lang/String;Ljava/util/List;)Z
 }
 
-public final class br/com/wdc/framework/rest/CorsOptions {
-	public fun <init> ()V
-	public final fun allowOrigins ([Ljava/lang/String;)V
-	public final fun anyOrigin ()V
+public final class br/com/wdc/framework/rest/CorsSettings {
+	public fun <init> (ZLjava/util/List;Z)V
+	public final fun component1 ()Z
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Z
+	public final fun copy (ZLjava/util/List;Z)Lbr/com/wdc/framework/rest/CorsSettings;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/rest/CorsSettings;ZLjava/util/List;ZILjava/lang/Object;)Lbr/com/wdc/framework/rest/CorsSettings;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAllowAll ()Z
 	public final fun getAllowCredentials ()Z
-	public final fun getAllowMethods ()Ljava/util/ArrayList;
-	public final fun getExposedHeaders ()Ljava/util/ArrayList;
-	public final fun getMaxAge ()I
-	public final fun getPath ()Ljava/lang/String;
-	public final fun getReflectClientOrigin ()Z
-	public final fun setAllowCredentials (Z)V
-	public final fun setMaxAge (I)V
-	public final fun setPath (Ljava/lang/String;)V
-	public final fun setReflectClientOrigin (Z)V
+	public final fun getAllowedHosts ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class br/com/wdc/framework/rest/JavalinApiRoutes {
