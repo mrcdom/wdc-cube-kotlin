@@ -135,8 +135,9 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
      * action never sees another one's state halfway. No thread is blocked meanwhile. The actions that wait run in the
      * order they arrived (the lock is fair): a click and then Back run in that order. An action that starts another
      * (directly, or in a coroutine of its own) runs it at once: the lock goes along with the coroutine context.
-     * The guarded actions of [AbstractPresenter] run through here. The [host][useHost] is told when the turn is given
-     * back ([ClientHost.turnGivenBack]), and what it throws is thrown here.
+     * The guarded actions of [AbstractPresenter] run through here. The [host][useHost] is told when the action gets
+     * the turn ([ClientHost.turnTaken]) and when it gives it back ([ClientHost.turnGivenBack]), and what the latter
+     * throws is thrown here.
      */
     suspend fun <T> runAction(block: suspend () -> T): T {
         val mark = currentCoroutineContext()[ActionInProgress]
@@ -145,6 +146,7 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
         val result = try {
             actionMutex.withLock {
                 hadTurn = true
+                host?.turnTaken()
                 val own = ActionInProgress(this)
                 withContext(own) {
                     own.owner = currentCoroutineContext()[Job]
@@ -218,6 +220,7 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
             // the turn comes back even when the wait was cancelled: the action that holds the lock gives it back
             withContext(NonCancellable) { actionMutex.lock() }
             mark.holdsTurn = true
+            host?.turnTaken()
         }
     }
 

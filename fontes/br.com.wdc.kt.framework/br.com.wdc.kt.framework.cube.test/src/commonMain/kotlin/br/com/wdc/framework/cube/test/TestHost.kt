@@ -10,8 +10,11 @@ import br.com.wdc.framework.cube.ClientHost
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.Scope
 import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.minusAssign
+import kotlin.concurrent.atomics.plusAssign
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -40,8 +43,9 @@ import kotlinx.coroutines.launch
  * - The calls off the turn of the actions — a `Delivery`'s call and each of its reports — run at once, each in a
  *   coroutine of its own, on the caller's thread until it first suspends (none of the caller's context goes with it,
  *   so not its turn): a test sees an answer when the action that asked returns, as the server's actions run
- *   in-process and never really suspend. What an answer's guard does not catch (an [Error]) fails that action. After
- *   [hold] they wait, in the order they came, for the test to run them: [runHeld], [runHeldOffTurn], [runAllHeld].
+ *   in-process and never really suspend. What an answer's guard does not catch (an [Error]) fails that action, or
+ *   the test (`runTest`) when it comes while no action has the turn. After [hold] they wait, in the order they came, for
+ *   the test to run them: [runHeld], [runHeldOffTurn], [runAllHeld].
  * - The history records each address the application publishes ([history]).
  * - Each scope on show is written as the remote host writes it ([Scope.write]), whole the first time and then what
  *   changed, when a navigation is accepted and after each action: a scope that could not go to a client fails the test
@@ -86,7 +90,7 @@ class TestHost(
         /** What a call started off the turn is while it runs, before [startOffTurn] returns. */
         private val RUNNING = Any()
 
-        /** What it is once [startOffTurn] returned: a failure from then on waits for [throwFailedCall]. */
+        /** What it is once [startOffTurn] returned: a failure from then on is no longer its caller's. */
         private val RETURNED = Any()
     }
 
@@ -165,7 +169,6 @@ class TestHost(
      * of the actions, as it would. Its failure is the caller's.
      */
     suspend fun runHeld(index: Int) {
-        throwFailedCall()
         val call = heldCall(index)
         CoroutineScope(AtOnce).async(start = CoroutineStart.UNDISPATCHED) { call() }.await()
     }
@@ -175,7 +178,6 @@ class TestHost(
      * context goes with it), and waits for it; its failure is the caller's.
      */
     suspend fun runHeldOffTurn(index: Int) {
-        throwFailedCall()
         val call = heldCall(index)
         CoroutineScope(Dispatchers.Default).async { call() }.await()
     }
@@ -185,7 +187,6 @@ class TestHost(
      * until none is left; the calls go on being held afterwards.
      */
     suspend fun runAllHeld() {
-        throwFailedCall()
         while (true) {
             val started = ran.load()
             val index = (0 until heldCount).firstOrNull { it !in started } ?: return
@@ -210,13 +211,13 @@ class TestHost(
 
     /**
      * Runs [call] on the caller's thread until it first suspends, unless calls are held ([hold]). Its failure is the
-     * caller's when it fails before it suspends. An answer that waited for a turn fails the action that gives it
-     * the turn ([turnGivenBack]): the one that started the load, unless another action was waiting before the answer. A failure that comes with no action in progress, of a call
-     * that really suspended, is thrown by the next action or the next call to the host's calls ([startOffTurn],
-     * [runHeld], [runHeldOffTurn], [runAllHeld]).
+     * caller's when it fails before it suspends. One that comes later, while an action has the turn or is giving it
+     * back, fails that action ([turnGivenBack]): for an answer that waited for the turn, the action that gave it the
+     * turn, which is the one that started the load unless another was waiting before the answer. With no such action,
+     * or when that action has another failure to throw already, it is left uncaught: `runTest` fails the test with it,
+     * if the test is still running; outside `runTest` it goes to the platform's handler, and the test passes.
      */
     override fun startOffTurn(call: suspend () -> Unit) {
-        throwFailedCall()
         while (true) {
             val calls = held.load() ?: break
             if (held.compareAndSet(calls, calls + call)) return
@@ -228,26 +229,35 @@ class TestHost(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                // before startOffTurn returned, the failure is its caller's; later, it waits for throwFailedCall
-                if (!outcome.compareAndSet(RUNNING, e) && failedCall.load() == null) failedCall.store(e)
+                // before startOffTurn returned, the failure is its caller's
+                if (outcome.compareAndSet(RUNNING, e)) return@launch
+                // kept first, then looked at: an action ending meanwhile either is counted or takes it
+                if (!failedCall.compareAndSet(null, e)) throw e
+                if (turns.load() == 0 && failedCall.compareAndSet(e, null)) throw e
             }
         }
         val failure = outcome.exchange(RETURNED)
         if (failure is Throwable) throw failure
     }
 
-    /** A call not held that failed after it suspended, until an action's end or a call to the host's calls throws it. */
+    /** The failure of a call not held, which an action in progress throws as it gives the turn back. */
     private val failedCall = AtomicReference<Throwable?>(null)
 
-    private fun throwFailedCall() {
-        failedCall.exchange(null)?.let { throw it }
+    /** How many actions have the turn, or are giving it back: more than one while an answer runs as an action ends. */
+    private val turns = AtomicInt(0)
+
+    override fun turnTaken() {
+        turns += 1
     }
 
     /**
-     * Throws the failure of an answer that waited for the turn: the action that gave it the turn fails. Always an
-     * [Error], which the guard of an action that waits ([CubeApplication.await]) does not catch.
+     * Throws the failure of a call off the turn that came while the action had the turn, or as it gave it back: the
+     * action fails. Always an [Error], which the guard of an action that waits ([CubeApplication.await]) does not
+     * catch.
      */
     override fun turnGivenBack() {
+        // no longer counted before it looks: a failure that comes from here on finds no action to throw it
+        turns -= 1
         val failure = failedCall.exchange(null) ?: return
         throw failure as? Error ?: AssertionError("A call off the turn failed: ${failure.message}", failure)
     }

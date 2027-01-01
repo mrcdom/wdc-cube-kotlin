@@ -39,13 +39,13 @@ class TestHostTest {
         var extra: Any? by prop(null)
     }
 
-    private class NotesPresenter(app: NotesApp) : AbstractCubePresenter<NotesApp, NotesScope>(app, NotesScope()) {
+    internal class NotesPresenter(app: NotesApp) : AbstractCubePresenter<NotesApp, NotesScope>(app, NotesScope()) {
         init {
             app.notes = this
         }
     }
 
-    private class NotePresenter(app: NotesApp) : AbstractCubePresenter<NotesApp, NoteScope>(app, NoteScope()) {
+    internal class NotePresenter(app: NotesApp) : AbstractCubePresenter<NotesApp, NoteScope>(app, NoteScope()) {
 
         private val load = delivery<String> { scope.text = it }
 
@@ -75,6 +75,18 @@ class TestHostTest {
 
         /** The answer waits for the turn of the action that starts the load. */
         val onLoadWhatCannotBeShown = action { keep.start { "x" } }
+
+        /** What a load waits for, outside any action. */
+        val gate = CompletableDeferred<Unit>()
+
+        val onLoadBehindAGate = action {
+            keep.start {
+                gate.await()
+                "x"
+            }
+        }
+
+        val onAsk = action { app.await(app.asked) }
 
         val onLoadWhatBreaks = action { broken.start { "x" } }
 
@@ -135,15 +147,15 @@ class TestHostTest {
         }
     }
 
-    private class NotesKeys(app: NotesApp) : CubeKeys<NotesApp>(app, null, NOTES)
+    internal class NotesKeys(app: NotesApp) : CubeKeys<NotesApp>(app, null, NOTES)
 
-    private class NoteKeys(app: NotesApp, intent: CubeIntent? = null) : CubeKeys<NotesApp>(app, intent, NOTE) {
+    internal class NoteKeys(app: NotesApp, intent: CubeIntent? = null) : CubeKeys<NotesApp>(app, intent, NOTE) {
         var noteId: Long?
             get() = intent.getParameterAsLong("nt-id")
             set(value) = intent.setParameter("nt-id", value)
     }
 
-    private class NotesApp : CubeApplication(listOf(NOTES, NOTE)) {
+    internal class NotesApp : CubeApplication(listOf(NOTES, NOTE)) {
         val host = TestHost(this, decipher = { it.reversed() })
         val dialogs = Dialogs<String>(this) {}
         var note: NotePresenter? = null
@@ -157,7 +169,7 @@ class TestHostTest {
         }
     }
 
-    private companion object {
+    internal companion object {
         val NOTES = CubePlace.root("notes") { app: NotesApp -> NotesPresenter(app) }
         val NOTE = NOTES.child("note") { app: NotesApp -> NotePresenter(app) }
 
@@ -406,19 +418,25 @@ class TestHostTest {
     }
 
     @Test
-    fun aCallOffTheTurnThatFails_failsTheTest_atOnceOrAtTheNextCall() = runTest {
+    fun aCallOffTheTurnThatFailsAtOnce_failsItsCaller() = runTest {
         val app = NotesApp()
 
         assertFailsWith<IllegalStateException> { app.host.startOffTurn { error("the call broke") } }
+    }
 
+    @Test
+    fun aCallThatFailsWhileAnActionHasTheTurn_failsThatAction() = runTest {
+        val app = NotesApp()
+        app.host.startAt(noteAddress(3))
         val gate = CompletableDeferred<Unit>()
         app.host.startOffTurn {
             gate.await()
             error("the call broke later")
         }
-        gate.complete(Unit)
-        val later = assertFailsWith<IllegalStateException> { app.host.runAllHeld() }
-        assertEquals("the call broke later", later.message)
+
+        val failure = assertFailsWith<AssertionError> { app.runAction { gate.complete(Unit) } }
+
+        assertEquals("A call off the turn failed: the call broke later", failure.message)
     }
 
     @Test

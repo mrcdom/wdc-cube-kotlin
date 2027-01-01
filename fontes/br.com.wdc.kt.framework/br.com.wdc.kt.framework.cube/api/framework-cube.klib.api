@@ -70,6 +70,7 @@ abstract interface br.com.wdc.framework.cube/ClientHost { // br.com.wdc.framewor
     abstract fun startOffTurn(kotlin.coroutines/SuspendFunction0<kotlin/Unit>) // br.com.wdc.framework.cube/ClientHost.startOffTurn|startOffTurn(kotlin.coroutines.SuspendFunction0<kotlin.Unit>){}[0]
     abstract fun updateHistory() // br.com.wdc.framework.cube/ClientHost.updateHistory|updateHistory(){}[0]
     open fun turnGivenBack() // br.com.wdc.framework.cube/ClientHost.turnGivenBack|turnGivenBack(){}[0]
+    open fun turnTaken() // br.com.wdc.framework.cube/ClientHost.turnTaken|turnTaken(){}[0]
 }
 
 abstract interface br.com.wdc.framework.cube/CubePresenter : br.com.wdc.framework.cube/PresenterBase { // br.com.wdc.framework.cube/CubePresenter|null[0]
