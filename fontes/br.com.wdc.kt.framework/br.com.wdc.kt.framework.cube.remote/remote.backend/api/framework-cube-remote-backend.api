@@ -81,8 +81,7 @@ public final class br/com/wdc/framework/cube/remote/RemoteApplicationRegistry {
 	public final fun getSessionInitsPerMinute ()I
 	public final fun getSessionLifeSpan-UwyO8pc ()J
 	public final fun getSessionsPerAddress ()I
-	public final fun init-SxA4cEA (Lbr/com/wdc/framework/commons/concurrent/ScheduledExecutor;Lbr/com/wdc/framework/commons/util/Defer;J)V
-	public static synthetic fun init-SxA4cEA$default (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;Lbr/com/wdc/framework/commons/concurrent/ScheduledExecutor;Lbr/com/wdc/framework/commons/util/Defer;JILjava/lang/Object;)V
+	public final fun init (Lbr/com/wdc/framework/commons/concurrent/ScheduledExecutor;Lbr/com/wdc/framework/commons/util/Defer;)V
 	public final fun isFull ()Z
 	public final fun isImmediateRelease ()Z
 	public final fun messageHandled (JZ)V

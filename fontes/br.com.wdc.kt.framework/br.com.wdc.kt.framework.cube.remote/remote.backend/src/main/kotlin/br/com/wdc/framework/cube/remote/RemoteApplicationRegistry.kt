@@ -76,6 +76,9 @@ class RemoteApplicationRegistry(
         /** How often the changes made outside a client message go out. */
         const val FLUSH_INTERVAL_MS = 50L
 
+        /** How often the applications past their life are released ([removeExpireds]). */
+        private val EXPIRY_CHECK_INTERVAL = 30.seconds
+
         /**
          * The least time between two flushes of a session made at once ([flushSoon]): an action that changes its scope
          * in a loop sends one message per frame, not one per change. What comes sooner goes with the next sweep.
@@ -303,7 +306,7 @@ class RemoteApplicationRegistry(
 
     /**
      * Starts the registry's background work on [scheduler]: every [FLUSH_INTERVAL_MS] it sends what changed in the
-     * sessions outside a client message, or while its events run, and every [expiryInterval] it releases the
+     * sessions outside a client message, or while its events run, and every [EXPIRY_CHECK_INTERVAL] it releases the
      * applications past their life ([removeExpireds]); without it, a screen would draw only what its last answer
      * carried, and an application whose client went away would stay in memory for good. [cleanUp] stops both and
      * empties the queue of the sessions waiting for a flush, and a start after it starts again. A start that fails
@@ -312,13 +315,11 @@ class RemoteApplicationRegistry(
      *
      * @throws IllegalStateException when it is started already: a second start would leave the first's work running
      *   on a scheduler the caller may stop
-     * @throws IllegalArgumentException when [expiryInterval] is not positive
      */
     @Synchronized
-    fun init(scheduler: ScheduledExecutor, cleanUp: Defer, expiryInterval: Duration = 30.seconds) {
-        require(expiryInterval.inWholeMilliseconds > 0) { "The expiry interval must be positive: $expiryInterval" }
+    fun init(scheduler: ScheduledExecutor, cleanUp: Defer) {
         check(this.work == null) { "The remote registry is started already" }
-        val expiring = scheduler.scheduleAtFixedRate({ removeExpireds() }, expiryInterval, expiryInterval)
+        val expiring = scheduler.scheduleAtFixedRate({ removeExpireds() }, EXPIRY_CHECK_INTERVAL, EXPIRY_CHECK_INTERVAL)
         val sweeping = try {
             scheduler.scheduleAtFixedRate(::sweep, FLUSH_INTERVAL_MS.milliseconds, FLUSH_INTERVAL_MS.milliseconds)
         } catch (e: Throwable) {

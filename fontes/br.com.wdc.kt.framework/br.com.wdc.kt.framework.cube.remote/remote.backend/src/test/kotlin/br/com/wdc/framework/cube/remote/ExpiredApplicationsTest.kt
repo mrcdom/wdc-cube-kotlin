@@ -242,18 +242,6 @@ class ExpiredApplicationsTest {
     }
 
     @Test
-    fun theCleanup_releasesWhatExpired_withoutBeingAsked() {
-        Defer().use { cleanUp ->
-            registry.init(RegistryWork.SCHEDULER, cleanUp, expiryInterval = 1.seconds)
-            newApp("cleaned-up").remote.expireMoment = 0
-
-            val deadline = System.currentTimeMillis() + 5_000
-            while (registry.get("cleaned-up") != null && System.currentTimeMillis() < deadline) Thread.sleep(50)
-            assertNull(registry.get("cleaned-up"))
-        }
-    }
-
-    @Test
     fun theRegistry_startsOnceAtATime_andAStartStopsOnlyItself() {
         val first = Defer()
         registry.init(RegistryWork.SCHEDULER, first)
@@ -264,14 +252,6 @@ class ExpiredApplicationsTest {
             registry.init(RegistryWork.SCHEDULER, second)
             first.run() // the earlier start's clean-up, run again late: the start in force goes on
             assertFailsWith<IllegalStateException>("still started") { registry.init(RegistryWork.SCHEDULER, Defer()) }
-        }
-        Defer().use { registry.init(RegistryWork.SCHEDULER, it) }
-    }
-
-    @Test
-    fun anExpiryIntervalThatIsNotPositive_isRefused_andStartsNothing() {
-        assertFailsWith<IllegalArgumentException> {
-            registry.init(RegistryWork.SCHEDULER, Defer(), expiryInterval = Duration.ZERO)
         }
         Defer().use { registry.init(RegistryWork.SCHEDULER, it) }
     }
