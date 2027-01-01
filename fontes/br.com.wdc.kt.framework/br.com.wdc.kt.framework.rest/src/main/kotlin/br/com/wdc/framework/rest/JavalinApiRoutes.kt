@@ -157,7 +157,7 @@ object JavalinApiRoutes {
             ctx.bodyAsBytes()
         } catch (refused: HttpResponseException) {
             // the code the status means; a body too large is told so, another refusal keeps the web server's detail
-            val error = Api.Error.ofStatus(refused.status)
+            val error = if (refused.status == 413) Api.Error.INVALID_INPUT else Api.Error.ofStatus(refused.status)
             val detail = when {
                 refused.status == 413 -> TOO_LARGE
                 error == Api.Error.INVALID_INPUT -> refused.message?.takeIf { it.isNotBlank() }

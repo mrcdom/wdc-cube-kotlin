@@ -291,18 +291,14 @@ class HttpActionRunner(
                 ?: return ApiException(Api.Error.INTERNAL, "$contract answered ${body.code}, which the action does not declare: ${body.message}")
             return ApiException(error, body.message, paramsOf(error, body.params))
         }
-        val error = Api.Error.entries.firstOrNull { it.status == answer.status }
-            ?: return ApiException(
-                if (answer.status in GATEWAY_FAILURES) Api.Error.UNAVAILABLE else Api.Error.INTERNAL,
-                "$contract answered ${answer.status} without a failure body",
-            )
+        val error = Api.Error.ofStatus(answer.status)
+        if (error.status != answer.status) {
+            return ApiException(error, "$contract answered ${answer.status} without a failure body")
+        }
         return ApiException(error, answer.text().takeIf { it.isNotBlank() }?.take(200), paramsOf(error, emptyMap()))
     }
 
     companion object {
-        /** A gateway's answers when the server is out of reach, but for 503, which is already [Api.Error.UNAVAILABLE]. */
-        private val GATEWAY_FAILURES = setOf(502, 504)
-
         /** A `Retry-After` the client reads: a whole number of seconds, of at most nine digits. */
         private val RETRY_AFTER_SECONDS = Regex("[0-9]{1,9}")
 

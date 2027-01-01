@@ -116,20 +116,12 @@ object Api {
 
         companion object {
             /**
-             * The failure a status answered around an action means: what the framework's pipeline answers with no
-             * failure of its own to give (no such route, a refused credential); [INTERNAL] for a status none means.
+             * The failure a status with no failure body means, the same for the server and for a client: the one
+             * answered with that status, [UNAVAILABLE] for a gateway's answer when the server is out of reach (502,
+             * 504), [INTERNAL] for any other.
              */
-            fun ofStatus(status: Int): Error = when (status) {
-                400, 413 -> INVALID_INPUT
-                401 -> SESSION_EXPIRED
-                403 -> FORBIDDEN
-                404 -> NOT_FOUND
-                405 -> METHOD_NOT_ALLOWED
-                409 -> IN_PROGRESS
-                429 -> TOO_MANY_REQUESTS
-                502, 503, 504 -> UNAVAILABLE
-                else -> INTERNAL
-            }
+            fun ofStatus(status: Int): Error =
+                entries.firstOrNull { it.status == status } ?: if (status == 502 || status == 504) UNAVAILABLE else INTERNAL
         }
     }
 }
