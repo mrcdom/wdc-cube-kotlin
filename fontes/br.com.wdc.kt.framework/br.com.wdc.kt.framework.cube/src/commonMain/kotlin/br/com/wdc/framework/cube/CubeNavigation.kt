@@ -63,8 +63,15 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
             try {
                 probe.beforeNavigation(app, steps.toList(), targetIntent)
             } catch (e: CancellationException) {
-                // the navigation the trial was made for will not follow it: whoever waits for it gives up
-                app.abandonTrial()
+                // the navigation the trial was made for will not follow it: it ends here, publishing the address as one
+                // cancelled without a probe does, and whoever waits for it gives up
+                try {
+                    app.updateHistory()
+                } catch (historyFailed: Throwable) {
+                    joined(e, historyFailed)
+                } finally {
+                    app.abandonTrial()
+                }
                 throw e
             }
         }
@@ -229,7 +236,8 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
             }
         } finally {
             try {
-                app.updateHistory()
+                // a probe's trial publishes nothing: the navigation that follows it does
+                if (!trial) app.updateHistory()
             } catch (historyFailed: Throwable) {
                 joined(caught, historyFailed)
             } finally {

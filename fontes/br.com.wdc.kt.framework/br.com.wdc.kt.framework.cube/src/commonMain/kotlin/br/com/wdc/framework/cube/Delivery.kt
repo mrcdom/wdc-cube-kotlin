@@ -16,9 +16,10 @@ import kotlin.concurrent.atomics.incrementAndFetch
  * only when it is still wanted:
  *
  * - a start inside a navigation runs once the navigation is accepted ([CubeApplication.afterCommit]): a navigation
- *   that fails starts nothing;
+ *   that fails starts nothing, and leaves a load on its way before it as it was: its answer is still wanted;
  * - a later start, or [cancel], makes the earlier answers stale: only the last start's answer is applied (the page
- *   asked last, not the one that came last);
+ *   asked last, not the one that came last); inside a navigation, once it is accepted, and of several starts there
+ *   only the last one runs its call;
  * - once the presenter is released, no answer is applied.
  *
  * What the call needs of the screen is read when it is started, not inside the call: the call runs off the turn,
@@ -45,7 +46,13 @@ class Delivery<T> internal constructor(
     private val failed: suspend (Exception) -> Unit,
 ) {
 
-    /** The token of the last start: a counter that only goes up, never brought back by a failed navigation. */
+    /**
+     * The token of the last start or cancel asked: a counter that only goes up, never brought back by a failed
+     * navigation, so the token of a start it undid is not given again.
+     */
+    private val asked = AtomicLong(0)
+
+    /** The token of the last start or cancel that took effect: at once, or when its navigation was accepted. */
     private val lastStart = AtomicLong(0)
 
     /** The token of the last start whose answer came: its reports are no longer applied. */
@@ -76,19 +83,45 @@ class Delivery<T> internal constructor(
         return Reporting(this)
     }
 
-    /** Starts [call]; the answer of any earlier start is no longer applied. */
-    fun start(call: suspend () -> T) = run(lastStart.incrementAndFetch(), call)
+    /**
+     * Starts [call]; the answer of any earlier start is no longer applied. While a navigation runs, even one of
+     * another coroutine, both once it is accepted ([CubeApplication.afterCommit]), and neither when it fails.
+     */
+    fun start(call: suspend () -> T) = startWith { call }
 
-    private fun run(token: Long, call: suspend () -> T) {
+    private fun startWith(callOf: (token: Long) -> suspend () -> T) {
         val counted = !complementary
-        owner.app.afterCommit {
-            owner.app.deliver(call, { value, failure -> answer(token, value, failure) }, counted)
+        onceAccepted { token ->
+            owner.app.deliver(callOf(token), { value, failure -> answer(token, value, failure) }, counted)
         }
     }
 
-    /** No answer of the starts so far is applied. */
-    fun cancel() {
-        lastStart.incrementAndFetch()
+    /**
+     * No answer of the starts so far is applied. While a navigation runs, even one of another coroutine, once it is
+     * accepted ([CubeApplication.afterCommit]): one that fails gives up no load.
+     */
+    fun cancel() = onceAccepted {
+        // making the earlier starts stale is all it does
+    }
+
+    /**
+     * Makes the earlier starts stale and runs [effect] with the token they give way to: at once, or when the
+     * navigation in progress is accepted, unless another start or cancel was asked after this one by then.
+     */
+    private fun onceAccepted(effect: (token: Long) -> Unit) {
+        val token = asked.incrementAndFetch()
+        owner.app.afterCommit {
+            if (token == asked.load() && takeEffect(token)) effect(token)
+        }
+    }
+
+    /** Makes [token] the last start; `false` when a later one, asked on another thread, already is. */
+    private fun takeEffect(token: Long): Boolean {
+        while (true) {
+            val last = lastStart.load()
+            if (last > token) return false
+            if (lastStart.compareAndSet(last, token)) return true
+        }
     }
 
     /** Waits for a turn of the actions; applies the answer only if it is still wanted. */
@@ -122,10 +155,9 @@ class Delivery<T> internal constructor(
         }
 
         /** Starts [call], which reports through the [Progress] it gets; earlier starts are no longer wanted. */
-        fun start(call: suspend (Progress<P>) -> T) {
-            val token = delivery.lastStart.incrementAndFetch()
+        fun start(call: suspend (Progress<P>) -> T) = delivery.startWith { token ->
             val progress = Progress<P>(delivery, token)
-            delivery.run(token) { call(progress) }
+            suspend { call(progress) }
         }
 
         /** As [Delivery.cancel]: no answer and no report of the starts so far is applied. */
@@ -147,7 +179,7 @@ class Delivery<T> internal constructor(
         private val latest = AtomicReference<Report<P>?>(null)
 
         /**
-         * Whether the answer is still wanted: `false` once a later start (even one whose navigation then fails),
+         * Whether the answer is still wanted: `false` once a later start (inside a navigation, once it is accepted),
          * [Delivery.cancel], the answer or the presenter's release made it stale. A long call checks it and stops early.
          */
         override val wanted: Boolean get() = delivery.wanted(token)

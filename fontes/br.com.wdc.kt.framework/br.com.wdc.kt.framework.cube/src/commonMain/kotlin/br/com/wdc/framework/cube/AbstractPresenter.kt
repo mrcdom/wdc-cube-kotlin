@@ -54,8 +54,8 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
     // :: Children
 
     /**
-     * The children alive ([ChildPresenter]), in the order they were made: made with the first child, so a presenter
-     * with none pays for no list, no lock and no copy. Read and changed holding [childLock].
+     * The children alive ([ChildPresenter]), in the order they were made: made with the first child and let go
+     * with the last, so a presenter with none pays for no list, no lock and no copy. Read and changed holding [childLock].
      */
     @Volatile
     private var childList: MutableList<ChildPresenter<*, *, *>>? = null
@@ -90,7 +90,12 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
         if (childList == null) emptyList() else withChildLock { childList.orEmpty().toList() }
 
     private fun forget(child: ChildPresenter<*, *, *>) {
-        withChildLock { childList?.remove(child) }
+        withChildLock {
+            val list = childList ?: return
+            list.remove(child)
+            // as before the first one: a failed navigation that made it leaves nothing behind
+            if (list.isEmpty()) childList = null
+        }
     }
 
     /**

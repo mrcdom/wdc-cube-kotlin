@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** A load runs off the turn of the actions, and its answer comes in a turn of its own (ADR 0050). */
@@ -194,6 +195,105 @@ class DeliveryTest {
         third.complete(listOf("page 3"))
         runCurrent()
         assertEquals(listOf("page 2"), app.list.scope.rows)
+    }
+
+    // :: Inside a navigation
+
+    /** An application at the list, with a load of page 2 on its way, answered when [answer] is completed. */
+    private suspend fun CoroutineScope.appWithALoadOnItsWay(answer: CompletableDeferred<List<String>>): App {
+        val app = appAtTheList()
+        app.list.load.start { answer.await() }
+        return app
+    }
+
+    private suspend fun App.failToGo(onApply: (ListPresenter) -> Unit) {
+        this.onApply = onApply
+        listFails = true
+        assertFailsWith<IllegalStateException> { flip(LIST) }
+        listFails = false
+    }
+
+    private suspend fun App.go(onApply: (ListPresenter) -> Unit) {
+        this.onApply = onApply
+        assertTrue(flip(LIST))
+    }
+
+    @Test
+    fun aFailedNavigationThatStartsTheSameDelivery_leavesTheLoadOnItsWay() = runTest {
+        val answer = CompletableDeferred<List<String>>()
+        val app = appWithALoadOnItsWay(answer)
+        var called = false
+
+        app.failToGo { list -> list.load.start { called = true; listOf("page 3") } }
+        answer.complete(listOf("page 2"))
+        runCurrent()
+
+        assertFalse(called, "the failed navigation started nothing")
+        assertEquals(listOf("page 2"), app.list.scope.rows)
+        assertEquals(0, app.deliveriesPending)
+    }
+
+    @Test
+    fun aFailedNavigationThatCancelsTheDelivery_leavesTheLoadOnItsWay() = runTest {
+        val answer = CompletableDeferred<List<String>>()
+        val app = appWithALoadOnItsWay(answer)
+
+        app.failToGo { list -> list.load.cancel() }
+        answer.complete(listOf("page 2"))
+        runCurrent()
+
+        assertEquals(listOf("page 2"), app.list.scope.rows)
+    }
+
+    @Test
+    fun anAcceptedNavigationThatStartsTheSameDelivery_makesTheLoadOnItsWayStale() = runTest {
+        val answer = CompletableDeferred<List<String>>()
+        val app = appWithALoadOnItsWay(answer)
+        val next = CompletableDeferred<List<String>>()
+
+        app.failToGo { list -> list.load.start { listOf("page 3") } }
+        app.go { list -> list.load.start { next.await() } }
+        answer.complete(listOf("page 2"))
+        runCurrent()
+        assertEquals(emptyList(), app.list.scope.rows)
+        next.complete(listOf("page 4"))
+        runCurrent()
+
+        assertEquals(listOf("page 4"), app.list.scope.rows)
+    }
+
+    @Test
+    fun anAcceptedNavigationThatCancelsTheDelivery_makesTheLoadOnItsWayStale() = runTest {
+        val answer = CompletableDeferred<List<String>>()
+        val app = appWithALoadOnItsWay(answer)
+
+        app.go { list -> list.load.cancel() }
+        answer.complete(listOf("page 2"))
+        runCurrent()
+
+        assertEquals(emptyList(), app.list.scope.rows)
+    }
+
+    @Test
+    fun ofSeveralStartsInOneNavigation_onlyTheLastRuns_andNoneWhenACancelFollows() = runTest {
+        val app = appAtTheList()
+        val called = mutableListOf<String>()
+
+        app.go { list ->
+            list.load.start { called += "page 1"; listOf("page 1") }
+            list.load.start { called += "page 2"; listOf("page 2") }
+        }
+        runCurrent()
+        assertEquals(listOf("page 2"), called, "one call, for the page asked last")
+        assertEquals(listOf("page 2"), app.list.scope.rows)
+
+        app.go { list ->
+            list.load.start { called += "page 3"; listOf("page 3") }
+            list.load.cancel()
+        }
+        runCurrent()
+        assertEquals(listOf("page 2"), called, "given up before it started")
+        assertEquals(0, app.deliveriesPending)
     }
 
     @Test

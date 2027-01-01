@@ -680,7 +680,7 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
 
     /** What the next address published does to the history, `null` for a new entry: see [replaceHistoryEntry]. */
     @Volatile
-    private var historyReplace: HistoryReplace? = null
+    internal var historyReplace: HistoryReplace? = null
 
     /**
      * The next address the application publishes takes the place of the current entry of the history, instead of

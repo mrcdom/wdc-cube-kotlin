@@ -1,7 +1,7 @@
 # 0144. An address may take the place of the entries back to where a place began
 
 - **Date:** 2026-12-30
-- **Status:** Accepted. Amends [0132](0132-an-address-may-take-the-place-of-the-current-history-entry.md). Amended by [0169](0169-small-forms-settled-by-the-review-of-the-deviations.md): the Kotlin/JS bridge, too, reads the user's Back and Forward at `popstate`.
+- **Status:** Accepted. Amends [0132](0132-an-address-may-take-the-place-of-the-current-history-entry.md). Amended by [0169](0169-small-forms-settled-by-the-review-of-the-deviations.md): the Kotlin/JS bridge, too, reads the user's Back and Forward at `popstate`. Amended by [0201](0201-a-failed-navigation-leaves-a-load-on-its-way.md) (the probe's trial leaves the mark).
 
 ## Context
 

@@ -28,7 +28,8 @@ import kotlin.reflect.KClass
  * again.
  *
  * Each navigation runs twice, the trial included: what it does outside the scopes (a call to a server, a fault armed
- * to fire once) happens twice. Use it with services that allow it. Not for production: it reads private fields by
+ * to fire once) happens twice. The trial publishes no address, and leaves what the next one does to the history
+ * ([CubeApplication.replaceHistoryEntry]) to the navigation that follows it. Use it with services that allow it. Not for production: it reads private fields by
  * reflection.
  */
 class UndoProbe private constructor(private val app: CubeApplication) {
