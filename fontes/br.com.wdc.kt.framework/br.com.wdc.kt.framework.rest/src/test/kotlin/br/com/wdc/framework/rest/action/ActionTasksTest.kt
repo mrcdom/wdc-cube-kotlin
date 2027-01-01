@@ -133,8 +133,7 @@ class ActionTasksTest {
     private fun api(tasks: ApiTasks?) = ApiDispatcher(registry, tasks)
 
     // an action that does not report, beside the two that do
-    private fun document(tasks: Boolean) =
-        OpenApiWriter(listOf(OrderQuery, ItemImport, ItemPreview)).also { it.tasks = tasks }
+    private val document = OpenApiWriter(listOf(OrderQuery, ItemImport, ItemPreview))
 
     private val server = RestTestServer(registry, api(tasks))
 
@@ -431,7 +430,7 @@ class ActionTasksTest {
 
     @Test
     fun anActionThatReports_offersATask_andTheTasksHaveTheirPath() {
-        val json = JsonParser.parseString(document(tasks = true).toJson()).asJsonObject
+        val json = JsonParser.parseString(document.toJson()).asJsonObject
         val importing = json.getAsJsonObject("paths").getAsJsonObject("/items/import").getAsJsonObject("post")
         assertTrue(
             importing.getAsJsonArray("parameters").any {
@@ -470,17 +469,6 @@ class ActionTasksTest {
                 .getAsJsonObject("responses")["202"],
             "an action that does not report offers no task",
         )
-    }
-
-    @Test
-    fun withoutTasks_theDocumentOffersNone() {
-        val document = document(tasks = false).document().tree
-        @Suppress("UNCHECKED_CAST")
-        val paths = document["paths"] as Map<String, Map<String, Map<String, Any?>>>
-        assertNull(paths["${Api.TASKS_ROUTE}/{task}"])
-        @Suppress("UNCHECKED_CAST")
-        val responses = paths.getValue("/items/import").getValue("post")["responses"] as Map<String, Any?>
-        assertNull(responses["202"])
     }
 
     // :: Support

@@ -8,6 +8,7 @@ Released versions are immutable.
 
 Breaking changes; see the [0.6.0 release notes](fontes/br.com.wdc.kt.framework/README.md#060-release-notes). 0.5.1 was never published: what it held comes with 0.6.0.
 
+- `framework-api-server`: the document lists the tasks' route whenever an action reports how far it got ([ADR 0197](docs/adr/0197-the-task-routes-the-session-events-and-the-cors-settings-in-the-reference-form.md)). **Breaking:** `ApiDispatcher.followsTasks` and `OpenApiWriter.tasks` are gone; so is the `tasks` of the Store's `StoreApiRoutes.openApi` and `StoreApiDocs.writer`.
 - `framework-auth`, `framework-rest`: the task routes, the session events and the CORS settings in the reference form ([ADR 0197](docs/adr/0197-the-task-routes-the-session-events-and-the-cors-settings-in-the-reference-form.md)). **Breaking:** `SessionEvents.LOCAL` is `SessionEvents.NONE`; `CorsSettings` is a class equal by its parts (no `copy`, no `componentN`) that keeps a copy of `allowedHosts`. The tasks are served through the API's fallback route.
 - `framework-api-server`: the OpenAPI document describes an action's `Server-Timing` as it goes, `action;dur=12.345, total;dur=13.456`.
 - `framework-cube-remote-backend`: the registry checks the expired sessions every 30 seconds ([ADR 0194](docs/adr/0194-the-registry-checks-the-expired-sessions-every-30-seconds.md)). **Breaking:** `RemoteApplicationRegistry.init(scheduler, cleanUp)` no longer takes `expiryInterval`.

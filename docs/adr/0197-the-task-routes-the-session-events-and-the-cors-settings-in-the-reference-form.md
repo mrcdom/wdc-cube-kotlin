@@ -14,7 +14,7 @@ Four small forms still differed from the reference implementation of this design
 
 ## Decision
 
-- **The tasks' requests go through the fallback route.** `JavalinApiRoutes.configure` registers one route per action and then the fallback, for every method the API takes; the dispatcher follows a task at `/tasks/{task}` or refuses the path. `ApiDispatcher.followsTasks` stays: the Store's document names the task routes by it.
+- **The tasks' requests go through the fallback route.** `JavalinApiRoutes.configure` registers one route per action and then the fallback, for every method the API takes; the dispatcher follows a task at `/tasks/{task}` or refuses the path. The document lists the tasks' route whenever an action reports how far it got (`OpenApiWriter.document`), so `ApiDispatcher.followsTasks`, `OpenApiWriter.tasks` and the `tasks` of `StoreApiRoutes.openApi` and `StoreApiDocs.writer` are gone.
 - **`SessionEvents.LOCAL` is `SessionEvents.NONE`:** "tells no one: right for one instance. The backend's mesh between instances (with `cluster.peers`) tells the instances it connects." It is the default of `AuthSettings.events`, and what `StoreRepositoryBootstrap` uses without the mesh.
 - **`CorsSettings` holds a copy of `allowedHosts`** (`toList()`, as the reference's `List.copyOf`). It is a class equal by its parts, as the reference's record is, no longer a data class: there is no `copy` or `componentN`. **`Cors.refusalOf(entry: String?)`** refuses `null` as an entry that is no origin ("Not a valid origin: 'null' (scheme://host[:port], or a host for https)").
 - **The deployed contexts are registered in the order the folder lists them;** the landing page sorts its cards.

@@ -59,22 +59,24 @@ object StoreApiDocs {
         and the product image. An action for some roles only says which in its summary, and refuses
         anyone else with 403 `api.FORBIDDEN`. The tokens are signed with `security.jwt.secret`, or, without
         it, with a key the server makes once and keeps in its work directory: security is always on.
-        """.trimIndent().oneLinePerParagraph()
+        """.trimIndent().oneLinePerParagraph() + "\n"
 
-    /** The text with each paragraph on one line: the lines of one are joined by a space, the blank line between stays. */
+    /**
+     * The text with each paragraph on one line: the lines of one are joined by a space, the blank line between stays.
+     * The description ends with a line break, as a text block does.
+     */
     private fun String.oneLinePerParagraph(): String = replace(Regex("(?<=\\S)\n(?=\\S)"), " ")
 
     /**
      * The document of the API served at [root] (`""`, or `/<context>`): the actions under `<root>/api`, with the route
-     * of their tasks when they are followed ([tasks]), and the image at `<root>/image/product/{productId}.png`.
+     * of the tasks of those that report how far they got, and the image at `<root>/image/product/{productId}.png`.
      */
-    fun writer(root: String = "", tasks: Boolean = true): OpenApiWriter = OpenApiWriter(StoreApi.ALL).apply {
+    fun writer(root: String = ""): OpenApiWriter = OpenApiWriter(StoreApi.ALL).apply {
         title = "WDC Store API"
         version = "1.0.0"
         license("MIT", "https://opensource.org/license/mit")
         description = DESCRIPTION
         server = "$root/api"
-        this.tasks = tasks
         // the actions are tagged by their subject
         tag(
             "product",

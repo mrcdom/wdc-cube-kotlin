@@ -35,11 +35,8 @@ import io.javalin.config.JavalinConfig
  */
 object StoreApiRoutes {
 
-    /**
-     * The API's OpenAPI document, as it is served under [context] (at the root without one): with the route of the
-     * tasks when they are [followed][tasks].
-     */
-    fun openApi(context: String? = null, tasks: Boolean = true): OpenApiWriter = StoreApiDocs.writer(rootOf(context), tasks)
+    /** The API's OpenAPI document, as it is served under [context] (at the root without one). */
+    fun openApi(context: String? = null): OpenApiWriter = StoreApiDocs.writer(rootOf(context))
 
     /**
      * Registers the API on the Javalin being configured, under `/<context>` when there is one. The actions are
@@ -63,7 +60,7 @@ object StoreApiRoutes {
     fun configure(config: JavalinConfig, context: String?, registry: ApiRegistry, dispatcher: ApiDispatcher) {
         val root = rootOf(context)
         JavalinApiRoutes.configure(config, root, registry, dispatcher)
-        JavalinApiRoutes.document(config, "$root/openapi.json", openApi(context, dispatcher.followsTasks).toJson())
+        JavalinApiRoutes.document(config, "$root/openapi.json", openApi(context).toJson())
     }
 
     private fun rootOf(context: String?): String = context?.let { "/$it" } ?: ""

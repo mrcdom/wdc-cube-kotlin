@@ -441,9 +441,6 @@ class BackendServer(
             app.start(port)
             LOG.info("Javalin server started on port {}", port)
             businessContext.startCluster()
-            if (deployedContexts.isNotEmpty()) {
-                LOG.info("Deployed frontends: {}", deployedContexts.joinToString(", ") { "/$it/" })
-            }
         } catch (e: Exception) {
             LOG.error("Failed to start Javalin server", e)
             throw AssertionError("Server startup failed", e)

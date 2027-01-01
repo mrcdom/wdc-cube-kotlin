@@ -77,9 +77,6 @@ class ApiDispatcher internal constructor(
     /** The contracts it answers, in the order they were registered (for the web server's routes and the API's document). */
     val contracts: List<ActionContract<*, *, *>> get() = routes.map { it.contract }
 
-    /** Whether it follows the tasks of the actions that report ([ApiTasks]). */
-    val followsTasks: Boolean get() = tasks != null
-
     /** Answers one request. It never throws, but for the cancellation of the coroutine it runs in. */
     suspend fun dispatch(request: ApiRequest): ApiResponse = try {
         route(request)

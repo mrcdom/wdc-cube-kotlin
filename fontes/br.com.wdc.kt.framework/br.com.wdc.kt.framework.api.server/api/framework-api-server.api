@@ -31,7 +31,6 @@ public final class br/com/wdc/framework/api/server/ApiDispatcher {
 	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiRegistry;Lbr/com/wdc/framework/api/server/ApiTasks;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun dispatch (Lbr/com/wdc/framework/api/server/ApiRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getContracts ()Ljava/util/List;
-	public final fun getFollowsTasks ()Z
 }
 
 public final class br/com/wdc/framework/api/server/ApiDispatcher$Companion {
@@ -152,13 +151,11 @@ public final class br/com/wdc/framework/api/server/OpenApiWriter {
 	public final fun document ()Lbr/com/wdc/framework/api/server/OpenApiDocument;
 	public final fun getDescription ()Ljava/lang/String;
 	public final fun getServer ()Ljava/lang/String;
-	public final fun getTasks ()Z
 	public final fun getTitle ()Ljava/lang/String;
 	public final fun getVersion ()Ljava/lang/String;
 	public final fun license (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun setDescription (Ljava/lang/String;)V
 	public final fun setServer (Ljava/lang/String;)V
-	public final fun setTasks (Z)V
 	public final fun setTitle (Ljava/lang/String;)V
 	public final fun setVersion (Ljava/lang/String;)V
 	public final fun tag (Ljava/lang/String;Ljava/lang/String;)V

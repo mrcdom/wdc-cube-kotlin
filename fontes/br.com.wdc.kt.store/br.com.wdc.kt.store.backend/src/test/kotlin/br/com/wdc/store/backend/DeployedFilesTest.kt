@@ -74,20 +74,18 @@ class DeployedFilesTest {
         http.send(request.GET().build(), HttpResponse.BodyHandlers.ofByteArray())
     }
 
-    /** The page, following a redirect if the path is answered with one. */
-    private fun page(path: String): HttpResponse<ByteArray> {
-        val answer = get(path)
-        val location = answer.headers().firstValue("Location").orElse(null) ?: return answer
-        return get(location)
-    }
-
     @Test
-    fun theContextsPage_isAnsweredAtItsPath_withOrWithoutTheSlash_andAtItsIndex() {
-        for (path in listOf("/compose", "/compose/", "/compose/index.html")) {
-            val answer = page(path)
+    fun theContextsPage_isAnsweredAtItsPathAndItsIndex_andWithTheSlashIsRedirectedToItsIndex() {
+        // the static files answer the context's path and its index.html with the page
+        for (path in listOf("/compose", "/compose/index.html")) {
+            val answer = get(path)
             assertEquals(200, answer.statusCode(), path)
             assertEquals("<!doctype html><title>compose</title>", String(answer.body()), path)
         }
+        // the single-page fallback, before the static files, sends the path with the slash to the page
+        val slash = get("/compose/")
+        assertEquals(302, slash.statusCode())
+        assertEquals("/compose/index.html", slash.headers().firstValue("Location").orElse(null))
     }
 
     @Test

@@ -17,7 +17,7 @@ import kotlin.reflect.javaType
  * The structures an action takes and gives are read from their fields, with their `@ApiDoc`
  * ([br.com.wdc.framework.api.doc.ApiDoc]).
  *
- * With [tasks], the document has the route where the tasks of the actions that report how far they got are followed
+ * When an action reports how far it got, the document has the route where the tasks of those actions are followed
  * (`/tasks/{task}`). A route that is not an action (an image, the document itself) goes in by a [customize]r.
  *
  * ```kotlin
@@ -48,9 +48,6 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
     /** Where the actions answer, the document's server: `/api` unless told another (`/<context>/api`). */
     var server: String = HttpActionRunner.DEFAULT_BASE_PATH
 
-    /** Whether the dispatcher follows the tasks ([ApiTasks]): by default, when an action reports how far it got. */
-    var tasks: Boolean = this.contracts.any { it.progress != null }
-
     private val tags = LinkedHashMap<String, String?>()
     private val customizers = ArrayList<(OpenApiDocument) -> Unit>()
 
@@ -69,10 +66,10 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
         val schemas = OpenApiSchemas()
         // the routes go in by how few variables they have, as the dispatcher matches them
         val ordered = contracts.sortedBy { it.routeVariables.size }
-        val reporting = if (tasks) contracts.filter { it.progress != null } else emptyList()
+        val reporting = contracts.filter { it.progress != null }
         val tagNames = LinkedHashMap(tags)
         val paths = LinkedHashMap<String, Any?>()
-        if (tasks) {
+        if (reporting.isNotEmpty()) {
             paths["${Api.TASKS_ROUTE}/{task}"] = linkedMapOf<String, Any?>(
                 "get" to followOperation(reporting),
                 "delete" to stopOperation(),
@@ -90,7 +87,7 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
         // components are named
         val own = linkedMapOf<String, Any?>(ERROR_BODY to ERROR_SCHEMA)
         for (contract in ordered) {
-            val reports = contract.progress?.takeIf { tasks } ?: continue
+            val reports = contract.progress ?: continue
             own[taskSchemaOf(contract)] = taskSchema(contract, reports.doc, schemas.schemaOf(reports.type.javaTypeOf()))
         }
         val allSchemas = LinkedHashMap<String, Any?>(schemas.components)
@@ -135,7 +132,7 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
             parameters += parameterOf(contract.params.first { it.location == ParamLocation.PATH && it.name == name })
         }
         contract.params.filter { it.location == ParamLocation.QUERY }.forEach { parameters += parameterOf(it) }
-        val reports = contract.progress?.takeIf { tasks }
+        val reports = contract.progress
         if (reports != null) {
             parameters += linkedMapOf(
                 "name" to Api.PREFER_HEADER,

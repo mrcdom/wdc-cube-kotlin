@@ -10,7 +10,7 @@ ADR 0017 made the mesh between the instances the way they tell each other what e
 ## Decision
 
 - **`PostgresSessionEvents` is removed**, with its wiring in `StoreRepositoryBootstrap.initializeSecurity` and its tests (`SessionEventsTest.aSessionEndedOnOneInstance_isRefusedByAnother_soon`, `RemoteViewOnAnotherInstanceTest.onPostgreSQL_theDatabaseTellsTheOtherInstance`). The persistence module no longer compiles against the PostgreSQL driver.
-- **The session events are the mesh's** (`cluster.sessionEvents`) when `cluster.peers` names the instances, and **none otherwise** (`SessionEvents.LOCAL`, the reference's `SessionEvents.NONE`), on any database.
+- **The session events are the mesh's** (`cluster.sessionEvents`) when `cluster.peers` names the instances, and **none otherwise** (`SessionEvents.NONE`), on any database.
 
 ## Consequences
 
