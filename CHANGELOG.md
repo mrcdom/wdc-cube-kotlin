@@ -8,6 +8,7 @@ Released versions are immutable.
 
 Breaking changes; see the [0.6.0 release notes](fontes/br.com.wdc.kt.framework/README.md#060-release-notes). 0.5.1 was never published: what it held comes with 0.6.0.
 
+- `framework-api-server`: the OpenAPI document describes an action's `Server-Timing` as it goes, `action;dur=12.345, total;dur=13.456`.
 - `framework-cube-remote-backend`: the registry checks the expired sessions every 30 seconds ([ADR 0194](docs/adr/0194-the-registry-checks-the-expired-sessions-every-30-seconds.md)). **Breaking:** `RemoteApplicationRegistry.init(scheduler, cleanUp)` no longer takes `expiryInterval`.
 - `framework-rest`: CORS takes its settings ([ADR 0193](docs/adr/0193-cors-takes-its-settings-and-answers-the-preflight-first.md)). **Breaking:** `Cors(CorsSettings(allowAll, allowedHosts, allowCredentials)).configure(config)` replaces `Cors.install` and `CorsOptions` (`reflectClientOrigin`, `maxAge`, `allowMethods`, `path` and the exposed headers are gone); the preflight is answered 204 before every other handler; `Cors.allows` takes a `null` origin and a `List`; `Cors.refusalOf` is internal.
 - `framework-rest`: a body over the server's limit is refused, 413, with the text "The request's body is larger than the server takes".

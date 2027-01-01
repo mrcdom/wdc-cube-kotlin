@@ -17,8 +17,8 @@ object StoreApiDocs {
 
     private val DESCRIPTION = """
         The WDC Store's actions: each a use case, at a route of its own under `/api`
-        (`GET /api/products/{productId}`, `POST /api/purchases`, …), for the user the token names. Every client of the Store calls them —
-        the apps over HTTP, the presentations inside the server — and nothing else reaches the data.
+        (`GET /api/products/{productId}`, `POST /api/purchases`, …), for the user the token names. Every client of
+        the Store calls them — the apps over HTTP, the presentations inside the server — and nothing else reaches the data.
 
         **Errors.** Every failure answers its status with `{"code", "message", "params"}`
         (`ApiErrorBody`); `code` is `subject.NAME` (`purchase.INVALID_ITEM`), or one of the common ones
@@ -41,18 +41,17 @@ object StoreApiDocs {
         shown, never what you may do.
 
         **Timing.** Every answer under `/api` says how long the server took in `Server-Timing`: an action's
-        answer as `action;dur=12.345, total;dur=13.456` (the action, then the whole answer, in milliseconds),
-        and a failure as `total;dur=…` only.
+        answer as `action;dur=12.345, total;dur=13.456` (the action, then the whole answer, in milliseconds), and
+        any other, a failure or a task's, as `total;dur=…` only.
 
         **Tasks.** An action that reports how far it got (the change of a product's image) takes
-        `Prefer: respond-async`: it is answered at once, `202`, with `Location: /api/tasks/{task}` and
-        `{"task", "progress"}`. `GET /api/tasks/{task}` answers `202` with the last report while it runs, then
-        the action's own answer, as it would have come without the preference, kept for two minutes;
-        `DELETE /api/tasks/{task}` says it is no longer wanted. A task is its caller's: look at it as the same
-        user (a renewed token is the same user) with the same `X-Client-Id` as the request that started it, or
-        it is `404`. A user holds at most four
-        tasks, whatever the client's id, until each answer was read (`429` past it). Without the preference,
-        the action answers when it is done.
+        `Prefer: respond-async`: it is answered at once, `202`, with `Location: /api/tasks/{task}`,
+        `Preference-Applied: respond-async` and `{"task", "progress"}`. `GET /api/tasks/{task}` answers `202`
+        with the last report while it runs, then the action's own answer, as it would have come without the
+        preference, kept for two minutes; `DELETE /api/tasks/{task}` says it is no longer wanted. A task is its
+        caller's: the same user (a renewed token is the same user) with the same `X-Client-Id` as the request
+        that started it, or it is `404`. A user holds at most four tasks, running or with an answer not read,
+        whatever the client's id (`429` past it). Without the preference, the action answers when it is done.
 
         **Security.** The server always runs with a JWT secret: every action requires
         `Authorization: Bearer <accessToken>`, except the session's, which give the token
@@ -60,7 +59,10 @@ object StoreApiDocs {
         and the product image. An action for some roles only says which in its summary, and refuses
         anyone else with 403 `api.FORBIDDEN`. The tokens are signed with `security.jwt.secret`, or, without
         it, with a key the server makes once and keeps in its work directory: security is always on.
-        """.trimIndent()
+        """.trimIndent().oneLinePerParagraph()
+
+    /** The text with each paragraph on one line: the lines of one are joined by a space, the blank line between stays. */
+    private fun String.oneLinePerParagraph(): String = replace(Regex("(?<=\\S)\n(?=\\S)"), " ")
 
     /**
      * The document of the API served at [root] (`""`, or `/<context>`): the actions under `<root>/api`, with the route

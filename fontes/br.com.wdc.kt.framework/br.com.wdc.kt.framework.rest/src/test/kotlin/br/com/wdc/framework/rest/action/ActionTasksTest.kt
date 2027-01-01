@@ -5,6 +5,7 @@ import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.HttpActionRunner
 import br.com.wdc.framework.api.SessionTransport
+import br.com.wdc.framework.api.sample.OrderQuery
 import br.com.wdc.framework.api.server.ApiCall
 import br.com.wdc.framework.api.server.ApiContext
 import br.com.wdc.framework.api.server.ApiRegistry
@@ -131,7 +132,9 @@ class ActionTasksTest {
 
     private fun api(tasks: ApiTasks?) = ApiDispatcher(registry, tasks)
 
-    private fun document(tasks: Boolean) = OpenApiWriter(listOf(ItemImport, ItemPreview)).also { it.tasks = tasks }
+    // an action that does not report, beside the two that do
+    private fun document(tasks: Boolean) =
+        OpenApiWriter(listOf(OrderQuery, ItemImport, ItemPreview)).also { it.tasks = tasks }
 
     private val server = RestTestServer(registry, api(tasks))
 
@@ -446,9 +449,27 @@ class ActionTasksTest {
         val progress = task.getAsJsonObject("properties").getAsJsonObject("progress")
         val report = progress.getAsJsonArray("allOf")[0].asJsonObject
         assertTrue(report["\$ref"].asString.startsWith("#/components/schemas/"), "the report's own schema: $report")
+        // the headers the server sends with it
+        assertEquals(
+            listOf("Location", "Preference-Applied", "Server-Timing"),
+            accepted.getAsJsonObject("headers").keySet().toList(),
+        )
         val tasksPath = json.getAsJsonObject("paths").getAsJsonObject("${Api.TASKS_ROUTE}/{task}")
         assertEquals("TaskFollow", tasksPath.getAsJsonObject("get")["operationId"].asString)
         assertEquals("TaskStop", tasksPath.getAsJsonObject("delete")["operationId"].asString)
+        assertNotNull(
+            tasksPath.getAsJsonObject("get").getAsJsonObject("responses").getAsJsonObject("202")
+                .getAsJsonObject("headers")["Server-Timing"],
+        )
+        assertNotNull(
+            tasksPath.getAsJsonObject("delete").getAsJsonObject("responses").getAsJsonObject("204")
+                .getAsJsonObject("headers")["Server-Timing"],
+        )
+        assertNull(
+            json.getAsJsonObject("paths").getAsJsonObject("/orders/{orderId}").getAsJsonObject("get")
+                .getAsJsonObject("responses")["202"],
+            "an action that does not report offers no task",
+        )
     }
 
     @Test
