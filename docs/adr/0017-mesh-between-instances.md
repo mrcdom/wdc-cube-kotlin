@@ -1,7 +1,7 @@
 # 0017. The backend instances tell each other over a WebSocket mesh
 
 - **Date:** 2026-11-25
-- **Status:** Accepted
+- **Status:** Accepted; the PostgreSQL fallback is removed: without the mesh nothing is told, by [ADR 0195](0195-without-the-mesh-the-instances-tell-each-other-nothing.md)
 
 ## Context
 

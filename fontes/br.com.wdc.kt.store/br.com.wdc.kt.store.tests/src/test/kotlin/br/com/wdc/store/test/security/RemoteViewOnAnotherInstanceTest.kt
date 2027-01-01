@@ -6,7 +6,6 @@ import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.framework.auth.AuthenticationServiceImpl
-import br.com.wdc.store.persistence.security.PostgresSessionEvents
 import br.com.wdc.framework.auth.SessionEvents
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
@@ -14,7 +13,6 @@ import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.NeverScheduled
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TEST_SECURITY
-import br.com.wdc.store.test.util.TestDatabase
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import br.com.wdc.store.view.remote.RemoteStoreApplication
 import br.com.wdc.store.view.remote.RemoteUserSessions
@@ -28,7 +26,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.extension.RegisterExtension
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap.authSettings
 
@@ -282,31 +279,6 @@ class RemoteViewOnAnotherInstanceTest {
         assertStillSignedIn(
             app = unchanged,
             userId = DBReset.ADMIN_ID,
-        )
-    }
-
-    @Test
-    fun onPostgreSQL_theDatabaseTellsTheOtherInstance() {
-        assumeTrue(TestDatabase.postgres, "LISTEN/NOTIFY: PostgreSQL only")
-        val eventsA = PostgresSessionEvents(env.dataSource).start().also { closing += it }
-        val eventsB = PostgresSessionEvents(env.dataSource).start().also { closing += it }
-        twoInstances(
-            eventsA = eventsA,
-            eventsB = eventsB,
-        )
-        Thread.sleep(500) // B's listener is on
-        val jdoe = remoteViewOnB("jdoe")
-        val jroe = remoteViewOnB("jroe")
-
-        changeJdoesPassword()
-
-        assertSignedOut(
-            app = jdoe,
-            why = "B heard on the database that A ended jdoe's sessions",
-        )
-        assertStillSignedIn(
-            app = jroe,
-            userId = DBReset.JANE_ROE_ID,
         )
     }
 }
