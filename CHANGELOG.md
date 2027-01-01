@@ -8,6 +8,7 @@ Released versions are immutable.
 
 Breaking changes; see the [0.6.0 release notes](fontes/br.com.wdc.kt.framework/README.md#060-release-notes). 0.5.1 was never published: what it held comes with 0.6.0.
 
+- `framework-rest`: a body over the server's limit is refused, 413, with the text "The request's body is larger than the server takes".
 - `framework-api-server`, `framework-api-processor`: the OpenAPI document's task routes, public operations (`security: []`), sorted `required` and task schemas in the reference's form; `@JsonField(required = true)` is taken on a non-null number, boolean or bytes, for the document only; `LocalActionRunner`'s missing answer is "`<contract> (<Action>)` answered no body…", not for bytes.
 - `framework-api-server`: the OpenAPI document lists in each schema's `required` the fields marked `@JsonField(required = true)`, and describes `Server-Timing` and the tasks' routes in the reference's words.
 - `framework-api-server`, `framework-auth`, `framework-cube-remote-backend-javalin`: a write that keeps its own transactions has its own registration ([ADR 0186](docs/adr/0186-the-registry-owns-the-invoker.md)). **Breaking:** `register(contract, factory, ownTransactions)` is `register(contract, factory)` and `registerOwnTransactions(contract, factory)` (new); `LocalActionRunner` takes the session before `throughCodecs`. `requireExactly` names the action of each entry it refuses; `RemoteHostModule.withAllowedOrigins` and `withTlsRequired` count after `configure` too.

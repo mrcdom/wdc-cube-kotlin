@@ -140,6 +140,8 @@ class ProductImageEndpointTest {
             val answer = get(path)
             assertEquals(200, answer.statusCode(), path)
             assertEquals("image/png", answer.headers().firstValue("Content-Type").orElse(null), path)
+            // answered beside the API, with its time
+            assertTrue(answer.headers().firstValue("Server-Timing").orElse("").startsWith("total;dur="), path)
         }
     }
 

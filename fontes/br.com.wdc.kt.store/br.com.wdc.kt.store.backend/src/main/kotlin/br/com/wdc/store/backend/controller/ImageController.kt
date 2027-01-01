@@ -103,8 +103,9 @@ class ImageController internal constructor(private val images: Images) {
         internal fun configure(config: JavalinConfig, images: Images) {
             val controller = ImageController(images)
             for (path in listOf(StoreApiDocs.IMAGE_PATH, "/<context>${StoreApiDocs.IMAGE_PATH}")) {
-                config.routes.get(path, controller::handle)
+                // answered as the API answers its own: its headers and its time, on every answer, a refusal included
                 JavalinApiRoutes.beside(config, path)
+                config.routes.get(path, controller::handle)
             }
         }
 

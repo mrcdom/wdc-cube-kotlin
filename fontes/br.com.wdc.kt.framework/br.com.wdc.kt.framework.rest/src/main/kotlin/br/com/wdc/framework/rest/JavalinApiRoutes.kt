@@ -51,6 +51,9 @@ object JavalinApiRoutes {
     private const val STARTED_AT = "br.com.wdc.framework.rest.JavalinApiRoutes.startedAt"
     private const val HEADERS_WRITTEN = "br.com.wdc.framework.rest.JavalinApiRoutes.headersWritten"
 
+    /** What a body over the server's limit is refused with. */
+    private const val TOO_LARGE = "The request's body is larger than the server takes"
+
     /** The methods a request under the base may come with that no action has: refused by the dispatcher. */
     private val FALLBACK_METHODS = listOf(HandlerType.GET, HandlerType.POST, HandlerType.PUT, HandlerType.PATCH, HandlerType.DELETE)
 
@@ -157,9 +160,13 @@ object JavalinApiRoutes {
         try {
             ctx.bodyAsBytes()
         } catch (refused: HttpResponseException) {
-            // the code the status means; a refused request keeps the web server's detail
+            // the code the status means; a body too large is told so, another refusal keeps the web server's detail
             val error = Api.Error.ofStatus(refused.status)
-            val detail = refused.message?.takeIf { error == Api.Error.INVALID_INPUT && it.isNotBlank() }
+            val detail = when {
+                refused.status == 413 -> TOO_LARGE
+                error == Api.Error.INVALID_INPUT -> refused.message?.takeIf { it.isNotBlank() }
+                else -> null
+            }
             answerFailure(ctx, ApiException(error, detail), refused.status)
             writeHeaders(ctx)
             ctx.skipRemainingHandlers()

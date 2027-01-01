@@ -43,7 +43,7 @@ The web server takes the first route that matches: a route of another component 
 
 Every answer under the base, a refusal included, and every route registered with `beside(config, path)`:
 
-- **is answered once its whole body is received.** A route that answers first (a refusal of the path or of the token) would leave the rest of the body on its way: the server then closes the connection with data unread, which resets it, and the client may lose the very answer it was sent. A body over the server's limit (`config.http.maxRequestSize`) is refused, 413, with the API's failure body (`api.INVALID_INPUT`), whatever exception handler the server has;
+- **is answered once its whole body is received.** A route that answers first (a refusal of the path or of the token) would leave the rest of the body on its way: the server then closes the connection with data unread, which resets it, and the client may lose the very answer it was sent. A body over the server's limit (`config.http.maxRequestSize`) is refused, 413, with the API's failure body (`api.INVALID_INPUT`, "The request's body is larger than the server takes"), whatever exception handler the server has;
 - **carries the security headers** (`securityHeaders(ctx)`): `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store` unless the route said how its answer may be kept (an image's `no-cache`, with its `ETag`). A CORS preflight carries them too;
 - **says the time the server spent on it**: `Server-Timing: total;dur=<ms>`, after the `action` measurement the dispatcher wrote for an action carried out (`action;dur=1.234, total;dur=1.500`), which the client's `HttpActionRunner` reads. A refusal says the total only; a CORS preflight says no time. A page on another origin reads it only when CORS exposes it (`exposedHeaders += Api.SERVER_TIMING_HEADER`).
 
@@ -98,6 +98,7 @@ src/test/kotlin/br/com/wdc/framework/rest/
 ├── ServerTimingTest.kt
 ├── UnreadRequestBodyTest.kt  # Nothing answers before the whole body arrived
 ├── RequestSizeTest.kt      # 413 with the API's failure body
+├── FailureBodyRestTest.kt  # The failure body of an exception no one handled and of a body too large; a route beside
 ├── CorsTest.kt
 └── ClientAddressTest.kt
 ```

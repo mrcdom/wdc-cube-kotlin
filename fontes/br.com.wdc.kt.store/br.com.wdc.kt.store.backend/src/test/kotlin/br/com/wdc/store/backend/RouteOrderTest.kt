@@ -20,7 +20,8 @@ import kotlin.test.assertTrue
 /**
  * The whole backend, whose API answers every path under `/api` that no action has, at the root and under each deployed
  * context: the remote host's own route under it, where a remote page asks for its session id, is still the remote
- * host's, in both places. The fallback comes last: an unknown path inside a context goes to the context's page.
+ * host's, in both places. A deployed context's pages are answered for any path under it that is no file, but not a
+ * path that is another route's: the fallback comes last.
  */
 class RouteOrderTest {
 
@@ -95,13 +96,45 @@ class RouteOrderTest {
     }
 
     @Test
+    fun aBodyOverTheServersLimit_isRefused_withTheApisFailureBody() {
+        HttpClient.newHttpClient().use { http ->
+            val answer = http.send(
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/api/purchases"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(ByteArray(BackendServer.MAX_REQUEST_SIZE.toInt() + 1)))
+                    .build(),
+                HttpResponse.BodyHandlers.ofString(),
+            )
+            assertEquals(413, answer.statusCode(), answer.body())
+            assertTrue(answer.body().contains("\"code\":\"api.INVALID_INPUT\""), answer.body())
+        }
+    }
+
+    @Test
     fun aDownloadUnderAContext_isTheRemoteHostsToAnswer_notItsPages() {
         HttpClient.newHttpClient().use { http ->
             // no session has this route, so no address it signs: the download route's own refusal, not the page
-            val download = get(http, "/remote.react.kotlin/dispatcher/no-route/download/1?exp=0&sig=x")
+            val download = get(http, "/remote.react.kotlin/dispatcher/no-such-route/download/1?exp=1&sig=x")
             assertEquals(404, download.statusCode(), download.body())
             assertEquals(null, download.headers().firstValue("Location").orElse(null))
+            assertEquals("nosniff", download.headers().firstValue("X-Content-Type-Options").orElse(null))
             assertEquals("no-cache, no-store", download.headers().firstValue("Cache-Control").orElse(null))
+
+            // a path of the context's pages is still answered with them
+            val page = get(http, "/remote.react.kotlin/some/place")
+            assertEquals(302, page.statusCode(), page.body())
+            assertEquals("/remote.react.kotlin/index.html", page.headers().firstValue("Location").orElse(null))
+        }
+    }
+
+    @Test
+    fun aProductsImage_isAPngWithNoCharset_atTheRootAndUnderAContext() {
+        HttpClient.newHttpClient().use { http ->
+            for (path in listOf("/image/product/1.png", "/remote.react.kotlin/image/product/1.png")) {
+                val image = get(http, path)
+                assertEquals(200, image.statusCode(), path)
+                assertEquals("image/png", image.headers().firstValue("Content-Type").orElse(null), path)
+            }
         }
     }
 }
