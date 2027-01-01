@@ -11,14 +11,13 @@ package br.com.wdc.framework.auth
  *   instance: a remote view, whose presenters run there and would only find their session ended at their next
  *   action. Told, it checks its session at once ([AuthenticationServiceImpl.onUserSessionsEnded]).
  *
- * [LOCAL] tells no one: right for one instance. An application with several instances gives its own: over the
- * database they share (PostgreSQL's `LISTEN`/`NOTIFY`, for one), or over a mesh between the instances.
+ * [NONE] tells no one: right for one instance. The backend's mesh between instances (with `cluster.peers`) tells the
+ * instances it connects.
  */
 interface SessionEvents {
 
     /**
-     * Tells the other instances that [sessionId] ended; called once its end is stored. PostgreSQL's `NOTIFY` goes out
-     * when the current transaction commits, if there is one; the mesh sends at once.
+     * Tells the other instances that [sessionId] ended; called once its end is stored.
      */
     fun sessionEnded(sessionId: String)
 
@@ -44,7 +43,7 @@ interface SessionEvents {
 
     companion object {
         /** One instance: there is no one to tell. */
-        val LOCAL: SessionEvents = object : SessionEvents {
+        val NONE: SessionEvents = object : SessionEvents {
             override fun sessionEnded(sessionId: String) {}
 
             override fun userSessionsEnded(userId: Long) {}

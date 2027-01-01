@@ -49,7 +49,7 @@ class SessionEventsTest {
     fun withoutEvents_anotherInstanceKeepsAcceptingIt(): Unit = runBlocking {
         // why the events exist: with none, B keeps the session in memory after A ended it
         val instanceA = AuthenticationService.BEAN.get()
-        val instanceB = AuthenticationServiceImpl(authSettings(SECRET, NeverScheduled).withEvents(SessionEvents.LOCAL))
+        val instanceB = AuthenticationServiceImpl(authSettings(SECRET, NeverScheduled).withEvents(SessionEvents.NONE))
         val session = signIn(instanceA)
         assertNotNull(instanceB.resolveToken(session.accessToken))
 

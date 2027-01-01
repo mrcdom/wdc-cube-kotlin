@@ -10,14 +10,26 @@ package br.com.wdc.framework.rest
  * @throws IllegalArgumentException for [allowAll] with [allowCredentials], a wildcard that is not for https or writes a
  *   port, and an entry that is no origin, saying why
  */
-data class CorsSettings(val allowAll: Boolean, val allowedHosts: List<String>, val allowCredentials: Boolean) {
+class CorsSettings(val allowAll: Boolean, allowedHosts: List<String>, val allowCredentials: Boolean) {
+
+    /** A copy of the list given: a change to that list later changes nothing here. */
+    val allowedHosts: List<String> = allowedHosts.toList()
 
     init {
         require(!(allowAll && allowCredentials)) {
             "allowAll does not combine with allowCredentials: any site's page could act as the user"
         }
-        for (entry in allowedHosts) {
+        for (entry in this.allowedHosts) {
             Cors.refusalOf(entry)?.let { throw IllegalArgumentException(it) }
         }
     }
+
+    // the settings are a value, equal by their parts
+    override fun equals(other: Any?): Boolean = other is CorsSettings && allowAll == other.allowAll &&
+        allowedHosts == other.allowedHosts && allowCredentials == other.allowCredentials
+
+    override fun hashCode(): Int = (allowAll.hashCode() * 31 + allowedHosts.hashCode()) * 31 + allowCredentials.hashCode()
+
+    override fun toString(): String =
+        "CorsSettings(allowAll=$allowAll, allowedHosts=$allowedHosts, allowCredentials=$allowCredentials)"
 }

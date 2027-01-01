@@ -45,7 +45,7 @@ class AuthSettings(
         private set
 
     /** How the other instances learn of the sessions that change here, and this one of theirs; this instance alone unless set. */
-    var events: SessionEvents = SessionEvents.LOCAL
+    var events: SessionEvents = SessionEvents.NONE
         private set
 
     /** What counts the sign-ins and the renewals, for the host's metrics; nothing unless set. */

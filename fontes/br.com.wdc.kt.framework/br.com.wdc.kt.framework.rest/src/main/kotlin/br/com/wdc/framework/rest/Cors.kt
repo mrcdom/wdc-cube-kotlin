@@ -115,9 +115,9 @@ class Cors(private val settings: CorsSettings) {
         }
 
         /** Why [entry] cannot be an allowed origin, or `null` when it can. */
-        internal fun refusalOf(entry: String): String? {
-            if (Origin.parse(withScheme(entry), asEntry = true) != null) return null
-            if ("*" in entry) return "Not a valid origin: '$entry' (a wildcard is only for https, with no port written)"
+        internal fun refusalOf(entry: String?): String? {
+            if (entry != null && Origin.parse(withScheme(entry), asEntry = true) != null) return null
+            if (entry != null && "*" in entry) return "Not a valid origin: '$entry' (a wildcard is only for https, with no port written)"
             return "Not a valid origin: '$entry' (scheme://host[:port], or a host for https)"
         }
 

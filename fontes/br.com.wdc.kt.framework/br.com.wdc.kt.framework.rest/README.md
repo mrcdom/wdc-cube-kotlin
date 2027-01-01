@@ -24,7 +24,7 @@ Javalin.create { config ->
     Cors(CorsSettings(allowAll = false, allowedHosts = listOf("https://shop.example"), allowCredentials = true))
         .configure(config)
 
-    // each action at its method and route under /api, the tasks at /api/tasks/{task}
+    // each action at its method and route under /api; any other path (the tasks', /api/tasks/{task}) is the dispatcher's
     JavalinApiRoutes.configure(config, "", registry, ApiDispatcher(registry, tasks))
 
     // a route that is no action, with the API's headers and failures
@@ -38,7 +38,7 @@ Javalin.create { config ->
 
 ## The routes
 
-`JavalinApiRoutes.configure(config, prefix, registry, dispatcher)` registers one Javalin route per contract of the registry, at its method and route under `base` = `<prefix>/api` (`prefix` is `""` or a frontend context, `/react`), fixed segments first (`/orders/mine` before `/orders/{orderId}`); `GET` and `DELETE` at `<base>/tasks/{task}` when the dispatcher follows tasks; and, after them, a route for every other path under `base`, so a path no action has is answered by the dispatcher too (404 `api.NOT_FOUND`, or 405 `api.METHOD_NOT_ALLOWED` with `Allow`). Each request goes to `ApiDispatcher.dispatch` as an `ApiRequest` (the method, the path under the base, the query, the headers, the body and `ctx.ip()`), and the `ApiResponse` goes out as it is; a `Location` under the API (a task's, `/tasks/<id>`) gets the base before it. What the dispatcher does with it (the caller from the bearer token, the copies of a write, the tasks, the failures and their bodies) is in [`framework-api-server`](../br.com.wdc.kt.framework.api.server/README.md#over-http-the-dispatcher).
+`JavalinApiRoutes.configure(config, prefix, registry, dispatcher)` registers one Javalin route per contract of the registry, at its method and route under `base` = `<prefix>/api` (`prefix` is `""` or a frontend context, `/react`), fixed segments first (`/orders/mine` before `/orders/{orderId}`); and, after them, a route for every other path under `base`, so a path no action has is answered by the dispatcher too: the tasks' (`<base>/tasks/{task}`, when the dispatcher follows tasks), or its refusal (404 `api.NOT_FOUND`, or 405 `api.METHOD_NOT_ALLOWED` with `Allow`). Each request goes to `ApiDispatcher.dispatch` as an `ApiRequest` (the method, the path under the base, the query, the headers, the body and `ctx.ip()`), and the `ApiResponse` goes out as it is; a `Location` under the API (a task's, `/tasks/<id>`) gets the base before it. What the dispatcher does with it (the caller from the bearer token, the copies of a write, the tasks, the failures and their bodies) is in [`framework-api-server`](../br.com.wdc.kt.framework.api.server/README.md#over-http-the-dispatcher).
 
 The web server takes the first route that matches: a route of another component under the base (a remote view's session id at `/api/session/init`) is registered before `configure`. Two dispatchers at two bases (`/v2/api` and `/api`) go together.
 

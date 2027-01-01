@@ -17,11 +17,6 @@ public final class br/com/wdc/framework/rest/Cors$Companion {
 
 public final class br/com/wdc/framework/rest/CorsSettings {
 	public fun <init> (ZLjava/util/List;Z)V
-	public final fun component1 ()Z
-	public final fun component2 ()Ljava/util/List;
-	public final fun component3 ()Z
-	public final fun copy (ZLjava/util/List;Z)Lbr/com/wdc/framework/rest/CorsSettings;
-	public static synthetic fun copy$default (Lbr/com/wdc/framework/rest/CorsSettings;ZLjava/util/List;ZILjava/lang/Object;)Lbr/com/wdc/framework/rest/CorsSettings;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAllowAll ()Z
 	public final fun getAllowCredentials ()Z

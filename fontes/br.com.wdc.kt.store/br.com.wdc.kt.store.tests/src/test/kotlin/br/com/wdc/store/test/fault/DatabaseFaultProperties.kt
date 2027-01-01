@@ -34,7 +34,7 @@ class DatabaseFaultProperties {
             "wedocode-store-fault-db",
             wrapDataSource = { FaultyDataSource(it).also { wrapped -> faulty = wrapped } },
             // on PostgreSQL the session events would keep a connection of the faulty source listening
-            sessionEvents = SessionEvents.LOCAL,
+            sessionEvents = SessionEvents.NONE,
         )
 
         @JvmField

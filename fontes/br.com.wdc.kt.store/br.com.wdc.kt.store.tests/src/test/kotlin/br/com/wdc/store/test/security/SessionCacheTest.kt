@@ -79,7 +79,7 @@ class SessionCacheTest {
     private fun cache(
         clock: Clock = Clock.systemUTC(),
         secret: String = SECRET,
-        events: SessionEvents = SessionEvents.LOCAL,
+        events: SessionEvents = SessionEvents.NONE,
     ) = AccessContextCache(authSettings(secret, NeverScheduled).withEvents(events), clock = clock)
 
     private fun AccessContextCache.signIn(

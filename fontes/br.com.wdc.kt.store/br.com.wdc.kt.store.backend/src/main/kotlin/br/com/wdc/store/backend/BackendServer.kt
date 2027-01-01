@@ -299,7 +299,7 @@ class BackendServer(
 
         try {
             Files.list(frontendBase).use { subdirs ->
-                subdirs.filter { Files.isDirectory(it) }.sorted().forEach { subdir ->
+                subdirs.filter { Files.isDirectory(it) }.forEach { subdir ->
                     val dirPath = subdir.toString()
                     val contextName = subdir.fileName.toString()
                     val contextPrefix = "/$contextName"

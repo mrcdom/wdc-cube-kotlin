@@ -122,7 +122,7 @@ object StoreRepositoryBootstrap {
      * user's sessions must end; and the keys that sign the web clients' addresses ([IntentSignKeys]).
      *
      * The backend instances tell each other of the sessions that end by [events], the servers' own mesh. Without
-     * one, nothing is told ([SessionEvents.LOCAL]): a copy of a session another instance read stays valid there until
+     * one, nothing is told ([SessionEvents.NONE]): a copy of a session another instance read stays valid there until
      * its access token expires.
      *
      * @param scheduler runs the eviction of the expired sessions and challenges
@@ -135,7 +135,7 @@ object StoreRepositoryBootstrap {
         cleanUp: Defer,
         events: SessionEvents? = null,
     ) {
-        val sessionEvents = events ?: SessionEvents.LOCAL
+        val sessionEvents = events ?: SessionEvents.NONE
         val service = AuthenticationServiceImpl(
             authSettings(jwtSecret, scheduler)
                 .withRefreshTokenTtl(Duration.ofDays(refreshTokenTtlDays.toLong()))

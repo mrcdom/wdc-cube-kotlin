@@ -1,7 +1,7 @@
 # 0193. CORS takes its settings, and answers the preflight first
 
 - **Date:** 2027-01-01
-- **Status:** Accepted. Amends [0106](0106-small-forms-take-the-clearest-shape.md) (the CORS options), [0116](0116-the-api-refuses-what-it-cannot-take-at-its-door.md) (where an entry is refused, and the text of the refusal), [0122](0122-what-a-request-must-have-is-said-alike.md) (`Cors.addVary`) and [0174](0174-the-framework-serves-the-actions-and-no-rest-toolkit.md) (`CorsOptions` is gone)
+- **Status:** Accepted. Amends [0106](0106-small-forms-take-the-clearest-shape.md) (the CORS options), [0116](0116-the-api-refuses-what-it-cannot-take-at-its-door.md) (where an entry is refused, and the text of the refusal), [0122](0122-what-a-request-must-have-is-said-alike.md) (`Cors.addVary`) and [0174](0174-the-framework-serves-the-actions-and-no-rest-toolkit.md) (`CorsOptions` is gone) `CorsSettings` copies its hosts, and `Cors.refusalOf` takes `null`: [0197](0197-the-task-routes-the-session-events-and-the-cors-settings-in-the-reference-form.md).
 
 ## Context
 

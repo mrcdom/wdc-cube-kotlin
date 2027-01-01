@@ -1,7 +1,7 @@
 # 0195. Without the mesh, the instances tell each other nothing
 
 - **Date:** 2027-01-01
-- **Status:** Accepted. Amends [0017](0017-mesh-between-instances.md) (PostgreSQL's `LISTEN`/`NOTIFY` is no longer the fallback) and [0185](0185-the-backend-starts-in-the-reference-shape.md) (the session-end notices without a mesh)
+- **Status:** Accepted. Amends [0017](0017-mesh-between-instances.md) (PostgreSQL's `LISTEN`/`NOTIFY` is no longer the fallback) and [0185](0185-the-backend-starts-in-the-reference-shape.md) (the session-end notices without a mesh) Without the mesh the events are `SessionEvents.NONE`: [0197](0197-the-task-routes-the-session-events-and-the-cors-settings-in-the-reference-form.md).
 
 ## Context
 

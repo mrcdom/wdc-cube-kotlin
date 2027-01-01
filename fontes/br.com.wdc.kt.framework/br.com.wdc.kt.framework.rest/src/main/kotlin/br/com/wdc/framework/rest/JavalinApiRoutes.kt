@@ -76,11 +76,7 @@ object JavalinApiRoutes {
         for (contract in registry.contracts.sortedBy { it.routeVariables.size }) {
             config.routes.addHttpHandler(HandlerType.findOrCreate(contract.method.name), base + contract.route, handler)
         }
-        if (dispatcher.followsTasks) {
-            config.routes.addHttpHandler(HandlerType.GET, "$base${Api.TASKS_ROUTE}/{task}", handler)
-            config.routes.addHttpHandler(HandlerType.DELETE, "$base${Api.TASKS_ROUTE}/{task}", handler)
-        }
-        // after the actions' routes: a path or a method no action has is the dispatcher's to refuse
+        // after the actions' routes: a path or a method no action has is the dispatcher's, the tasks' included
         for (method in FALLBACK_METHODS) config.routes.addHttpHandler(method, "$base/<rest>", handler)
     }
 

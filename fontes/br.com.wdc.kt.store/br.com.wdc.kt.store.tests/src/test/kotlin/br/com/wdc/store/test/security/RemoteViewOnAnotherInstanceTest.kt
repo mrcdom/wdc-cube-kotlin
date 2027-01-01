@@ -213,8 +213,8 @@ class RemoteViewOnAnotherInstanceTest {
     fun withoutNoticesBetweenTheInstances_theRemoteViewOnAnotherStaysSignedIn() {
         // why the notice exists: with none, B never learns of it
         twoInstances(
-            eventsA = SessionEvents.LOCAL,
-            eventsB = SessionEvents.LOCAL,
+            eventsA = SessionEvents.NONE,
+            eventsB = SessionEvents.NONE,
         )
         val jdoe = remoteViewOnB("jdoe")
 
