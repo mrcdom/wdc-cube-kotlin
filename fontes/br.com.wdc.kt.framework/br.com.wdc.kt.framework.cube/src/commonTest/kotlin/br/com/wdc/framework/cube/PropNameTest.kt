@@ -36,12 +36,4 @@ class PropNameTest {
         assertEquals("RetitledScope.title is declared twice: each prop goes to the client by its own name", e.message)
         assertEquals("", TitledScope().title, "declared once, it is a prop as any other")
     }
-
-    @Test
-    fun aForm_sOwnState_hasNoName() {
-        val scope = NamedScope()
-        scope.unsentState("checked", false)
-        scope.unsentState("checked", true)
-        assertEquals(listOf("title", "rows", "cpf", "cpfError"), scope.declaredProps().map { it.first })
-    }
 }

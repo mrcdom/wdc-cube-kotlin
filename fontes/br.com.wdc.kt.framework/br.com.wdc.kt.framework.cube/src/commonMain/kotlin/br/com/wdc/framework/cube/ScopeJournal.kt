@@ -19,8 +19,8 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * value. The others get their first value back, in the reverse order of their first changes, and a repaint where it
  * differs from the current one. A kept field ([Scope.keptProp]) never comes here.
  *
- * What a navigation changes in a presenter it reuses, and what a slot does, has to be in a scope field to be undone:
- * a presenter's private field is not, and neither is a change inside an object already assigned (a field of a nested
+ * What a navigation changes in a presenter it reuses, and what a slot does, has to be in a scope field, or in the
+ * presenter's own state ([AbstractPresenter.state]), to be undone: a plain `var` is not, and neither is a change inside an object already assigned (a field of a nested
  * object; a list, a set or a map is copied when assigned, so it cannot be changed in place). What a navigation starts
  * or stops outside the fields — a timer, a subscription, a load — goes through [CubeApplication.afterCommit].
  *

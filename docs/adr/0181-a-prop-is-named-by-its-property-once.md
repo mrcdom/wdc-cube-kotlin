@@ -1,7 +1,7 @@
 # 0181. A prop is named by its property, once
 
 - **Date:** 2026-12-31
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0198](0198-what-a-presenter-keeps-for-itself-is-its-own-state.md) (a form's own state is the presenter's)
 
 ## Context
 

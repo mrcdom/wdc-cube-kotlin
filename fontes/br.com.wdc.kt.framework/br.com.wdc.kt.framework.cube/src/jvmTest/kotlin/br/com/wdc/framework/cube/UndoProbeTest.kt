@@ -40,6 +40,9 @@ class UndoProbeTest {
     private class Page(app: App) : AbstractCubePresenter<App, PageScope>(app, PageScope()) {
         private var lastShown = ""
 
+        /** What the page keeps for itself, which a failed navigation takes back. */
+        private var keptShown: String by state("")
+
         /** Made again at each navigation when [App.swapsCallback]: the same class of lambda, with another page in it. */
         private var onShow: () -> Unit = {}
 
@@ -48,6 +51,7 @@ class UndoProbeTest {
             app.gate?.await()
             val page = intent.getParameterAsString("p", "")!!
             scope.shown = page
+            keptShown = page
             scope.notice = "about $page"
             if (app.privateField) lastShown = page
             if (app.inPlace) scope.holder.text = page

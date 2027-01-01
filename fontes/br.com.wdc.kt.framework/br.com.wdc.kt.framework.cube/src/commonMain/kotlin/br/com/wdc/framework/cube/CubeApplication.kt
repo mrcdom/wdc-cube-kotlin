@@ -205,8 +205,8 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
     /**
      * Runs [effect] once the navigation in progress is accepted, after its composition took the place of the old
      * one and the history was written, before the slot is given back; at once when no navigation runs. A navigation
-     * that fails never runs it, so what the journal brings back finds everything outside the scope fields as it was.
-     * For what a navigation starts or stops outside the fields: a timer, a subscription, a load whose answer comes
+     * that fails never runs it, so what the journal brings back finds everything outside the scopes' fields and the
+     * presenters' own state as it was. For what a navigation starts or stops outside them: a timer, a subscription, a load whose answer comes
      * later.
      *
      * The effects run in the order they were asked for, with the navigation accepted: nothing they change is undone,
@@ -537,6 +537,12 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
         for (step in place.path) navigation.step(step)
         return navigation.execute(intent)
     }
+
+    /**
+     * The scope of the presenter at the root of the places, from which every scope on show is reached: what a host
+     * draws. `null` before the first navigation is accepted, and once the application is released.
+     */
+    fun rootScope(): Scope? = root?.let { presenterMap[it.id] }?.scope
 
     /** The place named [name] among [places], or [rootPlace] when none has it. */
     fun placeOf(name: String?): CubePlace = placesByName[name] ?: rootPlace

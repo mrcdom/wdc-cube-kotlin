@@ -472,7 +472,7 @@ A scope is the state a presenter publishes for its view (`Scope.write`, in `fram
 - A field that holds another scope goes as `"<name>ViewId"`, the vsid of the view that draws it (the browser view's `contentViewId`). A list declared with `scopes()` goes as `"<name>ViewIds"`, the vsids in order, an empty list included (`rowsViewIds`).
 - A day, a moment of a day and a time of day (`LocalDate`, `LocalDateTime`, `LocalTime`) go as one ISO 8601 text each, the seconds always written: `"2026-12-29"`, `"2026-12-29T09:30:00"`, `"09:30:00"`, a fraction only when there is one ([ADR 0156](adr/0156-a-day-a-moment-and-a-time-travel-as-iso-text-typed-in-every-client.md)). An event's or a form field's value of these types is read strictly (`FormParam.asDate`, `asDateTime`, `asTime`): an empty one is none, and a text that is no day is the client's mistake (§7.2).
 - Lists, maps and enums (by name) are written as themselves; a `ScopeValue` or an `Externalizable` writes itself. Inside lists, maps and values nothing is filtered. Any other type is refused when written: the scope must make it a `ScopeValue`.
-- A field declared with `sent = false`, a plain `var` and the scope's events never go.
+- A plain `var` and the scope's events never go; every declared field does. What a presenter keeps for itself is no field of its scope.
 - A form field's mark (`var cardError: M? by markOf(::card)`) is written as any field, under its own name, `"cardError"`.
 - A scope's error is one field (`var error: ScopeError<M>? by prop(null)`), written `"error": {"code": <n>, "message": <the message, written as any value>}` and left out when there is none ([ADR 0049](adr/0049-the-error-a-scope-shows-is-one-field.md)).
 

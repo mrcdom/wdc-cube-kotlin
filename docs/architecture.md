@@ -646,6 +646,7 @@ sequenceDiagram
 | **Segment**          | A smaller scope that the owner creates and keeps in a field of its scope (a panel, a list row), with its own view and no presenter |
 | **Presenter**        | Controller that encapsulates a screen's presentation logic (plain Kotlin, no UI dependency) |
 | **Scope**            | What a presenter shows: a mutable object with the data its view paints, with one updater installed by whatever draws it (a change repaints that view), and serializable to JSON; the framework knows no views — each rendering technology keeps and releases its own |
+| **Own state**        | What a presenter keeps for itself and no view reads, a property of its own by `state(initial)`: undone with a failed navigation, and sent to no client |
 | **useScope**         | The hook of Compose and the native web that makes a view its scope's updater while it is on screen |
 | **safeCall**         | Serialized asynchronous dispatch (limitedParallelism=1) of the scope's actions from the view |
 | **CubeNavigation**   | Atomic navigation transaction with commit, rollback and support for interruptions |

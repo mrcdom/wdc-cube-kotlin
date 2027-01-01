@@ -1,12 +1,14 @@
 package br.com.wdc.framework.cube.test
 
 import br.com.wdc.framework.commons.locale.ClientLocale
+import br.com.wdc.framework.commons.serialization.JsonStreamWriter
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
 import br.com.wdc.framework.cube.ChosenFile
 import br.com.wdc.framework.cube.ClientFileException
 import br.com.wdc.framework.cube.ClientHost
 import br.com.wdc.framework.cube.CubeApplication
+import br.com.wdc.framework.cube.Scope
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -38,6 +40,9 @@ import kotlinx.coroutines.launch
  *   in-process and never really suspend. After [hold] they wait, in the order they came, for the test to run them:
  *   [runHeld], [runHeldOffTurn], [runAllHeld].
  * - The history records each address the application publishes ([history]).
+ * - Each scope on show is written as the remote host writes it ([Scope.write]), whole the first time and then what
+ *   changed, when a navigation is accepted and after each action: a scope that could not go to a client fails the test
+ *   that shows it, naming the field.
  * - The client's storages are in memory: [sessionStore] and [persistentStore], given to a second application to stand
  *   for a page reloaded on the same browser. The client's address is `null` unless the test sets it.
  * - The clock is fixed at [NOW] and the client is [LOCALE], for the application's `clock`, `timeZone` and
@@ -244,6 +249,48 @@ class TestHost(
     override fun updateHistory() {
         val replace = app.takeHistoryReplacement()
         history.publish(app.newIntent().toString(), replace)
+        writeScopes()
+    }
+
+    // :: What a remote client would be sent
+
+    /** What is known of a scope written: when it was last written, and the scopes each of its fields held then. */
+    private class Shown(val writtenAt: Long, val inside: Map<String, List<Scope>>)
+
+    /** The scopes on show when they were last written. */
+    private val shown = AtomicReference<Map<Scope, Shown>>(emptyMap())
+
+    /**
+     * Writes what changed in the scopes on show since they were last written, and lets go of the text.
+     *
+     * @throws AssertionError when one cannot be written, naming the field
+     */
+    private fun writeScopes() {
+        val root = app.rootScope() ?: return
+        val before = shown.load()
+        val now = HashMap<Scope, Shown>()
+        writeScope(root, before, now)
+        shown.store(now)
+    }
+
+    private fun writeScope(scope: Scope, before: Map<Scope, Shown>, now: MutableMap<Scope, Shown>) {
+        if (scope in now) return
+        val last = before[scope]
+        val stamp = Scope.stamp()
+        val met = LinkedHashMap<String, MutableList<Scope>>()
+        val written = try {
+            scope.write("test", JsonStreamWriter(), last?.writtenAt) { field, inner ->
+                met.getOrPut(field) { ArrayList() } += inner
+                field
+            }
+        } catch (failed: RuntimeException) {
+            throw AssertionError("A remote client could not be shown this screen: ${failed.message}", failed)
+        }
+        // a field the patch left out holds what it held
+        val kept = last?.inside.orEmpty().filterKeys { written == null || !written.whole && it !in written.fields }
+        val inside = kept + met
+        now[scope] = Shown(stamp, inside)
+        for (held in inside.values) for (inner in held) writeScope(inner, before, now)
     }
 
     override fun clientAddress(): String? = clientAddress

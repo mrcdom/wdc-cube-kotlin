@@ -44,8 +44,8 @@ import kotlin.reflect.KMutableProperty0
  * [changed]. They run guarded, as the reaction does, in the same turn. What the presenter sets itself (a record
  * loaded) is marked when it says so: [check], or [reset] for a new draft, neither submitted nor changed.
  *
- * **What a navigation that fails gives back**: the marks, `submitted` and `changed` are values of the scope, so they
- * come back with the rest.
+ * **What a navigation that fails gives back**: the marks are fields of the scope, `submitted` and `changed` the
+ * presenter's own state ([AbstractPresenter.state]), so they come back with the rest.
  */
 class FormChecks internal constructor(
     private val scope: Scope,
@@ -73,11 +73,12 @@ class FormChecks internal constructor(
     /** The fields whose input this form follows, by name. */
     private val followed = HashSet<String>()
 
-    private val submittedState = scope.unsentState("FormChecks.submitted", false)
-    private val changedState = scope.unsentState("FormChecks.changed", false)
+    // the presenter's own state: a failed navigation takes it back, and no client gets it
+    private var submittedState: Boolean by scope.state("submitted", false)
+    private var changedState: Boolean by scope.state("changed", false)
 
-    private var readChanged: () -> Boolean = { changedState.value }
-    private var writeChanged: (Boolean) -> Unit = { changedState.value = it }
+    private var readChanged: () -> Boolean = { changedState }
+    private var writeChanged: (Boolean) -> Unit = { changedState = it }
 
     /**
      * [rule] marks [field] in [mark], the mark declared next to it ([Scope.markOf]), as soon as it finds something
@@ -120,7 +121,7 @@ class FormChecks internal constructor(
 
     /** The user tries to save: every field is marked; answers whether nothing is wrong. */
     fun submit(): Boolean {
-        submittedState.value = true
+        submittedState = true
         check()
         return valid()
     }
@@ -142,13 +143,13 @@ class FormChecks internal constructor(
 
     /** A new draft: neither submitted nor changed, and the fields marked again. */
     fun reset() {
-        submittedState.value = false
+        submittedState = false
         writeChanged(false)
         check()
     }
 
     /** Whether the user tried to save since the last [reset]. */
-    val submitted: Boolean get() = submittedState.value
+    val submitted: Boolean get() = submittedState
 
     /** Whether an input changed the form since the last [reset], or [markChanged] said so. */
     val changed: Boolean get() = readChanged()

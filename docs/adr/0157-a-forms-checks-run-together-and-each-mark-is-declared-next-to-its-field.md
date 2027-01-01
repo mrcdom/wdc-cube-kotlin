@@ -1,7 +1,7 @@
 # 0157. A form's checks run together, and each mark is declared next to its field
 
 - **Date:** 2026-12-30
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0198](0198-what-a-presenter-keeps-for-itself-is-its-own-state.md) (`submitted` and `changed` are the presenter's own state)
 
 ## Context
 

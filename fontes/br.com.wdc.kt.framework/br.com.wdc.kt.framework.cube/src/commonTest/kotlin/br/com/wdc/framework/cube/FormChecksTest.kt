@@ -250,7 +250,7 @@ class FormChecksTest {
 
         // the mark is a prop as any other on the wire, under its own name
         val scope = MemberScope().apply { cardError = "wrong digit" }
-        assertTrue(scope.declaredProps().any { it.first == "cardError" && it.second })
+        assertTrue(scope.declaredProps().any { it.first == "cardError" })
         assertEquals("cardError", scope.declaredFormFields().single { it.first == "card" }.third)
     }
 

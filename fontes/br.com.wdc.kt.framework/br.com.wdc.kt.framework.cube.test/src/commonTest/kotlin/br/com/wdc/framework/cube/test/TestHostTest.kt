@@ -22,15 +22,23 @@ class TestHostTest {
 
     class NotesScope : Scope() {
         var shown: String? by prop(null)
+        var content: Scope? by prop(null)
     }
 
     class NoteScope : Scope() {
         var id: Long? by prop(null)
         var text: String? by prop(null)
         var title: String? by prop(null)
+
+        /** Anything, for what no client can be sent. */
+        var extra: Any? by prop(null)
     }
 
-    private class NotesPresenter(app: NotesApp) : AbstractCubePresenter<NotesApp, NotesScope>(app, NotesScope())
+    private class NotesPresenter(app: NotesApp) : AbstractCubePresenter<NotesApp, NotesScope>(app, NotesScope()) {
+        init {
+            app.notes = this
+        }
+    }
 
     private class NotePresenter(app: NotesApp) : AbstractCubePresenter<NotesApp, NoteScope>(app, NoteScope()) {
 
@@ -53,6 +61,8 @@ class TestHostTest {
         override fun publishParameters(intent: CubeIntent) {
             NoteKeys(app, intent).noteId = scope.id
         }
+
+        val onKeepThePresenter = action { scope.extra = listOf(this) }
 
         fun onDelete() {
             app.dialogs.confirm(this, "Delete it?") { yes -> if (yes) NotesKeys(app).flipReplacing() }
@@ -80,6 +90,7 @@ class TestHostTest {
         val host = TestHost(this, decipher = { it.reversed() })
         val dialogs = Dialogs<String>(this) {}
         var note: NotePresenter? = null
+        var notes: NotesPresenter? = null
 
         init {
             useHost(host)
@@ -153,6 +164,22 @@ class TestHostTest {
         assertEquals("notes", app.host.history().current)
         assertEquals(0, app.host.history().currentIndex)
         assertEquals(listOf("notes", noteAddress(1), noteAddress(2)), app.host.history().entries)
+    }
+
+    @Test
+    fun aScopeThatCouldNotGoToAClient_failsTheTestThatShowsIt_namingTheProp() = runTest {
+        val app = NotesApp()
+        app.host.startAt(noteAddress(3))
+        // shown by the root, as a screen's content
+        app.notes!!.scope.content = app.note!!.scope
+
+        val failure = assertFailsWith<AssertionError> { app.note!!.onKeepThePresenter() }
+
+        assertEquals(
+            "A remote client could not be shown this screen: NoteScope.extra cannot be written: it holds a " +
+                "NotePresenter, which is no data",
+            failure.message,
+        )
     }
 
     @Test

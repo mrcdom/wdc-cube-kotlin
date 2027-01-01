@@ -1,7 +1,7 @@
 # 0137. Presenters are tested on a test host
 
 - **Date:** 2026-12-29
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0198](0198-what-a-presenter-keeps-for-itself-is-its-own-state.md) (the test host writes the scopes on show)
 
 ## Context
 

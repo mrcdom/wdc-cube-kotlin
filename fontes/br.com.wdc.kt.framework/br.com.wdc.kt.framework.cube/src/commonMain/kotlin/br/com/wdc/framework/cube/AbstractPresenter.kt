@@ -4,6 +4,8 @@ import br.com.wdc.framework.commons.log.Log
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.properties.PropertyDelegateProvider
+import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KMutableProperty0
 import kotlinx.coroutines.CancellationException
 
@@ -161,6 +163,24 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
 
     /** Nothing to let go of by default; a presenter that listens to something stops listening here. */
     override fun release() {}
+
+    // :: The presenter's own state
+
+    /**
+     * What this presenter keeps for itself and no view reads (the tabs it holds, the record as the server answered it,
+     * who it tells of a change), in a property of its own, starting at [initial]:
+     *
+     * ```kotlin
+     * private var row: CustomerRow? by state(null)
+     * private var tabs: Map<Tab, TabPresenter> by state(emptyMap())
+     * ```
+     *
+     * A navigation that fails takes it back, as it does a field of the scope, where a plain `var` would keep what the
+     * navigation left. It is no part of the scope: it goes to no client, a change to it draws nothing, and it may hold
+     * anything. Its name, the property's, is for the messages.
+     */
+    protected fun <T> state(initial: T): PropertyDelegateProvider<AbstractPresenter<*, *>, ReadWriteProperty<Any?, T>> =
+        PropertyDelegateProvider { _, property -> scope.state(property.name, initial) }
 
     // :: Actions
 

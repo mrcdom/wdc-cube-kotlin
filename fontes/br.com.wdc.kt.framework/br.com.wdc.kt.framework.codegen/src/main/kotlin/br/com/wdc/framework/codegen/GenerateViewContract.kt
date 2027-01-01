@@ -5,10 +5,12 @@ import br.com.wdc.framework.commons.lang.SortTerm
 import br.com.wdc.framework.cube.AlertScope
 import br.com.wdc.framework.cube.ChosenFile
 import br.com.wdc.framework.cube.ConfirmScope
+import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.DeclaredEvents
 import br.com.wdc.framework.cube.DeclaredFields
 import br.com.wdc.framework.cube.DeclaredProps
 import br.com.wdc.framework.cube.Download
+import br.com.wdc.framework.cube.PresenterBase
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.framework.cube.remote.BrowserScope
@@ -38,7 +40,7 @@ import kotlinx.datetime.LocalTime
  *
  * For each scope with a `CLASS_ID` it writes:
  * - the scope's state as the wire carries it ([Scope.write]): each field with its type and its KDoc, a scope it holds
- *   as `"<field>ViewId"`, a list of rows as `"<field>ViewIds"`; a field declared with `sent = false` is left out;
+ *   as `"<field>ViewId"`, a list of rows as `"<field>ViewIds"`;
  * - one sender per event, named after its property and typed by it (`EventOf<Int?>`), that sets the form data the
  *   event reads (ciphered where the scope says so, `FormParam.ciphered`) and submits its code, silently where the scope
  *   says so (`ScopeEvent.silent`). The code and the names are written in it, so a view never names them;
@@ -404,7 +406,7 @@ object GenerateViewContract {
                 val properties = type.memberProperties.associateBy { it.name }
                 // each mark ([Scope.markOf]) with the field it is the mark of
                 val markedBy = DeclaredFields.of(type.java).mapNotNull { f -> f.mark?.let { it to f.name } }.toMap()
-                val fields = DeclaredProps.of(type.java).filter { it.sent }.map { declared ->
+                val fields = DeclaredProps.of(type.java).map { declared ->
                     val kType = properties.getValue(declared.name).returnType
                     when {
                         declared.scopes -> WireField(declared.name + "ViewIds", declared.name, ListOf(Scalar(Scalar.Kind.STRING)), false)
@@ -459,22 +461,27 @@ object GenerateViewContract {
 
             private fun structOf(type: KClass<*>, message: KClass<*>): Struct {
                 if (type == Download::class) return DOWNLOAD
-                val properties = type.memberProperties.associateBy { it.name }
-                val names = type.primaryConstructor?.parameters?.mapNotNull { it.name }?.takeIf { type.isData }
-                    ?: type.java.declaredFields.filter { !Modifier.isStatic(it.modifiers) }.map { it.name.removeSuffix("\$delegate") }
-                        .filter { name -> properties[name]?.visibility == kotlin.reflect.KVisibility.PUBLIC }
-                return Struct(type, names.map { name ->
-                    val kType = properties.getValue(name).returnType
+                return Struct(type, structProperties(type).map { (name, kType) ->
                     val wire = wireOf(kType, "${type.simpleName}.$name", message)
                     val required = !kType.isMarkedNullable && wire is Scalar && !wire.kind.isText
                     WireField(name, name, wire, required, kType.isMarkedNullable)
                 })
             }
 
+            /** The properties a structure writes, each with its type, in the order it declares them. */
+            private fun structProperties(type: KClass<*>): List<Pair<String, KType>> {
+                val properties = type.memberProperties.associateBy { it.name }
+                val names = type.primaryConstructor?.parameters?.mapNotNull { it.name }?.takeIf { type.isData }
+                    ?: type.java.declaredFields.filter { !Modifier.isStatic(it.modifiers) }.map { it.name.removeSuffix("\$delegate") }
+                        .filter { name -> properties[name]?.visibility == kotlin.reflect.KVisibility.PUBLIC }
+                return names.map { it to properties.getValue(it).returnType }
+            }
+
             private fun wireOf(type: KType, where: String, message: KClass<*>): WireType {
                 val classifier = type.classifier
                 if (classifier is KTypeParameter) return StructRef(message) // every M of the framework is the application's message
                 check(classifier is KClass<*>) { "$where: a ${type} has no class" }
+                refuseNoData(type, where)
                 return when {
                     classifier == String::class -> Scalar(Scalar.Kind.STRING)
                     classifier == Int::class || classifier == Short::class || classifier == Byte::class -> Scalar(Scalar.Kind.INT)
@@ -499,6 +506,32 @@ object GenerateViewContract {
                     classifier.isSubclassOf(ScopeValue::class) -> StructRef(classifier)
                     else -> throw IllegalStateException("$where: a ${classifier.simpleName} does not go to a remote view")
                 }
+            }
+
+            /**
+             * Refuses a presenter, the application, and a scope inside a value, in [type] or in what it is made of (a
+             * list's items, a map's values, a structure's properties): none is data a client may be sent. [seen] has the
+             * structures looked into already.
+             */
+            private fun refuseNoData(type: KType, where: String, seen: MutableSet<KClass<*>> = HashSet()) {
+                val classifier = type.classifier
+                if (classifier is KClass<*>) {
+                    val name = classifier.simpleName
+                    check(!classifier.isSubclassOf(Scope::class)) {
+                        "$where would send a $name to the client, a scope inside a value: a scope goes in a prop of " +
+                            "its own, a list of them in scopes()"
+                    }
+                    check(!classifier.isSubclassOf(PresenterBase::class) && !classifier.isSubclassOf(CubeApplication::class)) {
+                        "$where would send a $name to the client, which is no data: what a presenter keeps for itself " +
+                            "is a property of the presenter, by state(initial)"
+                    }
+                    if (classifier.isSubclassOf(ScopeValue::class) && classifier != Download::class && seen.add(classifier)) {
+                        for ((property, held) in structProperties(classifier)) {
+                            refuseNoData(held, "${classifier.simpleName}.$property", seen)
+                        }
+                    }
+                }
+                for (argument in type.arguments) argument.type?.let { refuseNoData(it, where, seen) }
             }
 
             /** A download goes out as what the client fetches it by: its name, its type, its address, and whether inline. */

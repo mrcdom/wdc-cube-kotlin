@@ -136,6 +136,8 @@ class UndoProbe private constructor(private val app: CubeApplication) {
         out[path] = describe(value, ids)
         if (walked.put(value, true) != null || isStop(value)) return
         when {
+            // what a presenter keeps for itself ([AbstractPresenter.state]): its value, not when it changed
+            value is Scope.Field<*> -> walk("$path.value", value.value, out, walked, ids)
             value is Scope -> for ((name, held) in value.journaledFields()) walk("$path.$name", held, out, walked, ids)
             value is Collection<*> -> value.forEachIndexed { i, item -> walk("$path[$i]", item, out, walked, ids) }
             value is Map<*, *> -> for ((key, item) in value) {

@@ -1,6 +1,8 @@
 package br.com.wdc.framework.codegen
 
 import br.com.wdc.framework.codegen.sample.badfield.TagsApp
+import br.com.wdc.framework.codegen.sample.badpresenter.TabsApp
+import br.com.wdc.framework.codegen.sample.badstructure.CellsApp
 import br.com.wdc.framework.codegen.sample.campaign.CampaignText
 import br.com.wdc.framework.codegen.sample.form.AddressApp
 import java.nio.file.Path
@@ -100,6 +102,21 @@ class ViewContractFieldTest {
     fun aFormFieldHoldsAScalarOrAnEnum_sinceItsWriterKeepsTheStateWithTheValueItSends() {
         val failure = assertFailsWith<IllegalStateException> { GenerateViewContract.render(config(TagsApp::class)) }
         assertTrue(failure.message!!.contains("TagsScope.tags: a form field holds"), failure.message)
+    }
+
+    @Test
+    fun aPropThatHoldsPresenters_isRefused_atAnyDepth() {
+        val failure = assertFailsWith<IllegalStateException> { GenerateViewContract.render(config(TabsApp::class)) }
+        assertTrue(
+            failure.message!!.contains("TabsScope.tabs would send a Tab to the client, which is no data"),
+            failure.message,
+        )
+
+        val inside = assertFailsWith<IllegalStateException> { GenerateViewContract.render(config(CellsApp::class)) }
+        assertTrue(
+            inside.message!!.contains("Cell.tab would send a Tab to the client, which is no data"),
+            inside.message,
+        )
     }
 
     @Test
