@@ -1,6 +1,5 @@
 package br.com.wdc.framework.jooq
 
-import br.com.wdc.framework.domain.entity.KeyedEntity
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -100,21 +99,19 @@ abstract class ChangedColumnsTest(private val database: TestDatabase) {
         assertTrue(updates.isEmpty())
     }
 
-    private class Shelf(val id: Long, val label: String? = null) : KeyedEntity() {
-        override val key get() = id
-    }
+    private class Shelf(val id: Long, val books: Int = 0)
 
     private class Library(val shelves: List<Shelf>? = null)
 
     @Test
-    fun aRelationReadTwice_withTheSameEntities_isNoChange() {
-        val old = Library(listOf(Shelf(1), Shelf(2)))
-        fun changed(vararg now: Shelf) = ChangedColumns(dsl, TITLE, Library(now.toList()), old, Library(emptyList()))
-            .changed(Library::shelves)
-        assertFalse(changed(Shelf(1), Shelf(2, "another label")))
-        assertTrue(changed(Shelf(1)))
-        assertTrue(changed(Shelf(2), Shelf(1)))
-        assertTrue(changed(Shelf(1), Shelf(3)))
+    fun aRelation_isComparedByWhatTheUpdateWrites_itsIdsOrItsValues() {
+        fun columns(vararg now: Shelf) = ChangedColumns(
+            dsl, TITLE, Library(now.toList()), Library(listOf(Shelf(1), Shelf(2))), Library(emptyList()),
+        )
+        assertTrue(columns(Shelf(1), Shelf(2)).changed(Library::shelves), "as it is, it changed whenever it is read")
+        assertFalse(columns(Shelf(1), Shelf(2)).changed { it.shelves?.map(Shelf::id) })
+        assertTrue(columns(Shelf(2), Shelf(1)).changed { it.shelves?.map(Shelf::id) })
+        assertTrue(columns(Shelf(1, books = 9), Shelf(2)).changed { it.shelves?.map { s -> s.id to s.books } })
     }
 
     @Test

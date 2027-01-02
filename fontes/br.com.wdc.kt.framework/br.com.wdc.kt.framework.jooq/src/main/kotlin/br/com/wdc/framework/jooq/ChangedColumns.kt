@@ -13,9 +13,8 @@ import org.jooq.impl.DSL
  * they make, which goes out only when one was set.
  *
  * A field changed when the [projection] marks it (a non-null value there) and, when there is an [oldBean], its new
- * value differs from the old one (an array by content, a `KeyedEntity` by its key alone: a related one, or a list of
- * them, changed when the keys did, and what the entities hold is not compared). Without [oldBean], every field the
- * projection marks is written, even a `null`, which clears the column: a repository that takes neither a projection nor an old state passes the
+ * value differs from the old one (an array by content). Without [oldBean], every field the projection marks is written,
+ * even a `null`, which clears the column: a repository that takes neither a projection nor an old state passes the
  * empty entity as [oldBean], so that only the fields with a value go in, as in an insert. [NewColumns] is its sibling,
  * the list of an insert's columns.
  *
@@ -36,6 +35,11 @@ import org.jooq.impl.DSL
  * [setIfNotNull], its common case, for a `null`. Each `set`
  * answers whether it set its column, for what the update does after it (a cache dropped, the sessions ended);
  * [changed] asks the same of a field no column holds.
+ *
+ * An entity has no `equals`, so a relation compared as it is has changed every time it is read again. Compare what the
+ * update writes: the ids, in an association (`columns.changed { it.authors?.map(Author::id) }`), and the values, in a
+ * list the entity owns (`{ it.items?.map { item -> item.productId to item.amount } }`), where the same item may have
+ * new ones.
  *
  * A value is bound with its column's type, a day or a wall-clock time as it is ([Zoneless]) even when the column was
  * declared with jOOQ's own types, and a moment or a time of day cut at the digits its column keeps ([DataGuard.cut]):

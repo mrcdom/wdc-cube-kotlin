@@ -115,13 +115,6 @@ public final class br/com/wdc/framework/domain/criteria/Words {
 	public final fun split (Ljava/lang/String;)Ljava/util/List;
 }
 
-public abstract class br/com/wdc/framework/domain/entity/KeyedEntity {
-	public fun <init> ()V
-	public final fun equals (Ljava/lang/Object;)Z
-	public abstract fun getKey ()Ljava/lang/Object;
-	public final fun hashCode ()I
-}
-
 public class br/com/wdc/framework/domain/exception/AccessDeniedException : java/lang/RuntimeException {
 	public fun <init> (Ljava/lang/String;)V
 }
