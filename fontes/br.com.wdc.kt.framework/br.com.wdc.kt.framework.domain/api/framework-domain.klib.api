@@ -157,6 +157,16 @@ abstract class <#A: kotlin/Any?> br.com.wdc.framework.domain.resource/ResourceWr
     final suspend fun run(): #A // br.com.wdc.framework.domain.resource/ResourceWrite.run|run(){}[0]
 }
 
+abstract class br.com.wdc.framework.domain.entity/KeyedEntity { // br.com.wdc.framework.domain.entity/KeyedEntity|null[0]
+    constructor <init>() // br.com.wdc.framework.domain.entity/KeyedEntity.<init>|<init>(){}[0]
+
+    abstract val key // br.com.wdc.framework.domain.entity/KeyedEntity.key|{}key[0]
+        abstract fun <get-key>(): kotlin/Any? // br.com.wdc.framework.domain.entity/KeyedEntity.key.<get-key>|<get-key>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.domain.entity/KeyedEntity.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // br.com.wdc.framework.domain.entity/KeyedEntity.hashCode|hashCode(){}[0]
+}
+
 final class <#A: kotlin/Any?> br.com.wdc.framework.domain.criteria/TextCriterion : br.com.wdc.framework.domain.criteria/ComparableCriterion<#A, kotlin/String> { // br.com.wdc.framework.domain.criteria/TextCriterion|null[0]
     constructor <init>(#A?, kotlin/String) // br.com.wdc.framework.domain.criteria/TextCriterion.<init>|<init>(1:0?;kotlin.String){}[0]
 

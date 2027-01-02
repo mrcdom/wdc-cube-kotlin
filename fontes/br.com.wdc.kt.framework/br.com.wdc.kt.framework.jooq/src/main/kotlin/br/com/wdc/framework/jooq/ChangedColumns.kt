@@ -13,7 +13,8 @@ import org.jooq.impl.DSL
  * they make, which goes out only when one was set.
  *
  * A field changed when the [projection] marks it (a non-null value there) and, when there is an [oldBean], its new
- * value differs from the old one (an array by content). Without [oldBean], every field the projection marks is written,
+ * value differs from the old one (an array by content, a `KeyedEntity` by its key alone: a related one, or a list of
+ * them, changed when the keys did, and what the entities hold is not compared). Without [oldBean], every field the projection marks is written,
  * even a `null`, which clears the column: a repository that takes neither a projection nor an old state passes the
  * empty entity as [oldBean], so that only the fields with a value go in, as in an insert. [NewColumns] is its sibling,
  * the list of an insert's columns.

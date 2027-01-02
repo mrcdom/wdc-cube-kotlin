@@ -215,5 +215,6 @@ A record is not edited once accepted, except to fix a mistake or a link. A decis
 | [0207](0207-an-enums-name-the-reader-does-not-know-is-null-where-null-is-a-value.md) | An enum's name the reader does not know is null where null is a value | Accepted; amends [0175](0175-the-structures-of-the-actions-get-their-codecs-generated.md) |
 | [0208](0208-a-forms-checks-run-even-when-a-fields-reaction-fails.md) | A form's checks run even when a field's reaction fails | Accepted; adds to [0157](0157-a-forms-checks-run-together-and-each-mark-is-declared-next-to-its-field.md) |
 | [0209](0209-the-json-of-a-scopes-structure-is-generated-from-its-constructor.md) | The JSON of a scope's structure is generated from its constructor | Accepted; amends [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md), [0175](0175-the-structures-of-the-actions-get-their-codecs-generated.md) and [0176](0176-what-the-platform-shapes-after-the-review-of-the-deviations.md) |
+| [0210](0210-an-entity-is-equal-by-its-key.md) | An entity is equal by its key | Accepted; brings back, with another role, a name that [0047](0047-the-repositories-are-not-served-over-http.md) removed |
 
 New record: copy the shape of an existing one, take the next number, and add it to this table.

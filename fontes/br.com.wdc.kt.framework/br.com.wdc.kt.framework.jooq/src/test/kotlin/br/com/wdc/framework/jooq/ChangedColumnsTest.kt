@@ -1,5 +1,6 @@
 package br.com.wdc.framework.jooq
 
+import br.com.wdc.framework.domain.entity.KeyedEntity
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -97,6 +98,23 @@ abstract class ChangedColumnsTest(private val database: TestDatabase) {
         assertFalse(listed(columns))
         assertTrue(columns.isEmpty)
         assertTrue(updates.isEmpty())
+    }
+
+    private class Shelf(val id: Long, val label: String? = null) : KeyedEntity() {
+        override val key get() = id
+    }
+
+    private class Library(val shelves: List<Shelf>? = null)
+
+    @Test
+    fun aRelationReadTwice_withTheSameEntities_isNoChange() {
+        val old = Library(listOf(Shelf(1), Shelf(2)))
+        fun changed(vararg now: Shelf) = ChangedColumns(dsl, TITLE, Library(now.toList()), old, Library(emptyList()))
+            .changed(Library::shelves)
+        assertFalse(changed(Shelf(1), Shelf(2, "another label")))
+        assertTrue(changed(Shelf(1)))
+        assertTrue(changed(Shelf(2), Shelf(1)))
+        assertTrue(changed(Shelf(1), Shelf(3)))
     }
 
     @Test
