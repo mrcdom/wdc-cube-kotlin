@@ -79,3 +79,16 @@ test("a view class is drawn with its scope's state and its emitter, bound to the
   expect(send.view.vsid).toBe('dddddddddddd:1')
   unmountAll()
 })
+
+test('a view that comes on demand: its scope is kept and updated until it is bound', () => {
+  const app = new ScopeCoordinator()
+  const views = new ReactViews(app)
+  views.registerView('eeeeeeeeeeee', () => 'coming')
+  app.applyScopes([{ '#': 'eeeeeeeeeeee:1', name: 'A', count: 1 }])
+  expect(views.createView('eeeeeeeeeeee:1')).toBe('coming')
+
+  app.applyScopes([{ '#': 'eeeeeeeeeeee:1', '~': true, count: 2 }])
+
+  expect(views.bindView('eeeeeeeeeeee:1').scope).toMatchObject({ name: 'A', count: 2 })
+  unmountAll()
+})

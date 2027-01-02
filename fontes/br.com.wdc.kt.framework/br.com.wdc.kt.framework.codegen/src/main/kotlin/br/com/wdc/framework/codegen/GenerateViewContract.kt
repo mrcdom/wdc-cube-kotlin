@@ -82,7 +82,9 @@ import kotlinx.datetime.LocalTime
  * `CartItemScope`); each structure is a file. A file sits at the path of its package, taken from the application's
  * package (`<app>.presenter.restricted.cart` → `presenter/restricted/cart`; a class outside it, at its whole package):
  * - TypeScript: `<root>/presenter/restricted/cart/CartScope.ts`, exporting `CartState` and `CartEmitter` and the same
- *   for each other scope of the unit;
+ *   for each other scope of the unit. Beside it, `CartScope.id.ts` exports each scope's `CLASS_ID` alone (`CartId`)
+ *   and imports nothing, for a page that registers a view under it before the view's script, which brings the emitter,
+ *   comes;
  * - Kotlin/JS: package `<package>.presenter.restricted.cart`, file `CartScope.kt`, with `CartState(scope)` (over the
  *   bridge's `RemoteScope`), `CartEmitter(bridge, vsid)` and `useCartScope(props)`.
  *
@@ -160,6 +162,7 @@ object GenerateViewContract {
         for ((unit, scopes) in model.units) {
             val source = "the scopes of $unit"
             if (ts != null) put(ts.resolve(model.pathOf(unit) + ".ts"), source) { Ts(model, docs).unit(unit, scopes) }
+            if (ts != null) put(ts.resolve(model.pathOf(unit) + ".id.ts"), source) { Ts.ids(scopes) }
             if (kt != null) put(kt.resolve(model.pathOf(unit) + ".kt"), source) { Kt(model, docs).unit(unit, scopes) }
         }
         for (struct in model.structs.values) {
@@ -680,6 +683,17 @@ object GenerateViewContract {
         companion object {
             /** The ISO types of the contract, at its root: a branded string each, and how to make one from a text. */
             fun iso(): String = "// $GENERATED\n" + ISO_TS
+
+            /** The ids of a unit's scopes, a constant each, in a file with no import: a bundle keeps those it names. */
+            fun ids(scopes: List<ScopeDef>): String {
+                val out = StringBuilder("// $GENERATED\n")
+                for (scope in scopes) {
+                    out.append("\n/** The CLASS_ID of ${scope.type.simpleName}: ")
+                    out.append("what its view is registered under, without its emitter. */\n")
+                    out.append("export const ${baseName(scope.type)}Id = '${scope.classId}'\n")
+                }
+                return out.toString()
+            }
         }
 
         fun unit(unit: String, scopes: List<ScopeDef>): String {

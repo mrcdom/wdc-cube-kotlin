@@ -127,9 +127,10 @@ const bridge = new (class {
 
   /**
    * Registers what draws the views of a scope: under its emitter (`CartEmitter`, whose `CLASS_ID` names them), or under
-   * the view id itself for a scope with none. A view class is bound with that emitter. Each view is memoized: a parent
-   * drawn again does not draw its children again; each view draws itself when its own scope arrives (bindView), and a
-   * parent draws a child again only when it swaps it.
+   * the view id itself (`CartId`, for a component that comes on demand, or a scope with no emitter). A view class is
+   * bound with that emitter, so it is registered under it alone. Each view is memoized: a parent drawn again does not
+   * draw its children again; each view draws itself when its own scope arrives (bindView), and a parent draws a child
+   * again only when it swaps it.
    */
   register<E>(Emitter: EmitterClass<E>, View: React.ComponentType<ViewProps> | ViewClass<E>): void
   register(viewId: string, View: React.ComponentType<ViewProps>): void

@@ -18,6 +18,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
@@ -86,6 +87,76 @@ class DeployedFilesTest {
         val slash = get("/compose/")
         assertEquals(302, slash.statusCode())
         assertEquals("/compose/index.html", slash.headers().firstValue("Location").orElse(null))
+    }
+
+    @Test
+    fun aDeployedFile_isServedWhateverItsExtension_andAPathThatIsNoFileGoesToThePage() {
+        val context = workDir.resolve("deployment").resolve("compose")
+        val deployed = listOf("app.js.LICENSE.txt", "favicon.ico", "photo.webp", "photo.jpeg", "app.webmanifest", "no-extension", "img/a b.avif", "a+b.txt", "100%.txt")
+        for (name in deployed) {
+            val file = context.resolve(name)
+            Files.createDirectories(file.parent)
+            Files.writeString(file, "content of $name")
+            val answer = get("/compose/" + name.replace("%", "%25").replace(" ", "%20"))
+            assertEquals(200, answer.statusCode(), name)
+            assertEquals("content of $name", String(answer.body()), name)
+        }
+        // no file there: an address of the client's, or a folder, goes to its page
+        for (path in listOf("/compose/none.txt", "/compose/some/place", "/compose/img", "/compose/bad%5C..%5Cname")) {
+            val answer = get(path)
+            assertEquals(302, answer.statusCode(), path)
+            assertEquals("/compose/index.html", answer.headers().firstValue("Location").orElse(null), path)
+        }
+        // nor is a path whose slash, percent sign or dots are encoded, or that has an empty segment, a file's
+        for (path in listOf("/compose/some%2Fplace", "/compose/img%2Fa%20b.avif", "/compose/a%25b", "/compose/a//b",
+            "/compose/%252e%252e/x", "/compose/..%2f..%2fconfig%2fapplication.toml")) {
+            val answer = get(path)
+            assertEquals(302, answer.statusCode(), path)
+            assertEquals("/compose/index.html", answer.headers().firstValue("Location").orElse(null), path)
+        }
+        assertEquals(404, get("/a%2Fb").statusCode(), "outside a context there is no page")
+        // a missing file of a page's own kind says so, instead of answering with the page
+        assertEquals(404, get("/compose/none.js").statusCode())
+    }
+
+    @Test
+    fun aDeployedFile_hasItsOwnType_andNoneTheServerKnowsIsBytes() {
+        val context = workDir.resolve("deployment").resolve("compose")
+        val types = mapOf(
+            "app.webmanifest" to "application/manifest+json",
+            "notices.txt" to "text/plain",
+            "LICENSE" to "application/octet-stream",
+            "data.unknown" to "application/octet-stream",
+        )
+        for ((name, type) in types) {
+            Files.writeString(context.resolve(name), "content of $name")
+            val answer = get("/compose/$name")
+            assertEquals(200, answer.statusCode(), name)
+            assertEquals(type, answer.headers().firstValue("Content-Type").orElse("").substringBefore(';'), name)
+        }
+    }
+
+    @Test
+    fun aHiddenFile_leftInTheFolder_isNotServed_whateverItsExtension() {
+        val context = workDir.resolve("deployment").resolve("compose")
+        val hidden = listOf(".env", ".keys.json", ".git/config", ".git/settings.json", ".git/api/data.json", ".git/dispatcher/data.json")
+        for (name in hidden) {
+            val file = context.resolve(name)
+            Files.createDirectories(file.parent)
+            Files.writeString(file, "secret")
+        }
+        // and the copy a deploy gzips beside each file, which is answered on its own
+        Files.write(context.resolve(".keys.json.gz"), gzippedWasm)
+        val encoded = listOf("%2Eenv", "%2Ekeys.json", "%2Egit/settings.json")
+        for (path in (hidden + encoded).map { "/compose/$it" }) {
+            for (headers in listOf(emptyArray(), arrayOf("Accept-Encoding", "gzip"))) {
+                val answer = get(path, *headers)
+                assertEquals(302, answer.statusCode(), path)
+                assertEquals("/compose/index.html", answer.headers().firstValue("Location").orElse(null), path)
+            }
+        }
+        // the context's own name encoded opens no other way to it
+        for (name in hidden) assertNotEquals(200, get("/%63ompose/$name").statusCode(), name)
     }
 
     @Test

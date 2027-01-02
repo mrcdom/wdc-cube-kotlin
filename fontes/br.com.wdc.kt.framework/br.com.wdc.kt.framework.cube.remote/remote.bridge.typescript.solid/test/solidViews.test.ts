@@ -2,8 +2,8 @@
  * The binding of Solid components to their views' scopes, with Solid's reactive core and no DOM: a component is a
  * function run under a root, what it draws is an effect, and disposing the root takes it off the screen.
  */
-import { createEffect, createRoot, flush } from 'solid-js'
-import { beforeEach, expect, test } from 'vitest'
+import { type Component, Loading, createComponent, createEffect, createRoot, flush, lazy } from 'solid-js'
+import { beforeEach, expect, test, vi } from 'vitest'
 
 import { BROWSER_VSID, ScopeCoordinator } from 'wdc-cube-kotlin-remote-bridge'
 import { SolidViews, componentFactory, type ViewProps } from '../src/SolidViews.js'
@@ -209,5 +209,48 @@ test('the bridge registers a view under its emitter, and binds it with the emitt
   expect(bound).toHaveLength(1)
   expect(bound[0].send).toBeInstanceOf(CardEmitter)
   expect(bound[0].send!.view.vsid).toBe(`${CardEmitter.CLASS_ID}:1`)
+  dispose()
+})
+
+test('a view that comes on demand: its scope is kept and updated meanwhile, and it starts from the latest state', async () => {
+  const app = new ScopeCoordinator()
+  const views = new SolidViews(app)
+  let scriptCame!: (module: { default: Component<ViewProps> }) => void
+  const script = new Promise<{ default: Component<ViewProps> }>((resolve) => (scriptCame = resolve))
+  const Lazy = lazy(() => script)
+  views.registerView(
+    VIEW,
+    componentFactory((props) =>
+      createComponent(Loading, {
+        fallback: 'coming',
+        get children() {
+          return createComponent(Lazy, props)
+        },
+      }),
+    ),
+  )
+  const drawn: unknown[] = []
+  const unwrap = (value: unknown): unknown => (typeof value === 'function' ? unwrap(value()) : value)
+  app.applyScopes([{ '#': `${VIEW}:1`, title: 'Cart', count: 1 }])
+  const dispose = createRoot((dispose) => {
+    const view = views.createView(`${VIEW}:1`)
+    createEffect(
+      () => unwrap(view),
+      (value) => void drawn.push(value),
+    )
+    return dispose
+  })
+  flush()
+  expect(drawn).toEqual(['coming'])
+
+  app.applyScopes([{ '#': `${VIEW}:1`, '~': true, count: 2 }])
+  scriptCame({
+    default: (props) => {
+      const { scope } = views.bindView<Scope>(props.vsid)
+      return (() => `${scope.title} ${scope.count}`) as never
+    },
+  })
+  await vi.waitFor(() => expect(drawn.at(-1)).toBe('Cart 2'))
+
   dispose()
 })

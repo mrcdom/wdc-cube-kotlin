@@ -125,7 +125,7 @@ const publicApp = new (class {
 
   /**
    * Registers the component that draws the views of a scope: under its emitter (`CartEmitter`, whose `CLASS_ID` names
-   * them), or under the view id itself for a scope with none.
+   * them), or under the view id itself (`CartId`, for a component that comes on demand, or a scope with no emitter).
    */
   register(scope: EmitterClass<unknown> | string, View: Component<ViewProps>) {
     views().registerView(typeof scope === 'string' ? scope : scope.CLASS_ID, componentFactory(View))

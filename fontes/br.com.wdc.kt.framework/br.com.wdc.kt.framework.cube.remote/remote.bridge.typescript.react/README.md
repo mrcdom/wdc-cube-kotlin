@@ -85,13 +85,35 @@ export default class LoginView extends BaseViewClass<LoginEmitter> {
 
 A function component binds itself the same way: `const { scope, send } = bridge.bindView(props, LoginEmitter)`. A panel, a piece of a view drawn with its parent's scope, is a `BasePanelClass` turned into a component with `BasePanelClass.FC`; it is not registered.
 
+### Views that come on demand
+
+A page with many screens can bring each module's views in a script of their own. Register a `React.lazy` component inside a `Suspense`, under the scope's id alone: `CartScope.id.ts`, beside the emitter's file, imports nothing, so the emitter comes with the view ([ADR 0205](../../../../docs/adr/0205-the-contract-gives-each-scopes-id-apart-from-its-emitter.md)).
+
+```tsx
+import React from 'react'
+import bridge, { type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
+import { CartId } from './generated/contract/presenter/restricted/cart/CartScope.id'
+
+const Cart = React.lazy(async () => ({ default: (await import('./views/cart')).CartView }))
+
+bridge.register(CartId, (props: ViewProps) => (
+  <React.Suspense fallback={<progress />}>
+    <Cart {...props} />
+  </React.Suspense>
+))
+```
+
+- **While the script comes**, the bridge keeps the scope and applies the host's changes to it. The view starts from its latest state.
+- **When the script does not come** (the connection failed, or a new version of the page took the file away), `React.lazy` throws. The page answers with an error boundary of its own, or by catching the failed `import`.
+- **The view is a function component.** A `BaseViewClass` is bound when it is registered under its emitter, so it comes with the page.
+
 ## API
 
 The default export, `bridge`:
 
 | Method | What it does |
 |---|---|
-| `register(Emitter, View)` / `register(viewId, View)` | Registers a view, a class or a function component, under the `CLASS_ID` of its emitter (or a view id of its own, for a function component), memoized: a parent's repaint does not repaint its children |
+| `register(Emitter, View)` / `register(viewId, View)` | Registers a view, a class or a function component, under the `CLASS_ID` of its emitter (or a view id, for a function component: one that comes on demand, or a scope with no emitter), memoized: a parent's repaint does not repaint its children |
 | `registerView(viewId, factory)` | Registers a view with a factory of your own |
 | `createBrowserView()` | The root element: the browser view, instance 0 |
 | `createView(vsid, props?)` | The element of a view the server referenced (`null` for an empty id) |
