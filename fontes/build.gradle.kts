@@ -104,7 +104,7 @@ subprojects {
             }
             tasks.configureEach {
                 val readsCommonSources = this is org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*> ||
-                    name.startsWith("ksp") || name.endsWith("SourcesJar") || name.startsWith("dokka") || name.startsWith("lint")
+                    name.startsWith("ksp") || name.endsWith("sourcesJar", ignoreCase = true) || name.startsWith("dokka") || name.startsWith("lint")
                 if (readsCommonSources && name != "kspCommonMainKotlinMetadata") dependsOn("kspCommonMainKotlinMetadata")
             }
         }
