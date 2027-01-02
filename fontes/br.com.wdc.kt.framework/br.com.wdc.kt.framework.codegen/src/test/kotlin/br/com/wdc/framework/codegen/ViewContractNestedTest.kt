@@ -48,4 +48,13 @@ class ViewContractNestedTest {
         assertEquals("A reader at the table.", docs.of(TableScope.RowScope::class))
         assertEquals("TableScope", docs.fileOf(TableScope.RowScope::class))
     }
+
+    @Test
+    fun aProperty_hasItsOwnKDoc_afterANestedClassToo() {
+        val docs = GenerateViewContract.Docs.read(listOf(Path.of("src/test/kotlin/br/com/wdc/framework/codegen/sample/nested")))
+        assertEquals("The reader's name.", docs.of(TableScope.RowScope::class, "title"))
+        assertEquals(null, docs.of(TableScope.RowScope::class, "note"))
+        assertEquals("The table's own title.", docs.of(TableScope::class, "title"))
+        assertEquals("The table's own note.", docs.of(TableScope::class, "note"))
+    }
 }

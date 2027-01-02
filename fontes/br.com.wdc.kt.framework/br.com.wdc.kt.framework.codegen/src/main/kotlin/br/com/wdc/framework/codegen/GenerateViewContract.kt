@@ -82,7 +82,8 @@ import kotlinx.datetime.LocalTime
  *
  * **One file per unit.** Each source file of scopes is a file, with every scope it declares (`CartScope.kt` holds
  * `CartItemScope`), one nested in another among them; each structure is a file. A file sits at the path of its
- * package, taken from the application's package (`<app>.presenter.restricted.cart` → `presenter/restricted/cart`; a class outside it, at its whole package):
+ * package, taken from the application's package (`<app>.presenter.restricted.cart` → `presenter/restricted/cart`; a
+ * class outside it, at its whole package):
  * - TypeScript: `<root>/presenter/restricted/cart/CartScope.ts`, exporting `CartState` and `CartEmitter` and the same
  *   for each other scope of the unit. Beside it, `CartScope.id.ts` exports each scope's `CLASS_ID` alone (`CartId`)
  *   and imports nothing, for a page that registers a view under it before the view's script, which brings the emitter,
@@ -669,20 +670,39 @@ object GenerateViewContract {
                             files[name] = stem
                             offsets[name] = match.range.first
                             clean(match.groupValues[1])?.let { classDocs[name] = it }
-                            match.range.first to name
+                            Declared(name, match.range, indentAt(text, start))
                         }.toList()
                         for (match in PROPERTY.findAll(text)) {
-                            val owner = classes.lastOrNull { it.first < match.range.first }?.second ?: continue
+                            val owner = ownerOf(classes, text, match.range.first) ?: continue
                             clean(match.groupValues[1])?.let { propertyDocs.putIfAbsent("$owner#${match.groupValues[2]}", it) }
                         }
                         for (match in CONSTANT.findAll(text)) {
-                            val owner = classes.lastOrNull { it.first < match.range.first }?.second ?: continue
+                            val owner = ownerOf(classes, text, match.range.first) ?: continue
                             val doc = clean(match.groupValues[1]) ?: continue
                             constantDocs.putIfAbsent("$owner#${match.groupValues[2]}", doc)
                         }
                     }
                 }
                 return Docs(classDocs, propertyDocs, constantDocs, files, offsets)
+            }
+
+            /** A class as a source declares it: its key, where its declaration is, and how far it is indented. */
+            private class Declared(val key: String, val range: IntRange, val indent: Int)
+
+            private fun indentAt(text: String, at: Int): Int {
+                val line = text.lastIndexOf('\n', at - 1) + 1
+                return (line..at).first { it == at || !text[it].isWhitespace() } - line
+            }
+
+            /**
+             * The class whose member is at [at]: the last one before it that is indented less, or is on its line. One
+             * that ended before it, a nested class, is indented as the member is.
+             */
+            private fun ownerOf(classes: List<Declared>, text: String, at: Int): String? {
+                val indent = indentAt(text, at)
+                return classes.lastOrNull {
+                    it.range.last < at && (it.indent < indent || text.indexOf('\n', it.range.last) !in 0..<at)
+                }?.key
             }
 
             /** A KDoc as one line: its text before the first block tag, without code samples, links (`[x]`) as their names. */

@@ -18,5 +18,12 @@ class TableScope : Scope() {
 
         /** The reader's name. */
         var title: String by prop("")
+        var note: String by prop("")
     }
+
+    /** The table's own title. */
+    var title: String by prop("")
+
+    /** The table's own note. */
+    var note: String by prop("")
 }
