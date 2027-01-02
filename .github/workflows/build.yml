@@ -65,6 +65,10 @@ jobs:
       - name: Build
         run: ./gradlew build
 
+      # the framework as it would be published, used by a project that takes it from a repository
+      - name: Maven modules (published and used elsewhere)
+        run: br.com.wdc.kt.framework/verify-maven/verify-maven.sh
+
       - name: Test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
