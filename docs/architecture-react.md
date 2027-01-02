@@ -194,7 +194,7 @@ sequenceDiagram
     participant Browser as Browser
     participant Server as Server
 
-    Browser->>Server: GET /index.html
+    Browser->>Server: GET /remote.react.kotlin/index.html (the client's context)
     Browser->>Server: GET /api/session/init (a tab that holds no id)
     Server-->>Browser: {"appId": random.HMAC(random)}
 
