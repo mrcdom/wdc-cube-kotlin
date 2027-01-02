@@ -10,11 +10,11 @@ import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
 import com.tschuchort.compiletesting.configureKsp
 import com.tschuchort.compiletesting.sourcesGeneratedBySymbolProcessor
-import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 
 /**
  * The processor, run by KSP on a structure compiled in the test: what the generated codec writes and reads, and what
@@ -278,5 +278,43 @@ class JsonRecordProcessorTest {
         assertTrue("@JsonRecord marks a class" in errors, errors.toString())
         assertTrue("A @JsonRecord is not private: its codec, an object of its package, reads it" in errors, errors.toString())
         assertTrue("A @JsonRecord has no type parameters: its codec writes one type" in errors, errors.toString())
+    }
+
+    @Test
+    fun anEnumsNameItDoesNotKnow_readsAsNullInANullableField_andIsRefusedInAnyOther() {
+        val codec = compiled(
+            """
+            package sample
+            import br.com.wdc.framework.api.JsonCodec
+            import br.com.wdc.framework.api.JsonRecord
+            enum class Size { SMALL, LARGE }
+            @JsonRecord
+            class Box(val size: Size, val lid: Size?) { companion object Codec : JsonCodec<Box> by BoxCodec }
+            """.trimIndent(),
+        ).codec("sample.Box")
+        assertEquals("""{"size":"SMALL","lid":null}""", codec.json(codec.read("""{"size":"SMALL","lid":"HUGE"}""")))
+        assertEquals("""{"size":"SMALL","lid":"LARGE"}""", codec.json(codec.read("""{"size":"SMALL","lid":"LARGE"}""")))
+        assertFailsWith<IllegalArgumentException> { codec.read("""{"size":"HUGE","lid":null}""") }
+    }
+
+    @Test
+    fun onlyANullableList_isMarkedNullable() {
+        fun record(parameter: String) = """
+            package sample
+            import br.com.wdc.framework.api.JsonCodec
+            import br.com.wdc.framework.api.JsonField
+            import br.com.wdc.framework.api.JsonRecord
+            @JsonRecord
+            class Box($parameter) { companion object Codec : JsonCodec<Box> by BoxCodec }
+        """.trimIndent()
+        val codec = compiled(record("@JsonField(nullable = true) val tags: List<String>?")).codec("sample.Box")
+        assertEquals("""{"tags":null}""", codec.json(codec.read("{}")))
+        assertEquals("""{"tags":[]}""", codec.json(codec.read("""{"tags":[]}""")))
+        for (other in listOf("val tags: List<String>", "val tags: String?")) {
+            assertEquals(
+                "Only a nullable list tells its `null` from an empty one: 'tags' is no `List<…>?`",
+                errors(record("@JsonField(nullable = true) $other")).first(),
+            )
+        }
     }
 }

@@ -1,5 +1,13 @@
 package br.com.wdc.framework.api.server
 
+import br.com.wdc.framework.api.ActionAnswer
+import br.com.wdc.framework.api.ActionContract
+import br.com.wdc.framework.api.ActionRequest
+import br.com.wdc.framework.api.ApiAction
+import br.com.wdc.framework.api.ApiReply
+import br.com.wdc.framework.api.HttpMethod
+import br.com.wdc.framework.api.JsonField
+import br.com.wdc.framework.api.ParamType
 import br.com.wdc.framework.api.doc.ApiDoc
 import br.com.wdc.framework.api.sample.ORDER_CONTRACTS
 import java.math.BigDecimal
@@ -107,5 +115,42 @@ class OpenApiWriterTest {
     fun theJson_isIndented_andLeavesOutWhatIsNull() {
         val json = OpenApiJson.write(linkedMapOf("a" to 1, "b" to null, "c" to listOf("x<y")))
         assertEquals("{\n  \"a\": 1,\n  \"c\": [\n    \"x<y\"\n  ]\n}", json)
+    }
+
+    @Suppress("unused")
+    class LineUpdate(
+        @ApiDoc("The labels; null: they stay as they are") @JsonField(nullable = true) val labels: List<String>?,
+        val note: String?,
+    )
+
+    @Test
+    fun aListWhoseNullIsAValue_isNullable() {
+        val schemas = OpenApiSchemas()
+        schemas.schemaOf(LineUpdate::class.java)
+        @Suppress("UNCHECKED_CAST")
+        val update = (schemas.components.getValue("LineUpdate") as Map<String, Any?>).obj("properties")
+        assertEquals(true, update.obj("labels")["nullable"])
+        assertEquals("array", update.obj("labels")["type"])
+        assertFalse(update.obj("note").containsKey("nullable"))
+    }
+
+    private class LineSearch(val speed: Speed?) : ApiAction<Unit> {
+        override val contract get() = Contract
+
+        companion object Contract : ActionContract<LineSearch, Unit, Unit>(
+            HttpMethod.GET, "/lines", "line", "Finds lines", ActionAnswer.none(),
+        ) {
+            val speed = query("speed", ParamType.enumOf(Speed.entries), "Only these")
+            override fun write(request: ActionRequest, action: LineSearch) { request[speed] = action.speed }
+            override fun read(request: ActionRequest) = LineSearch(request[speed])
+            override fun outcome(reply: ApiReply<Unit>) {}
+        }
+    }
+
+    @Test
+    fun anEnumsParameter_listsItsNames() {
+        val tree = OpenApiWriter(listOf(LineSearch)).document().tree
+        val parameter = tree.obj("paths").obj("/lines").obj("get").list("parameters").single()
+        assertEquals(mapOf("type" to "string", "enum" to listOf("STANDARD", "EXPRESS")), parameter["schema"])
     }
 }

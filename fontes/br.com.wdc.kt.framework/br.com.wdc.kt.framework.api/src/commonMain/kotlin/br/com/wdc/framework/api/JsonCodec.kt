@@ -130,13 +130,39 @@ object Codecs {
         }
     }
 
-    /** An enum, by its name; [valueOf] fails on a name it does not know. */
-    fun <E : Enum<E>> enumOf(valueOf: (String) -> E): JsonCodec<E> = object : JsonCodec<E> {
+    /**
+     * An enum, by its name. [valueOf] fails on a name it does not know, and so does the codec: a value that is not
+     * nullable has none to read it as. A field that is reads it as `null` ([knownOrNull]).
+     */
+    fun <E : Enum<E>> enumOf(valueOf: (String) -> E): JsonCodec<E> = EnumCodec(valueOf)
+
+    private class EnumCodec<E : Enum<E>>(private val valueOf: (String) -> E) : JsonCodec<E> {
         override fun write(out: ExtensibleObjectOutput, value: E) {
             out.value(value.name)
         }
 
         override fun read(input: ExtensibleObjectInput): E = valueOf(input.nextString())
+
+        fun readKnown(input: ExtensibleObjectInput): E? {
+            val name = input.nextString()
+            return try {
+                valueOf(name)
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+        }
+    }
+
+    /**
+     * [nullable], except that an enum's name this side does not know ([enumOf]) reads as `null` too: a newer server may
+     * answer with an item an older client does not have. The nullable fields of a [JsonRecord] are read by it.
+     */
+    fun <T : Any> knownOrNull(codec: JsonCodec<T>): JsonCodec<T?> {
+        if (codec !is EnumCodec<*>) return nullable(codec)
+        return object : JsonCodec<T?> by nullable(codec) {
+            @Suppress("UNCHECKED_CAST") // the codec of T reads its own values
+            override fun read(input: ExtensibleObjectInput): T? = if (isNull(input)) null else codec.readKnown(input) as T?
+        }
     }
 
     /**

@@ -1,7 +1,7 @@
 # 0175. The structures of the actions get their codecs generated
 
 - **Date:** 2026-12-30
-- **Status:** Accepted. Amends [0098](0098-what-the-platform-shapes-and-what-is-kept-on-purpose.md): a codec is still the class's companion, a form of the language, but it is generated at compile time rather than written by hand. The lists are now [0176](0176-what-the-platform-shapes-after-the-review-of-the-deviations.md), which keeps the codecs in the forced list for when the codec is made.
+- **Status:** Accepted. Amends [0098](0098-what-the-platform-shapes-and-what-is-kept-on-purpose.md): a codec is still the class's companion, a form of the language, but it is generated at compile time rather than written by hand. The lists are now [0176](0176-what-the-platform-shapes-after-the-review-of-the-deviations.md), which keeps the codecs in the forced list for when the codec is made. Amended by [0207](0207-an-enums-name-the-reader-does-not-know-is-null-where-null-is-a-value.md): a nullable enum field reads a name it does not know as `null`.
 
 ## Context
 

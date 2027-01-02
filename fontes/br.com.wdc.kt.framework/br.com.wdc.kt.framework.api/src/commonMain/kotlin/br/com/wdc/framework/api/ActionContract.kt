@@ -334,8 +334,8 @@ sealed class ActionParam<T>(val name: String, val location: ParamLocation, val t
 }
 
 /**
- * The type of a parameter: how its value is written in a URL and read back. [schemaType], [schemaFormat] and
- * [pattern] are its OpenAPI type.
+ * The type of a parameter: how its value is written in a URL and read back. [schemaType], [schemaFormat],
+ * [pattern] and [enumNames] are its OpenAPI type.
  */
 class ParamType<T : Any>(
     val schemaType: String,
@@ -345,6 +345,10 @@ class ParamType<T : Any>(
     private val formatter: (T) -> String,
     private val parser: (String) -> T?,
 ) {
+    /** The names an enum takes ([enumOf]), for the OpenAPI document; empty for any other type. */
+    var enumNames: List<String> = emptyList()
+        private set
+
     /** A type with no [pattern]: any text its OpenAPI type allows. */
     constructor(schemaType: String, schemaFormat: String?, formatter: (T) -> String, parser: (String) -> T?) :
         this(schemaType, schemaFormat, null, formatter, parser)
@@ -352,7 +356,8 @@ class ParamType<T : Any>(
     internal fun format(value: T): String = formatter(value)
 
     internal fun parseOf(name: String, text: String): T {
-        val kind = pattern?.let { "a match of $it" } ?: schemaFormat ?: schemaType
+        val kind = enumNames.takeIf { it.isNotEmpty() }?.let { "one of ${it.joinToString(", ")}" }
+            ?: pattern?.let { "a match of $it" } ?: schemaFormat ?: schemaType
         return parser(text) ?: throw invalid("$name is not $kind: '$text'")
     }
 
@@ -363,6 +368,13 @@ class ParamType<T : Any>(
         val INT = ParamType("integer", "int32", Int::toString) { it.trim().toIntOrNull() }
         val DOUBLE = ParamType("number", "double", Double::toString) { it.trim().toDoubleOrNull() }
         val BOOLEAN = ParamType("boolean", null, Boolean::toString) { it.toBooleanStrictOrNull() }
+
+        /** An item of an enum, by its name, of [items] (its `entries`): `ParamType.enumOf(Status.entries)`. */
+        fun <E : Enum<E>> enumOf(items: List<E>): ParamType<E> {
+            require(items.isNotEmpty()) { "an enum's parameter takes at least one item" }
+            return ParamType<E>("string", null, { it.name }) { text -> text.trim().let { name -> items.firstOrNull { it.name == name } } }
+                .apply { enumNames = items.map { it.name } }
+        }
 
         /**
          * A term of a list's order over [fields], by name ([SortTerm.wire]): `NAME` or `NAME:asc` ascending,

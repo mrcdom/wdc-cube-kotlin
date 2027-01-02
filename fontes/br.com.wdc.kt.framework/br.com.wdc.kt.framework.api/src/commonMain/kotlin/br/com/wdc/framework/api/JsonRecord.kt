@@ -48,6 +48,9 @@ annotation class JsonRecord(val what: String = "")
  *   rather than read as an empty one; on a number, a boolean or bytes, which the codec refuses when missing anyway, it
  *   changes nothing in the codec. Every field marked so is listed in its schema's `required` in the OpenAPI document.
  *   Not on a structure, nor on a nullable type
+ * @param nullable `null` is a value of its own, told from an empty list: a change whose list may be left out ("`null`:
+ *   the items stay as they are"). The type says it already to the codec; the mark says it in the OpenAPI document,
+ *   whose property is `nullable`. Only on a `List<…>?`
  * @param omitNull a `null` is left out when written, rather than written as `null`. Only on a nullable type
  */
 @Target(AnnotationTarget.FIELD)
@@ -57,4 +60,5 @@ annotation class JsonField(
     val name: String = "",
     val required: Boolean = false,
     val omitNull: Boolean = false,
+    val nullable: Boolean = false,
 )

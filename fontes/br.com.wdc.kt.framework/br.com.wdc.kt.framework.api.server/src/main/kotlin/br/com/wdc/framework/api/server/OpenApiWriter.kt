@@ -223,6 +223,7 @@ class OpenApiWriter(contracts: Collection<ActionContract<*, *, *>>) {
         param.minimum?.let { schema["minimum"] = it }
         param.maximum?.let { schema["maximum"] = it }
         param.type.pattern?.let { schema["pattern"] = it }
+        if (param.type.enumNames.isNotEmpty()) schema["enum"] = param.type.enumNames
         // a query parameter is optional unless it says otherwise, and a list is `form`, exploded (`?id=1&id=2`), unless
         // it says otherwise: the document says neither
         return linkedMapOf<String, Any?>(

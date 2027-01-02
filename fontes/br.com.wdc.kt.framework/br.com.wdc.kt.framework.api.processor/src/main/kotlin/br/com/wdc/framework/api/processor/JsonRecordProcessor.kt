@@ -167,6 +167,9 @@ internal class JsonRecordProcessor(private val codeGenerator: CodeGenerator, pri
                 "A structure is not required: one that is not nullable is already refused when it is missing",
             )
         }
+        if (annotation?.let { argument(it, "nullable") as? Boolean } == true && !(nullable && kind is Kind.ListOf)) {
+            throw Refused(parameter, "Only a nullable list tells its `null` from an empty one: '$parameterName' is no `List<…>?`")
+        }
         // on a number, a boolean or bytes, the mark only says so in the API's document: the codec already refuses one
         // that is missing
         val checked = required && (kind is Kind.ListOf || (kind is Kind.Scalar && kind.method == "string"))
@@ -254,7 +257,8 @@ internal class JsonRecordProcessor(private val codeGenerator: CodeGenerator, pri
         val nestedCodec: String?
             get() = when (kind) {
                 is Kind.Scalar -> null
-                is Kind.Nested -> "Codecs.nullable(${kind.codec})"
+                // an enum's name this side does not know reads as `null` where the type has one
+                is Kind.Nested -> if (nullable) "Codecs.knownOrNull(${kind.codec})" else "Codecs.nullable(${kind.codec})"
                 is Kind.ListOf -> listCodec()
             }
 
