@@ -658,32 +658,50 @@ object GenerateViewContract {
                     val sources = Files.walk(root).use { all -> all.filter { it.isRegularFile() && it.extension == "kt" }.toList() }
                     for (source in sources) {
                         val text = source.readText()
-                        val pkg = PACKAGE.find(text)?.groupValues?.get(1) ?: continue
+                        // declarations are looked for in the code alone, and a KDoc is read where the code says it is
+                        val code = codeOf(text)
+                        fun docAt(match: MatchResult) = match.groups[1]?.let { clean(text.substring(it.range)) }
+                        val pkg = PACKAGE.find(code)?.groupValues?.get(1) ?: continue
                         val stem = source.fileName.toString().removeSuffix(".kt")
                         // a declaration that starts its line is at the top level; an indented one is nested in the last of them
                         var top: String? = null
-                        val classes = CLASS.findAll(text).map { match ->
+                        val classes = CLASS.findAll(code).map { match ->
                             val simple = match.groupValues[2]
                             val start = match.range.first
-                            if (top == null || start == 0 || text[start - 1] == '\n') top = simple
+                            if (top == null || start == 0 || code[start - 1] == '\n') top = simple
                             val name = if (top == simple) "$pkg.$simple" else "$pkg.$top.$simple"
                             files[name] = stem
                             offsets[name] = match.range.first
-                            clean(match.groupValues[1])?.let { classDocs[name] = it }
-                            Declared(name, match.range, indentAt(text, start))
+                            docAt(match)?.let { classDocs[name] = it }
+                            Declared(name, match.range, indentAt(code, start))
                         }.toList()
-                        for (match in PROPERTY.findAll(text)) {
-                            val owner = ownerOf(classes, text, match.range.first) ?: continue
-                            clean(match.groupValues[1])?.let { propertyDocs.putIfAbsent("$owner#${match.groupValues[2]}", it) }
+                        for (match in PROPERTY.findAll(code)) {
+                            val owner = ownerOf(classes, code, match.range.first) ?: continue
+                            docAt(match)?.let { propertyDocs.putIfAbsent("$owner#${match.groupValues[2]}", it) }
                         }
-                        for (match in CONSTANT.findAll(text)) {
-                            val owner = ownerOf(classes, text, match.range.first) ?: continue
-                            val doc = clean(match.groupValues[1]) ?: continue
+                        for (match in CONSTANT.findAll(code)) {
+                            val owner = ownerOf(classes, code, match.range.first) ?: continue
+                            val doc = docAt(match) ?: continue
                             constantDocs.putIfAbsent("$owner#${match.groupValues[2]}", doc)
                         }
                     }
                 }
                 return Docs(classDocs, propertyDocs, constantDocs, files, offsets)
+            }
+
+            /** What is no code in a source: a KDoc, a comment, a text or a character. */
+            private val NO_CODE = Regex(
+                """/\*[\s\S]*?\*/|//[^\n]*|${"\"\"\""}[\s\S]*?${"\"\"\""}"*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+'""",
+            )
+
+            /**
+             * [text] with what is no code blank, each character in its place: a word or a brace there declares
+             * nothing. Of a KDoc its marks stay, so that it is found before what it documents.
+             */
+            private fun codeOf(text: String): String = NO_CODE.replace(text) { match ->
+                val blank = match.value.map { if (it == '\n' || it == '\r') it else ' ' }.joinToString("")
+                if (match.value.startsWith("/**") && match.value.length > 4) "/**" + blank.substring(3, blank.length - 2) + "*/"
+                else blank
             }
 
             /** A class as a source declares it: its key, where its declaration is, and how far it is indented. */
