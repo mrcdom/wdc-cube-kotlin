@@ -40,6 +40,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.lang.reflect.Type
 import java.nio.file.Files
+import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import java.time.Duration
 import kotlin.system.exitProcess
@@ -104,6 +105,20 @@ class BackendServer(
             }
         }
 
+        /**
+         * Whether the decoded [path] (`/<context>/…`) is a file some context of [deployment] holds, whatever its
+         * extension: the static files serve it.
+         */
+        internal fun isDeployedFile(deployment: Path, path: String): Boolean {
+            val file = try {
+                deployment.resolve(path.trimStart('/')).normalize()
+            } catch (_: InvalidPathException) {
+                return false
+            }
+            return file.startsWith(deployment.normalize()) && Files.isRegularFile(file)
+        }
+
+        /** The extensions a page's own resources have: a missing one is answered 404, not with the page. */
         private fun isStaticResource(path: String): Boolean {
             return path.endsWith(".js") ||
                     path.endsWith(".mjs") ||
@@ -397,6 +412,8 @@ class BackendServer(
             DevGcController.configure(config)
         }
 
+        val deployment = checkNotNull(StoreConfig.deploymentDir) { "Work directory not set" }
+
         // SPA fallback: redirect unmatched paths within a frontend context to its index.html.
         // This must be last, after all specific routes are defined.
         config.routes.before { ctx ->
@@ -413,6 +430,8 @@ class BackendServer(
                 && !path.startsWith("/__dev/")
                 && path != "/"
                 && !isStaticResource(path)
+                // it runs before the static files: what they hold is theirs to serve, whatever its extension
+                && !isDeployedFile(deployment, ctx.req().pathInfo ?: path)
             ) {
                 // Resolve context-aware SPA fallback: /<context>/anything -> /<context>/index.html
                 val secondSlash = path.indexOf('/', 1)

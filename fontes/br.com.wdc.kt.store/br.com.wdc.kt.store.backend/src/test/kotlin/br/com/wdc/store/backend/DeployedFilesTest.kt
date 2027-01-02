@@ -89,6 +89,28 @@ class DeployedFilesTest {
     }
 
     @Test
+    fun aDeployedFile_isServedWhateverItsExtension_andAPathThatIsNoFileGoesToThePage() {
+        val context = workDir.resolve("deployment").resolve("compose")
+        val deployed = listOf("app.js.LICENSE.txt", "favicon.ico", "photo.webp", "photo.jpeg", "app.webmanifest", "no-extension", "img/a b.avif")
+        for (name in deployed) {
+            val file = context.resolve(name)
+            Files.createDirectories(file.parent)
+            Files.writeString(file, "content of $name")
+            val answer = get("/compose/" + name.replace(" ", "%20"))
+            assertEquals(200, answer.statusCode(), name)
+            assertEquals("content of $name", String(answer.body()), name)
+        }
+        // no file there: an address of the client's, or a folder, goes to its page
+        for (path in listOf("/compose/none.txt", "/compose/some/place", "/compose/img", "/compose/bad%5C..%5Cname")) {
+            val answer = get(path)
+            assertEquals(302, answer.statusCode(), path)
+            assertEquals("/compose/index.html", answer.headers().firstValue("Location").orElse(null), path)
+        }
+        // a missing file of a page's own kind says so, instead of answering with the page
+        assertEquals(404, get("/compose/none.js").statusCode())
+    }
+
+    @Test
     fun aWasm_isApplicationWasm_withNoCharset() {
         val answer = get("/compose/app.wasm")
         assertEquals(200, answer.statusCode())
