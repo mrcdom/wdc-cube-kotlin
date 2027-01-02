@@ -139,7 +139,10 @@ class DeployedFilesTest {
     @Test
     fun aHiddenFile_leftInTheFolder_isNotServed_whateverItsExtension() {
         val context = workDir.resolve("deployment").resolve("compose")
-        val hidden = listOf(".env", ".keys.json", ".git/config", ".git/settings.json", ".git/api/data.json", ".git/dispatcher/data.json")
+        val hidden = listOf(
+            ".env", ".keys.json", ".git/config", ".git/settings.json", ".git/api/data.json", ".git/dispatcher/data.json",
+            "api/.keys.json", "dispatcher/.keys.json",
+        )
         for (name in hidden) {
             val file = context.resolve(name)
             Files.createDirectories(file.parent)
@@ -155,8 +158,12 @@ class DeployedFilesTest {
                 assertEquals("/compose/index.html", answer.headers().firstValue("Location").orElse(null), path)
             }
         }
-        // the context's own name encoded opens no other way to it
-        for (name in hidden) assertNotEquals(200, get("/%63ompose/$name").statusCode(), name)
+        // no other spelling of the address opens a way to one, nor to its gzipped copy
+        val spellings = listOf("/%63ompose/", "//compose/", "/compose//", "/compose;a=b/", "/;a/compose/", "/x/../compose/", "/./compose/")
+        for (path in spellings.flatMap { start -> hidden.map { start + it } }) {
+            assertNotEquals(200, get(path).statusCode(), path)
+            assertNotEquals(200, get(path, "Accept-Encoding", "gzip").statusCode(), "$path, gzipped")
+        }
     }
 
     @Test
