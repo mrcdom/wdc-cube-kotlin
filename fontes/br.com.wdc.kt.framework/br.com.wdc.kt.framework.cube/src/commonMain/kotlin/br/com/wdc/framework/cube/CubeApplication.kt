@@ -340,6 +340,10 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
     @Volatile
     private var deliveriesStopped = false
 
+    /** Set as [release] begins, before the presenters go: no launched action starts from then on. */
+    @Volatile
+    private var releasing = false
+
     /** The calls off the turn running now, in whatever scope [startOffTurn] launched them: [release] cancels them. */
     private val callsRunning = concurrentMutableMapOf<Job, Unit>()
 
@@ -405,9 +409,9 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
      * nothing starts, not even what was waiting for its turn.
      */
     fun launchAction(work: suspend () -> Unit): Job = launchScope.launch {
-        if (deliveriesStopped) return@launch
+        if (releasing) return@launch
         try {
-            runAction { if (!deliveriesStopped) work() }
+            runAction { if (!releasing) work() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -505,6 +509,7 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
     }
 
     open fun release() {
+        releasing = true
         // the application is left with none at once, as a commit does; then the ones it had are released, leaves first
         val released = presenterMap
         presenterMap = concurrentMutableMapOf()

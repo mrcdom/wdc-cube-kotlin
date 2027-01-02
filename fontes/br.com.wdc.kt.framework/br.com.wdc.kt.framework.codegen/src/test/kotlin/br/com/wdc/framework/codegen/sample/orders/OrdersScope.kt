@@ -60,6 +60,45 @@ data class Careless(val id: Long, val name: String?) : ScopeValue {
     }
 }
 
+/** Writes an empty list whatever it holds, and an empty text for a `null`. */
+data class Hollow(val items: List<String>, val note: String?) : ScopeValue {
+    override fun writeJson(json: ExtensibleObjectOutput) {
+        json.beginObject()
+        json.name("items").beginArray().endArray()
+        json.name("note").value(note ?: "")
+        json.endObject()
+    }
+}
+
+/** A right one that is no data class, with a `var` its constructor does not take. */
+class Late(val id: Long) : ScopeValue {
+    var note: String? = null
+
+    override fun writeJson(json: ExtensibleObjectOutput) {
+        json.beginObject()
+        json.name("id").value(id)
+        note?.let { json.name("note").value(it) }
+        json.endObject()
+    }
+
+    override fun equals(other: Any?) = other is Late && other.id == id && other.note == note
+
+    override fun hashCode() = id.hashCode()
+}
+
+/** What a [Drawing] holds: each class of it writes itself. */
+sealed interface Shape : ScopeValue
+
+@ScopeStruct
+data class Circle(val radius: Int) : Shape {
+    override fun writeJson(json: ExtensibleObjectOutput) = CircleJson.write(json, this)
+}
+
+@ScopeStruct
+data class Drawing(val shape: Shape) : ScopeValue {
+    override fun writeJson(json: ExtensibleObjectOutput) = DrawingJson.write(json, this)
+}
+
 /** Takes no value the check makes up. */
 data class Code(val digits: String) : ScopeValue {
     init {
@@ -83,4 +122,7 @@ class OrdersScope : Scope() {
     var forgetful: Forgetful? by prop(null)
     var careless: Careless? by prop(null)
     var code: Code? by prop(null)
+    var hollow: Hollow? by prop(null)
+    var late: Late? by prop(null)
+    var drawing: Drawing? by prop(null)
 }

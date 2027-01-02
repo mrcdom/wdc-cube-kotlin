@@ -48,7 +48,7 @@ The accessor and the factory of a key take a `Number` for a plural and a `String
 ## The checks
 
 - `ScopeChecks.assertStructsEqualByValue(model)` fails for a structure a scope carries that is not equal by value: the scope would not see that it changed.
-- `ScopeChecks.assertStructsWriteTheContract(model)` makes each structure by its constructor and fails for one that writes other than the contract says: a field missing or too many, a value of another kind, a `null`. A structure that refuses made-up values is given as a sample: `assertStructsWriteTheContract(model, Code("42"))`.
+- `ScopeChecks.assertStructsWriteTheContract(model)` makes each structure by its constructor and fails for one that writes other than the contract says: a field missing or too many, a value of another kind, an empty list, a field written for a `null`. A structure that refuses made-up values, or an interface that a structure holds, needs a sample: `assertStructsWriteTheContract(model, Code("42"))`; what a sample writes for a `null` is not checked.
 - `PlaceKeysCheck.assertSound(sources, places)` reads the keys classes of the places: their prefixes and names, the tables of parameters and attributes, the intent read only in a keys class, each `PLACE` once, the places the same as the application's, and the parent tree.
 
 ## Dependencies

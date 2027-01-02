@@ -180,6 +180,14 @@ class GenerateDesignTokensTest {
             refusalOf("""{ "color": { "D@type": "color", "brand": { "x": { "D@value": "#0B3D3A" } } }, "colorBrand": { "D@type": "color", "x": { "D@value": "#0B3D3A" } } }"""),
         )
         assertEquals(
+            "A group named list would hide a type its tokens have in Kotlin",
+            refusalOf("""{ "list": { "D@type": "color", "x": { "D@value": "#0B3D3A" } } }"""),
+        )
+        assertEquals(
+            "Groups with one name, FontSize: [font-size, fontSize]",
+            refusalOf("""{ "font-size": { "a": { "D@type": "color", "D@value": "#0B3D3A" } }, "fontSize": { "b": { "D@type": "color", "D@value": "#0B3D3A" } } }"""),
+        )
+        assertEquals(
             "A token's name has letters, digits and single hyphens: color.a b",
             refusalOf("""{ "color": { "D@type": "color", "a b": { "D@value": "#0B3D3A" } } }"""),
         )

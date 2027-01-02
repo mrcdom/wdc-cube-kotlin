@@ -17,6 +17,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /**
@@ -241,9 +243,9 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
         if (refused.error == Api.Error.SESSION_EXPIRED && !action.contract.public) {
             try {
                 runAction { sessionLost() }
-            } catch (e: CancellationException) {
-                throw e
             } catch (failed: Exception) {
+                // a cancellation is the caller's only when the caller was cancelled: a timeout of the hook's own is a failure
+                currentCoroutineContext().ensureActive()
                 // the way to the login, say: told here, for the caller is answered the refusal, as [actions] promises
                 alertUnexpectedError(LOG, "After the session was lost", failed)
             }

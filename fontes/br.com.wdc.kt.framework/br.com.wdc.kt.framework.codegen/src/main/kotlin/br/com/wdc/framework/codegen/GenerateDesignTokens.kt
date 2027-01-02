@@ -95,10 +95,10 @@ object GenerateDesignTokens {
         val kebab: String get() = "${kebab(group)}-${kebab(name.replace('.', '-'))}"
 
         /** Its name as a member of its group: `primaryLight`, `brand900`. */
-        val member: String get() = name.split('.', '-').reduce { path, next -> path + pascal(next) }
+        val member: String get() = camel(name)
 
         /** Its name in Kotlin, where none starts with a digit: `Brand900`, and `Space4` for `space.4`. */
-        internal val constant: String get() = pascal(member).let { if (it.first().isDigit()) pascal(group) + it else it }
+        internal val constant: String get() = pascal(member).let { if (it.first().isDigit()) objectOf(group) + it else it }
     }
 
     /** Every file of the configured targets, by its path from the configuration's base. */
@@ -142,9 +142,12 @@ object GenerateDesignTokens {
                 check(same.size == 1) { "Tokens with one name, $name: ${same.map { "${it.group}.${it.name}" }}" }
             }
         }
-        for ((name, same) in groups.keys.groupBy(::pascal)) check(same.size == 1) { "Groups with one name, $name: $same" }
+        for ((name, same) in groups.keys.groupBy(::objectOf)) check(same.size == 1) { "Groups with one name, $name: $same" }
         for ((group, tokens) in groups) {
-            check(IDENTIFIER.matches(group)) { "A group's name is a letter, then letters and digits: $group" }
+            check(group.first().isLetter() && NAME.matches(group) && '.' !in group) {
+                "A group's name is a letter, then letters, digits and single hyphens: $group"
+            }
+            check(objectOf(group) !in KOTLIN_TYPES) { "A group named $group would hide a type its tokens have in Kotlin" }
             for (token in tokens) {
                 check(NAME.matches(token.name)) { "A token's name has letters, digits and single hyphens: $group.${token.name}" }
             }
@@ -154,6 +157,8 @@ object GenerateDesignTokens {
         distinct(groups.values.flatten()) { it.kebab }
     }
 
+    /** The types of the tokens in the Kotlin object, where a group is an object too. */
+    private val KOTLIN_TYPES = setOf("Int", "Long", "List")
     private val IDENTIFIER = Regex("[A-Za-z][A-Za-z0-9]*")
     private val NAME = Regex("[A-Za-z0-9]+([.-][A-Za-z0-9]+)*")
     private val NUMBER = Regex("0|[1-9][0-9]*")
@@ -240,6 +245,12 @@ object GenerateDesignTokens {
 
     private fun pascal(name: String): String = name.replaceFirstChar { it.uppercase() }
 
+    /** `brand.900` and `bath-grooming` as one name: `brand900`, `bathGrooming`. */
+    private fun camel(name: String): String = name.split('.', '-').reduce { path, next -> path + pascal(next) }
+
+    /** A group's object in Kotlin. */
+    private fun objectOf(group: String): String = pascal(camel(group))
+
     private fun kebab(name: String): String = name.replace(Regex("([a-z0-9])([A-Z])"), "$1-$2").lowercase()
 
     private fun cssValue(token: Token): String = when (token.type) {
@@ -262,7 +273,7 @@ object GenerateDesignTokens {
         appendLine("object ${config.objectName} {")
         for ((index, entry) in groups.entries.withIndex()) {
             if (index > 0) appendLine()
-            appendLine("    object ${pascal(entry.key)} {")
+            appendLine("    object ${objectOf(entry.key)} {")
             for (token in entry.value) {
                 val name = token.constant
                 val declaration = when (token.type) {
@@ -286,7 +297,7 @@ object GenerateDesignTokens {
         appendLine("/** ${config.title}, the same for every view technology. Dimensions in px. */")
         appendLine("export const ${config.objectName} = {")
         for ((group, tokens) in groups) {
-            appendLine("  $group: {")
+            appendLine("  ${camel(group)}: {")
             for (token in tokens) {
                 val value = when (token.type) {
                     "color" -> "'${cssColor(token.value.asString)}'"

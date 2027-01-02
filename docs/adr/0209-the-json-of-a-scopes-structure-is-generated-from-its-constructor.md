@@ -23,13 +23,13 @@ data class ReceiptItem(val id: Long = 0, val description: String? = null) : Scop
 - The generated object is of the structure's package, named by its enclosing types and its own name followed by `Json`. The class writes the one line that calls it: a processor adds files, and cannot add a member to a class.
 - It writes each parameter of the primary constructor under its name, in their order, as a scope's field writes it (`ScopeValue.write`): a `Download` with its address, a day as ISO text, a list, another structure. A `null` is left out, as [0086](0086-the-remote-views-contract-is-generated-from-the-scopes.md) has it.
 - It marks a `data class`, which is equal by value, as a scope's field needs. Each parameter is a `val` and is not private.
-- A parameter of a type a remote view cannot be sent is a compile error on the parameter. What a map holds is not looked into there; the contract's generator refuses a presenter, the application or a scope in it.
+- A parameter of a type a remote view cannot be sent is a compile error on the parameter. So are two structures whose generated objects would have one name in one package. What a map holds is not looked into there; the contract's generator refuses a presenter, the application or a scope in it.
 
 **A `writeJson` by hand stays allowed**, for what the mark does not cover: a generic structure (`ScopeError`), one that is no data class (the Store's `Message`).
 
 **The module is `framework-processor`.** It was `framework-api-processor`, a name that said the actions alone. No version was published with that name.
 
-**The check against the contract is the framework's.** `ScopeChecks.assertStructsWriteTheContract(model)` (`framework-codegen`) makes each structure, by its constructor, and compares what it writes with the contract: the fields, the kind of each value, and no `null`. A structure that refuses made-up values is handed to it as a sample.
+**The check against the contract is the framework's.** `ScopeChecks.assertStructsWriteTheContract(model)` (`framework-codegen`) makes each structure, by its constructor, and compares what it writes with the contract: the fields, the kind of each value, and no `null`. A value is handed to it as a sample of a structure that refuses made-up values, or of an interface that a structure holds; what a sample writes for a `null` is not checked.
 
 ## Consequences
 

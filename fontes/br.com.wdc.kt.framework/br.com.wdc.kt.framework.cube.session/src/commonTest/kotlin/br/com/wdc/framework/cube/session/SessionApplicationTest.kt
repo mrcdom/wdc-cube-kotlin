@@ -28,7 +28,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 
 /** The cycle of a session: what the application keeps, what the client keeps, what the server is told, the hooks. */
 class SessionApplicationTest {
@@ -271,10 +273,12 @@ class SessionApplicationTest {
 
         override suspend fun sessionEnded(how: SessionEnd) {
             if (breaks) throw IllegalStateException("the login would not open")
+            if (stalls) withTimeout(10) { awaitCancellation() }
             if (how == SessionEnd.LOST) flip(LOGIN)
         }
 
         var breaks = false
+        var stalls = false
         val alerts = ArrayList<String>()
 
         override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
@@ -292,6 +296,18 @@ class SessionApplicationTest {
 
         assertEquals(Api.Error.SESSION_EXPIRED, refused.error)
         assertEquals(listOf("After the session was lost: the login would not open"), app.alerts)
+    }
+
+    @Test
+    fun aHookWhoseOwnTimeoutEnds_failsAsAnyOther() = runTest {
+        val app = WithLogin(Server())
+        app.startSession(JDOE, null)
+        app.stalls = true
+
+        val refused = assertFailsWith<ApiException> { app.call(NotesQuery()) }
+
+        assertEquals(Api.Error.SESSION_EXPIRED, refused.error)
+        assertEquals(1, app.alerts.size)
     }
 
     @Test

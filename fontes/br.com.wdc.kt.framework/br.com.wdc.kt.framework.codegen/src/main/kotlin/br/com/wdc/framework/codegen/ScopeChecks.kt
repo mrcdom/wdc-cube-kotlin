@@ -18,9 +18,12 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlin.reflect.KClass
+import kotlin.reflect.KMutableProperty1
 import kotlin.reflect.KType
 import kotlin.reflect.KTypeParameter
+import kotlin.reflect.KVisibility
 import kotlin.reflect.full.isSubclassOf
+import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
 import kotlin.reflect.jvm.isAccessible
 import kotlinx.datetime.LocalDate
@@ -63,13 +66,14 @@ object ScopeChecks {
 
     /**
      * The structures the scopes carry that do not write what the contract says, each with what it does. Each is made
-     * by its primary constructor, every parameter given; [samples] has a value, with every field given, of each class
-     * that cannot be made so (one that refuses the values made up, an interface).
+     * by its primary constructor, every parameter and every `var` given. [samples] has a value, with every field given,
+     * of each class that cannot be made so: one that refuses the values made up, or an interface that a structure
+     * holds. What a sample writes for a `null` is not checked, and an interface is not checked by itself.
      */
     fun structsThatWriteOtherwise(model: GenerateViewContract.Model, vararg samples: ScopeValue): List<String> {
         val making = Samples(model, samples.associateBy { it::class })
-        // a download is written by the scope that holds it, with its address
-        return model.structs.values.filter { it.type != Download::class }.flatMap { struct -> making.problemsOf(struct) }
+        // a download is written by the scope that holds it, with its address; an interface, by its classes
+        return model.structs.values.filter { it.type != Download::class && !it.type.java.isInterface }.flatMap { struct -> making.problemsOf(struct) }
     }
 
     /** Fails, naming each, unless every structure the scopes carry writes what the contract says. */
@@ -86,23 +90,29 @@ object ScopeChecks {
 
         fun problemsOf(struct: Struct): List<String> {
             val name = struct.type.simpleName
-            val full = try {
-                written(sample(struct.type, nulls = false))
+            val made = try {
+                sample(struct.type)
             } catch (failed: Exception) {
                 return listOf("${struct.type.qualifiedName} cannot be made to be checked, give a value of it: ${reason(failed)}")
+            }
+            val full = try {
+                written(made)
+            } catch (failed: Exception) {
+                return listOf("$name does not write itself: ${reason(failed)}")
             }
             val out = ArrayList<String>()
             val expected = struct.fields.map { it.name }.toSet()
             if (full.keySet() != expected) out += "$name writes ${full.keySet()}, and the contract says $expected"
             for (field in struct.fields) full.get(field.name)?.let { check(it, field.type, "$name.${field.name}", out) }
 
-            if (struct.type !in given && struct.type.primaryConstructor!!.parameters.any { it.type.isMarkedNullable }) {
+            val nullable = struct.fields.filter { it.nullable }.map { it.name }
+            if (struct.type !in given && nullable.isNotEmpty()) {
                 val bare = try {
                     written(sample(struct.type, nulls = true))
                 } catch (failed: Exception) {
                     return out + "$name does not write itself with its nullable values null: ${reason(failed)}"
                 }
-                for ((field, value) in bare.entrySet()) if (value.isJsonNull) out += "$name writes $field when it is null"
+                for (field in nullable) if (bare.has(field)) out += "$name writes $field when it is null"
             }
             return out
         }
@@ -118,18 +128,20 @@ object ScopeChecks {
 
         /** A value of [type] with every parameter given, or its nullable ones `null` when [nulls]. */
         private fun sample(type: KClass<*>, nulls: Boolean = false): Any {
-            given[type]?.let { return it }
+            (given[type] ?: given.values.firstOrNull { type.isInstance(it) })?.let { return it }
             val constructor = checkNotNull(type.primaryConstructor) { "it has no primary constructor" }
             check(!type.isAbstract) { "it is abstract" }
             constructor.isAccessible = true
             val fields = model.structs[type]?.fields?.associateBy { it.name }.orEmpty()
             open += type
             try {
-                return constructor.callBy(
-                    constructor.parameters.associateWith {
-                        if (nulls && it.type.isMarkedNullable) null else valueOf(it.type, fields[it.name]?.type)
-                    },
-                )
+                fun valueFor(name: String?, type: KType) = if (nulls && type.isMarkedNullable) null else valueOf(type, fields[name]?.type)
+                val made = constructor.callBy(constructor.parameters.associateWith { valueFor(it.name, it.type) })
+                for (property in type.memberProperties.filterIsInstance<KMutableProperty1<*, *>>()) {
+                    if (property.name !in fields || property.setter.visibility != KVisibility.PUBLIC) continue
+                    property.setter.call(made, valueFor(property.name, property.returnType))
+                }
+                return made
             } finally {
                 open.removeAt(open.lastIndex)
             }
@@ -190,7 +202,8 @@ object ScopeChecks {
                     Scalar.Kind.INT, Scalar.Kind.LONG, Scalar.Kind.DOUBLE -> require(plain?.isNumber == true, "number")
                 }
                 is ListOf -> {
-                    require(value.isJsonArray, "list")
+                    // every value is given: an empty list is one the structure did not write
+                    require(value.isJsonArray && !value.asJsonArray.isEmpty, "list of what it holds")
                     if (value.isJsonArray) value.asJsonArray.forEach { check(it, type.item, "$where[]", out) }
                 }
                 AnyMap, is StructRef -> require(value.isJsonObject, "object")
@@ -199,6 +212,7 @@ object ScopeChecks {
                     val term = value.takeIf { it.isJsonObject }?.asJsonObject
                     require(term?.keySet() == setOf("field", "descending"), "term of an order")
                     term?.get("field")?.let { check(it, type.field, "$where.field", out) }
+                    term?.get("descending")?.let { check(it, Scalar(Scalar.Kind.BOOLEAN), "$where.descending", out) }
                 }
                 FileRef -> out += "$where: a chosen file is an event's value, never a field"
             }

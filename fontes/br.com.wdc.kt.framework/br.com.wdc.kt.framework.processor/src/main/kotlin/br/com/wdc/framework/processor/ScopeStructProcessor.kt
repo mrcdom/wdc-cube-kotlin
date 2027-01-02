@@ -19,6 +19,7 @@ import com.google.devtools.ksp.symbol.KSNode
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSValueParameter
 import com.google.devtools.ksp.symbol.Modifier
+import com.google.devtools.ksp.symbol.Variance
 
 /** Makes the [ScopeStructProcessor] of a build. */
 class ScopeStructProcessorProvider : SymbolProcessorProvider {
@@ -33,6 +34,8 @@ class ScopeStructProcessorProvider : SymbolProcessorProvider {
  * the class's own `writeJson` calls it. A parameter a remote view cannot be sent is a compile error on that parameter.
  */
 internal class ScopeStructProcessor(private val codeGenerator: CodeGenerator, private val logger: KSPLogger) : SymbolProcessor {
+
+    private val names = GeneratedNames("Json")
 
     override fun process(resolver: Resolver): List<KSAnnotated> {
         for (symbol in resolver.getSymbolsWithAnnotation(SCOPE_STRUCT)) {
@@ -55,7 +58,7 @@ internal class ScopeStructProcessor(private val codeGenerator: CodeGenerator, pr
         if (symbol.typeParameters.isNotEmpty()) {
             throw Refused(symbol, "A @ScopeStruct has no type parameters: what one holds is not known to be data")
         }
-        val jsonName = nameOf(symbol, "Json")
+        val jsonName = names.take(symbol)
         if (!isA(symbol, SCOPE_VALUE) || symbol.getDeclaredFunctions().none { it.simpleName.asString() == "writeJson" }) {
             throw Refused(
                 symbol,
@@ -68,7 +71,7 @@ internal class ScopeStructProcessor(private val codeGenerator: CodeGenerator, pr
         val body = symbol.primaryConstructor!!.parameters.joinToString("") { write(symbol, it) }
 
         val out = StringBuilder()
-        if (pkg.isNotEmpty()) out.append("package ").append(pkg).append("\n\n")
+        if (pkg.isNotEmpty()) out.append("package ").append(packageOf(symbol)).append("\n\n")
         out.append("import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput\n")
         if ("ScopeValue." in body) out.append("import br.com.wdc.framework.cube.ScopeValue\n")
         out.append("\n/** The JSON of [").append(type)
@@ -91,12 +94,11 @@ internal class ScopeStructProcessor(private val codeGenerator: CodeGenerator, pr
         if (property.isPrivate() || property.isProtected()) {
             throw Refused(parameter, "'$name' is private, and every parameter of a @ScopeStruct goes to the client")
         }
-        val type = parameter.type.resolve()
+        val type = expanded(parameter.type.resolve())
         if (type.isError) throw Refused(parameter, "The type of '$name' does not resolve")
         requireData(type, parameter, name)
-        val open = expanded(type)
-        val of = if (type.isMarkedNullable || open.isMarkedNullable) "it" else "value.${identifier(name)}"
-        val written = when (open.declaration.qualifiedName?.asString()) {
+        val of = if (type.isMarkedNullable) "it" else "value.${identifier(name)}"
+        val written = when (type.declaration.qualifiedName?.asString()) {
             "kotlin.String", "kotlin.Boolean", "kotlin.Long", "kotlin.Double" -> "json.name(${literal(name)}).value($of)"
             "kotlin.Int" -> "json.name(${literal(name)}).value($of.toLong())"
             else -> null
@@ -114,7 +116,7 @@ internal class ScopeStructProcessor(private val codeGenerator: CodeGenerator, pr
         val items = declaration != null && isA(declaration, "kotlin.collections.Collection")
         val data = declaration != null && (
             items || declaration.qualifiedName?.asString() in PLAIN || declaration.classKind == ClassKind.ENUM_CLASS ||
-                isA(declaration, "kotlin.collections.Map") || isA(declaration, SCOPE_VALUE)
+                isA(declaration, "kotlin.collections.Map") || (isA(declaration, SCOPE_VALUE) && !isA(declaration, SCOPE))
             )
         if (!data) {
             throw Refused(
@@ -123,7 +125,12 @@ internal class ScopeStructProcessor(private val codeGenerator: CodeGenerator, pr
                     "a Boolean, an enum, a day, a moment, a time, a SortTerm, a Download, a ScopeValue, or a list or a map of them does",
             )
         }
-        if (items) for (argument in open.arguments) argument.type?.resolve()?.let { requireData(it, where, name) }
+        val sort = declaration.qualifiedName?.asString() == SORT_TERM
+        if (items || sort) for (argument in open.arguments) {
+            val held = argument.type?.resolve()?.takeIf { argument.variance != Variance.STAR }
+                ?: throw Refused(where, "'$name' does not say what its ${declaration.simpleName.asString()} holds")
+            if (items) requireData(held, where, name)
+        }
     }
 
     private fun isA(type: KSClassDeclaration, name: String): Boolean = type.qualifiedName?.asString() == name ||
@@ -134,11 +141,14 @@ internal class ScopeStructProcessor(private val codeGenerator: CodeGenerator, pr
         const val SCOPE_STRUCT = "$CUBE.ScopeStruct"
         const val SCOPE_VALUE = "$CUBE.ScopeValue"
 
+        const val SCOPE = "$CUBE.Scope"
+        const val SORT_TERM = "br.com.wdc.framework.commons.lang.SortTerm"
+
         /** What a scope writes as one plain value, besides an enum; a download, with its address. */
         val PLAIN = setOf(
             "kotlin.String", "kotlin.Boolean", "kotlin.Long", "kotlin.Int", "kotlin.Short", "kotlin.Byte", "kotlin.Double",
             "kotlin.Float", "kotlinx.datetime.LocalDate", "kotlinx.datetime.LocalDateTime", "kotlinx.datetime.LocalTime",
-            "$CUBE.Download", "br.com.wdc.framework.commons.lang.SortTerm",
+            "$CUBE.Download", SORT_TERM,
         )
     }
 }

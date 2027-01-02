@@ -33,6 +33,8 @@ class JsonRecordProcessorProvider : SymbolProcessorProvider {
  */
 internal class JsonRecordProcessor(private val codeGenerator: CodeGenerator, private val logger: KSPLogger) : SymbolProcessor {
 
+    private val names = GeneratedNames("Codec")
+
     override fun process(resolver: Resolver): List<KSAnnotated> {
         for (symbol in resolver.getSymbolsWithAnnotation(JSON_RECORD)) {
             if (symbol !is KSClassDeclaration || symbol.classKind != ClassKind.CLASS) {
@@ -57,7 +59,7 @@ internal class JsonRecordProcessor(private val codeGenerator: CodeGenerator, pri
             throw Refused(record, "A @JsonRecord has no type parameters: its codec writes one type")
         }
         val pkg = record.packageName.asString()
-        val codecName = nameOf(record, "Codec")
+        val codecName = names.take(record)
         val recordType = ref(record, pkg)
         val constructor = record.primaryConstructor
             ?: throw Refused(record, "A @JsonRecord has a primary constructor: its codec reads its parameters")
@@ -68,7 +70,7 @@ internal class JsonRecordProcessor(private val codeGenerator: CodeGenerator, pri
         requireCodecCompanion(record, codecName)
 
         val out = StringBuilder()
-        if (pkg.isNotEmpty()) out.append("package ").append(pkg).append("\n\n")
+        if (pkg.isNotEmpty()) out.append("package ").append(packageOf(record)).append("\n\n")
         out.append("import br.com.wdc.framework.api.CodecFields\n")
         out.append("import br.com.wdc.framework.api.Codecs\n")
         out.append("import br.com.wdc.framework.api.JsonCodec\n")
@@ -133,7 +135,7 @@ internal class JsonRecordProcessor(private val codeGenerator: CodeGenerator, pri
         val required = annotation?.let { argument(it, "required") as? Boolean } ?: false
         val omitNull = annotation?.let { argument(it, "omitNull") as? Boolean } ?: false
 
-        val type = parameter.type.resolve()
+        val type = expanded(parameter.type.resolve())
         if (type.isError) throw Refused(parameter, "The type of '$parameterName' does not resolve")
         val nullable = type.isMarkedNullable
         if (required && nullable) {
@@ -151,7 +153,7 @@ internal class JsonRecordProcessor(private val codeGenerator: CodeGenerator, pri
             "kotlin.Boolean" -> Kind.Scalar("boolean")
             "kotlin.ByteArray" -> Kind.Scalar("bytes")
             "kotlin.collections.List" -> {
-                val item = type.arguments.single().type?.resolve() ?: throw refused(type, parameter)
+                val item = type.arguments.single().type?.resolve()?.let(::expanded) ?: throw refused(type, parameter)
                 if (item.isMarkedNullable) {
                     throw Refused(parameter, "A list of a @JsonRecord never holds `null`: its item type is not nullable")
                 }

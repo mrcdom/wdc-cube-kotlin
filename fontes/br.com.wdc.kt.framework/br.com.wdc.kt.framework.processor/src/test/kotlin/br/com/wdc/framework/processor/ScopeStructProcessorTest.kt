@@ -15,7 +15,7 @@ import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 class ScopeStructProcessorTest {
 
     private val imports = """
-        package sample
+        package sample.`in`
 
         import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
         import br.com.wdc.framework.commons.lang.SortTerm
@@ -45,6 +45,8 @@ class ScopeStructProcessorTest {
         val result = compile(
             """
             typealias Names = List<String>
+            typealias Rows<T> = List<T>
+            typealias Text = String?
             enum class Size { SMALL }
             object Shop {
                 @ScopeStruct
@@ -55,8 +57,9 @@ class ScopeStructProcessorTest {
             @ScopeStruct
             data class Order(
                 val id: Long, val count: Int, val price: Double?, val gift: Boolean, val day: LocalDate, val `in`: String?,
-                val file: Download, val parts: List<Shop.Part>, val names: Names?, val more: Map<String, Any>, val main: Shop.Part?,
-                val order: List<SortTerm<Size>>,
+                val file: Download, val parts: Rows<Shop.Part>, val names: Names?, val more: Map<String, Any>, val main: Shop.Part?,
+                val order: ArrayList<SortTerm<Size>>,
+                val text: Text, val `two words`: Int?,
             ) : ScopeValue {
                 val label: String get() = "not a parameter"
                 override fun writeJson(json: ExtensibleObjectOutput) = OrderJson.write(json, this)
@@ -66,19 +69,19 @@ class ScopeStructProcessorTest {
                 private val file = Download.of("a.txt", "text/plain", ByteArray(0))
                 @JvmField val full: ScopeValue =
                     Order(7, 2, 1.5, true, LocalDate(2027, 1, 2), "i", file, listOf(part), listOf("n"), mapOf("k" to 1), part,
-                        listOf(SortTerm(Size.SMALL, true)))
-                @JvmField val bare: ScopeValue = Order(7, 2, null, false, LocalDate(2027, 1, 2), null, file, emptyList(), null, emptyMap(), null, emptyList())
+                        arrayListOf(SortTerm(Size.SMALL, true)), "t", 2)
+                @JvmField val bare: ScopeValue = Order(7, 2, null, false, LocalDate(2027, 1, 2), null, file, emptyList(), null, emptyMap(), null, arrayListOf(), null, null)
             }
             """.trimIndent(),
         )
         assertEquals(KotlinCompilation.ExitCode.OK, result.exitCode, result.messages)
         fun json(field: String): String {
-            val value = result.classLoader.loadClass("sample.Made").getField(field).get(null) as ScopeValue
+            val value = result.classLoader.loadClass("sample.in.Made").getField(field).get(null) as ScopeValue
             return JsonStreamWriter().also { value.writeJson(it) }.result()
         }
         assertEquals(
             """{"id":7,"count":2,"price":1.5,"gift":true,"day":"2027-01-02","in":"i","file":{"name":"a.txt","type":"text/plain"},""" +
-                """"parts":[{"code":"p","size":"SMALL"}],"names":["n"],"more":{"k":1},"main":{"code":"p","size":"SMALL"},"order":[{"field":"SMALL","descending":true}]}""",
+                """"parts":[{"code":"p","size":"SMALL"}],"names":["n"],"more":{"k":1},"main":{"code":"p","size":"SMALL"},"order":[{"field":"SMALL","descending":true}],"text":"t","two words":2}""",
             json("full"),
         )
         assertEquals(
@@ -95,6 +98,14 @@ class ScopeStructProcessorTest {
             "a Download, a ScopeValue, or a list or a map of them does"
 
         assertEquals("'tab' holds a Tab, $data", holding("val tab: Tab"))
+        assertEquals("'tabs' does not say what its List holds", holding("val tabs: List<*>"))
+        assertEquals(
+            "XAJson is already the generated object of XA: rename one of the two",
+            error(
+                "@ScopeStruct data class XA(val id: Long) : ScopeValue { override fun writeJson(json: ExtensibleObjectOutput) = XAJson.write(json, this) }\n" +
+                    "object X { @ScopeStruct data class A(val id: Long) : ScopeValue { override fun writeJson(json: ExtensibleObjectOutput) = XAJson.write(json, this) } }",
+            ),
+        )
         assertEquals("'tabs' holds a Tab, $data", holding("val tabs: List<Tab>?"))
         assertEquals(
             "A parameter of a @ScopeStruct is a val: changed in place, no field would tell the change",

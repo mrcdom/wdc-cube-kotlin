@@ -11,7 +11,7 @@ An enum goes in the JSON by its item's name. A server newer than its client may 
 
 - **A nullable field reads it as `null`.** The codec generated for a `@JsonRecord` reads a `Status?` with `Codecs.knownOrNull`: a name the enum does not have is `null`, as a `null` is. A codec written by hand may use it too.
 - **Any other field refuses it, as before.** A `Status`, and an item of a list, have no value to stand for a name that is not known.
-- It holds for the codec `Codecs.enumOf` makes, which an enum with no codec of its own is read by. An enum whose companion is a codec, even one that delegates to `Codecs.enumOf`, keeps what that codec does: it fails.
+- It holds for the codec `Codecs.enumOf` makes, which an enum with no codec of its own is read by. An enum whose companion is a codec, even one that delegates to `Codecs.enumOf`, keeps what that codec does; one that delegates fails.
 
 ## Consequences
 

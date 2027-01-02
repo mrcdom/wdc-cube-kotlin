@@ -47,7 +47,7 @@ data class PetCard(val id: Long, val name: String, val picture: Download? = null
 
 Each parameter goes under its name, in their order, written as a scope's field writes it (`ScopeValue.write`), and a `null` is left out. There is nothing to read: a structure of a scope only goes to the client. A property of the body does not go.
 
-It refuses, with a compile error: what is not a `data class`, or is private, protected or generic; a class that is no `ScopeValue` or has no `writeJson` of its own (the message says what to declare); a parameter that is a `var`, or private; and one of a type that does not go to a remote view: a text, a number, a `Boolean`, an enum, a day, a moment, a time, a `SortTerm`, a `Download`, a `ScopeValue`, or a list or a map of them does. What a map holds is not looked into.
+It refuses, with a compile error: what is not a `data class`, or is private, protected or generic; a class that is no `ScopeValue` or has no `writeJson` of its own (the message says what to declare); a parameter that is a `var`, or private; and one of a type that does not go to a remote view: a text, a number, a `Boolean`, an enum, a day, a moment, a time, a `SortTerm`, a `Download`, a `ScopeValue`, or a list or a map of them does. A list says what it holds (`List<*>` is refused). What a map holds is not looked into. Two structures whose generated objects would have one name in one package are refused, here and for `@JsonRecord`.
 
 ## Wiring
 

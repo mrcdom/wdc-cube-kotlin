@@ -2,6 +2,7 @@ package br.com.wdc.framework.codegen
 
 import br.com.wdc.framework.codegen.sample.campaign.CampaignApp
 import br.com.wdc.framework.codegen.sample.campaign.CampaignText
+import br.com.wdc.framework.codegen.sample.orders.Circle
 import br.com.wdc.framework.codegen.sample.orders.Code
 import br.com.wdc.framework.codegen.sample.orders.OrdersApp
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter
@@ -41,7 +42,7 @@ class ScopeChecksTest {
         assertTrue(String::class !in model.structs)
         val error = model.structs.getValue(ScopeError::class)
         assertEquals(GenerateViewContract.Scalar(GenerateViewContract.Scalar.Kind.STRING), error.fields.single { it.name == "message" }.type)
-        assertTrue(ScopeChecks.structsThatWriteOtherwise(model, Code("42")).none { "ScopeError" in it })
+        assertTrue(ScopeChecks.structsThatWriteOtherwise(model, Code("42"), Circle(1)).none { "ScopeError" in it })
     }
 
     @Test
@@ -52,10 +53,12 @@ class ScopeChecksTest {
                 "Careless writes name when it is null",
                 "Careless.id is no number: \"7\"",
                 "Forgetful writes [id], and the contract says [id, name]",
+                "Hollow writes note when it is null",
+                "Hollow.items is no list of what it holds: []",
             ),
-            ScopeChecks.structsThatWriteOtherwise(model, Code("42")).sorted(),
+            ScopeChecks.structsThatWriteOtherwise(model, Code("42"), Circle(1)).sorted(),
         )
-        assertFailsWith<AssertionError> { ScopeChecks.assertStructsWriteTheContract(model, Code("42")) }
+        assertFailsWith<AssertionError> { ScopeChecks.assertStructsWriteTheContract(model, Code("42"), Circle(1)) }
     }
 
     @Test
@@ -66,6 +69,7 @@ class ScopeChecksTest {
                 "java.lang.IllegalArgumentException: digits only",
             problem,
         )
+        assertTrue(ScopeChecks.structsThatWriteOtherwise(model(OrdersApp::class)).any { "Drawing" in it }, "it holds an interface")
     }
 
     @Test
