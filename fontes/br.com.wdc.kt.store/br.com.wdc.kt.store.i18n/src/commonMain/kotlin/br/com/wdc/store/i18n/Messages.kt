@@ -25,16 +25,18 @@ interface CatalogMessage {
  */
 object MessageArgs {
 
+    /** A number as the platforms write it, maybe with an exponent (`1E+3`): not `NaN` nor `Infinity`. */
+    private val DECIMAL = Regex("-?\\d+(\\.\\d+)?([eE][+-]?\\d+)?")
+
     /**
      * A plain decimal, without exponent or trailing zeros (`1234.5`, `-3`, `12345678.5`, `0.0001`), as
      * `BigDecimal(value.toString()).stripTrailingZeros().toPlainString()` writes it: the digits of the platform's
      * shortest text of the number, its exponent moved into the point. A number that is not finite goes as its text and
      * shows as it is.
      */
-    fun number(value: Number): String = when (value) {
-        is Double -> if (value.isFinite()) plain(value.toString()) else value.toString()
-        is Float -> if (value.isFinite()) plain(value.toString()) else value.toString()
-        else -> value.toString()
+    fun number(value: Number): String {
+        val text = value.toString()
+        return if (DECIMAL.matches(text)) plain(text) else text
     }
 
     /** A date: ISO (`2026-12-18`). */
@@ -210,7 +212,7 @@ class Messages(val language: Language) {
     fun dateText(value: String): String {
         val match = ISO_DATE.matchEntire(value) ?: return value
         val (year, month, day) = match.destructured.toList().map(String::toInt)
-        runCatching { LocalDate(year, month, day) }.getOrNull() ?: return value
+        if (runCatching { LocalDate(year, month, day) }.isFailure) return value
         return pattern(raw(MessageKeys.FormatDate), year, month, day, 0, 0, 0)
     }
 

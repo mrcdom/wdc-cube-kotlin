@@ -1,9 +1,12 @@
 package br.com.wdc.framework.codegen
 
 import br.com.wdc.framework.codegen.books.Language
+import br.com.wdc.framework.codegen.books.MessageArgs
 import br.com.wdc.framework.codegen.books.Messages
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import java.math.BigDecimal
+import java.math.BigInteger
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -105,6 +108,16 @@ class PluralSelectRuntimesTest {
     @Test
     fun kotlin_showsEachCase() {
         assertShown(CASES.map { Messages(Language.match(it.language)).text(it.key, it.args) })
+    }
+
+    @Test
+    fun kotlin_writesAnyNumber_withoutAnExponent() {
+        assertEquals("1000", MessageArgs.number(BigDecimal("1E+3")))
+        assertEquals("0.0000001", MessageArgs.number(BigDecimal("0.0000001")))
+        assertEquals("-1.5", MessageArgs.number(BigDecimal("-1.500")))
+        assertEquals("12345678901234567890", MessageArgs.number(BigInteger("12345678901234567890")))
+        assertEquals("-1200", MessageArgs.number(-1200L))
+        assertEquals("NaN", MessageArgs.number(Double.NaN))
     }
 
     @Test
