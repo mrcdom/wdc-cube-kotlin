@@ -409,6 +409,8 @@ cd fontes
 ./gradlew publishToMavenCentral
 ```
 
+[`verify-maven/verify-maven.sh`](verify-maven/verify-maven.sh) publishes into a temporary folder and builds a small project on what is there, with its tests: run it before sending. The CI runs it on every pull request and on `main`, since the build uses the modules from their sources and does not notice a publication that fails.
+
 Both tasks exist only in the published modules. Sending creates a *deployment* on the [Central Portal](https://central.sonatype.com/publishing/deployments) that must be released manually. A released version cannot be changed or removed.
 
 ### The npm packages
