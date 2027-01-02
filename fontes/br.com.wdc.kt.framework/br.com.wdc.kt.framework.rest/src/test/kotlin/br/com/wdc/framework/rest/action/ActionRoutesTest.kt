@@ -31,7 +31,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.math.round
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -83,12 +83,12 @@ class ActionRoutesTest {
         jane.run(OrderQuery(1))
         val overRest = assertNotNull(shop.lastContext)
         assertEquals(ClientLocale("pt-BR", "America/Sao_Paulo"), overRest.locale, "what the server made of it")
-        assertEquals(TimeZone.of("America/Sao_Paulo"), overRest.zone)
+        assertEquals(TimeZoneContext.System.get("America/Sao_Paulo"), overRest.zone)
 
         LocalActionRunner(shop.invoker, session = { Customers.sessionOf("jane") }, locale = { told }).run(OrderQuery(1))
         val local = assertNotNull(shop.lastContext)
         assertEquals("pt-BR", local.language)
-        assertEquals(TimeZone.of("America/Sao_Paulo"), local.zone)
+        assertEquals(TimeZoneContext.System.get("America/Sao_Paulo"), local.zone)
         assertEquals(LocalDate(2026, 12, 25), local.today(), "the day in the client's zone, not in UTC")
     }
 
@@ -104,7 +104,7 @@ class ActionRoutesTest {
             .run(CatalogQuery())
         val local = assertNotNull(shop.lastContext)
         assertEquals(moment, local.clock.now(), "the application's moment")
-        assertEquals(TimeZone.of("Asia/Tokyo"), local.zone, "in the call's zone")
+        assertEquals(TimeZoneContext.System.get("Asia/Tokyo"), local.zone, "in the call's zone")
         assertEquals(LocalDate(2027, 1, 1), local.today())
 
         LocalActionRunner(shop.invoker, session = { Customers.sessionOf("jane") }, locale = { told }).run(CatalogQuery())
@@ -127,7 +127,7 @@ class ActionRoutesTest {
 
     @Test
     fun withNothingTold_theServersDefaultsApply() = runBlocking<Unit> {
-        val zone = TimeZone.of("Asia/Tokyo")
+        val zone = TimeZoneContext.System.get("Asia/Tokyo")
         shop.invoker.locales = ApiLocales.of("en-US", "pt-BR").withTimeZone(zone)
 
         client().run(CatalogQuery())
@@ -146,7 +146,7 @@ class ActionRoutesTest {
         val context = assertNotNull(shop.lastContext)
         assertNull(context.user)
         assertEquals("pt-BR", context.language)
-        assertEquals(TimeZone.of("Europe/Lisbon"), context.zone)
+        assertEquals(TimeZoneContext.System.get("Europe/Lisbon"), context.zone)
     }
 
     @Test

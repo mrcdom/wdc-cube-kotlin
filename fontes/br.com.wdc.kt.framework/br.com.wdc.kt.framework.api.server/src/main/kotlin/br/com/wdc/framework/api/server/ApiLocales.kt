@@ -2,6 +2,7 @@ package br.com.wdc.framework.api.server
 
 import br.com.wdc.framework.commons.locale.ClientLocale
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.time.Clock
 
 /**
@@ -49,7 +50,7 @@ class ApiLocales private constructor(
 
     companion object {
         /** Languages as the client tells them, `en-US` when it tells none; the system's zone and clock. */
-        val DEFAULT = ApiLocales(emptyList(), "en-US", TimeZone.currentSystemDefault(), Clock.System)
+        val DEFAULT = ApiLocales(emptyList(), "en-US", TimeZoneContext.System.currentTimeZone(), Clock.System)
 
         private val TAG = Regex("[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*")
 

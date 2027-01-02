@@ -3,6 +3,7 @@ package br.com.wdc.framework.api.server
 import br.com.wdc.framework.commons.locale.ClientLocale
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
@@ -69,7 +70,7 @@ class ApiLocalesTest {
         val context = ApiContext(null, null, store.withClock(clock), ClientLocale("pt", "Asia/Tokyo"))
 
         assertEquals("pt-BR", context.language)
-        assertEquals(TimeZone.of("Asia/Tokyo"), context.zone)
+        assertEquals(TimeZoneContext.System.get("Asia/Tokyo"), context.zone)
         assertEquals(LocalDate(2026, 12, 26), context.today())
     }
 }
