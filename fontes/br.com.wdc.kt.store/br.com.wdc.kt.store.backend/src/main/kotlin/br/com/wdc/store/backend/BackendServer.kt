@@ -107,19 +107,23 @@ class BackendServer(
         }
 
         /**
-         * Whether [path], as the request wrote it (`/<context>/…`, still encoded), is a file some context of
-         * [deployment] holds, whatever its extension: the static files serve it. A hidden file (a name that starts with
-         * a dot, or one in such a folder) is none, and neither is a path with an encoded slash or an empty segment.
+         * The names of [path], as the request wrote it (`/<context>/…`), each decoded on its own, or none when one
+         * cannot be: the servlet's `pathInfo` throws for an encoded slash or percent sign. A `+` is itself in a path.
+         */
+        private fun segmentsOf(path: String): List<String> = try {
+            path.removePrefix("/").split('/').map { URLDecoder.decode(it.replace("+", "%2B"), Charsets.UTF_8) }
+        } catch (_: IllegalArgumentException) {
+            listOf()
+        }
+
+        /**
+         * Whether [path] (`/<context>/…`, still encoded) is a file some context of [deployment] holds, whatever its
+         * extension: the static files serve it. A path with an encoded slash or an empty segment is none. A hidden file
+         * does not get here (`refuseHiddenFile`).
          */
         internal fun isDeployedFile(deployment: Path, path: String): Boolean {
-            val segments = try {
-                // each segment on its own, and here: the servlet's `pathInfo` throws for an encoded slash or percent
-                // sign (a `+` is itself in a path)
-                path.removePrefix("/").split('/').map { URLDecoder.decode(it.replace("+", "%2B"), Charsets.UTF_8) }
-            } catch (_: IllegalArgumentException) {
-                return false
-            }
-            if (segments.any { it.isEmpty() || it.startsWith(".") || '/' in it || '\\' in it }) return false
+            val segments = segmentsOf(path)
+            if (segments.isEmpty() || segments.any { it.isEmpty() || it == "." || it == ".." || '/' in it || '\\' in it }) return false
             return try {
                 Files.isRegularFile(segments.fold(deployment, Path::resolve))
             } catch (_: InvalidPathException) {
@@ -344,6 +348,18 @@ class BackendServer(
     }
 
     /**
+     * Sends a path inside a deployed context with a name that starts with a dot (`.env`, `.git/settings.json`) to the
+     * context's page, whatever its extension: a hidden file is in the folder by accident, and is not served.
+     */
+    private fun refuseHiddenFile(ctx: Context) {
+        val segments = segmentsOf(ctx.path())
+        val context = segments.firstOrNull() ?: return
+        if (context !in deployedContexts || segments.drop(1).none { it.startsWith(".") }) return
+        ctx.redirect("/$context/index.html")
+        ctx.skipRemainingHandlers()
+    }
+
+    /**
      * Answers a request for a file of a deployed context with its gzipped copy, `<file>.gz`, when the deploy wrote one
      * and the client takes gzip: `Content-Encoding: gzip`, the file's own type, and `Vary: Accept-Encoding`. Anything
      * else is left to the context's static files.
@@ -397,6 +413,9 @@ class BackendServer(
         // the actions, the products' images and the document under each deployed context too, so its pages reach them
         // by a relative address: after the remote host's, whose session id route is under each remote context's /api
         for (context in deployedContexts) businessContext.configureApi(config, "/$context")
+
+        // ahead of all that serves a context's files: the gzipped copies, the static files
+        config.routes.before { ctx -> refuseHiddenFile(ctx) }
 
         // a file a deploy gzipped (`<file>.gz`, beside it) goes as it is to a client that takes gzip; any other is the
         // context's static files'

@@ -18,6 +18,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
@@ -136,16 +137,26 @@ class DeployedFilesTest {
     }
 
     @Test
-    fun aHiddenFile_leftInTheFolder_isNotServed() {
+    fun aHiddenFile_leftInTheFolder_isNotServed_whateverItsExtension() {
         val context = workDir.resolve("deployment").resolve("compose")
-        Files.writeString(context.resolve(".env"), "secret")
-        Files.createDirectories(context.resolve(".git"))
-        Files.writeString(context.resolve(".git/config"), "secret")
-        for (path in listOf("/compose/.env", "/compose/%2Eenv", "/compose/.git/config")) {
-            val answer = get(path)
-            assertEquals(302, answer.statusCode(), path)
-            assertEquals("/compose/index.html", answer.headers().firstValue("Location").orElse(null), path)
+        val hidden = listOf(".env", ".keys.json", ".git/config", ".git/settings.json", ".git/api/data.json", ".git/dispatcher/data.json")
+        for (name in hidden) {
+            val file = context.resolve(name)
+            Files.createDirectories(file.parent)
+            Files.writeString(file, "secret")
         }
+        // and the copy a deploy gzips beside each file, which is answered on its own
+        Files.write(context.resolve(".keys.json.gz"), gzippedWasm)
+        val encoded = listOf("%2Eenv", "%2Ekeys.json", "%2Egit/settings.json")
+        for (path in (hidden + encoded).map { "/compose/$it" }) {
+            for (headers in listOf(emptyArray(), arrayOf("Accept-Encoding", "gzip"))) {
+                val answer = get(path, *headers)
+                assertEquals(302, answer.statusCode(), path)
+                assertEquals("/compose/index.html", answer.headers().firstValue("Location").orElse(null), path)
+            }
+        }
+        // the context's own name encoded opens no other way to it
+        for (name in hidden) assertNotEquals(200, get("/%63ompose/$name").statusCode(), name)
     }
 
     @Test
