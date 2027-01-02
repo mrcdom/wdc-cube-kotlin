@@ -81,8 +81,8 @@ import kotlinx.datetime.LocalTime
  * (`UNIT_PRICE:desc,NAME`), as `FormParam.asSort` reads it.
  *
  * **One file per unit.** Each source file of scopes is a file, with every scope it declares (`CartScope.kt` holds
- * `CartItemScope`); each structure is a file. A file sits at the path of its package, taken from the application's
- * package (`<app>.presenter.restricted.cart` → `presenter/restricted/cart`; a class outside it, at its whole package):
+ * `CartItemScope`), one nested in another among them; each structure is a file. A file sits at the path of its
+ * package, taken from the application's package (`<app>.presenter.restricted.cart` → `presenter/restricted/cart`; a class outside it, at its whole package):
  * - TypeScript: `<root>/presenter/restricted/cart/CartScope.ts`, exporting `CartState` and `CartEmitter` and the same
  *   for each other scope of the unit. Beside it, `CartScope.id.ts` exports each scope's `CLASS_ID` alone (`CartId`)
  *   and imports nothing, for a page that registers a view under it before the view's script, which brings the emitter,
@@ -362,7 +362,7 @@ object GenerateViewContract {
                 val packages = mutableMapOf<String, String>()
                 for (scope in scopes.sortedBy { it.type.qualifiedName }) {
                     val pkg = scope.type.java.packageName
-                    val unit = "$pkg." + (docs.fileOf(scope.type) ?: scope.type.simpleName!!)
+                    val unit = "$pkg." + (docs.fileOf(scope.type) ?: outermost(scope.type.java).simpleName)
                     units.getOrPut(unit) { mutableListOf() } += scope
                     packages[unit] = pkg
                 }
@@ -597,7 +597,16 @@ object GenerateViewContract {
 
     // :: The KDoc, read from the sources
 
-    /** The KDoc of the classes and properties of the sources, by class (`<package>.<Name>`) and by property. */
+    /** The class at the top level of a source that [type] is declared in: [type] itself, when it is nested in none. */
+    private tailrec fun outermost(type: Class<*>): Class<*> {
+        val around = type.enclosingClass ?: return type
+        return outermost(around)
+    }
+
+    /**
+     * The KDoc of the classes and properties of the sources, by class and by property: a class is known by its package
+     * and name, and a nested one by the class at the top level it is in too (`<package>.<Top>.<Name>`), at any depth.
+     */
     class Docs private constructor(
         private val classDocs: Map<String, String>,
         private val propertyDocs: Map<String, String>,
@@ -605,7 +614,6 @@ object GenerateViewContract {
         private val files: Map<String, String>,
         private val offsets: Map<String, Int>,
     ) {
-        // read by the package and the simple name, as the sources are: a nested class is found too
         fun of(type: KClass<*>): String? = classDocs[keyOf(type)]
 
         fun of(type: KClass<*>, property: String): String? = propertyDocs["${keyOf(type)}#$property"]
@@ -613,18 +621,22 @@ object GenerateViewContract {
         /** The KDoc of an enum's constant. */
         fun ofConstant(type: KClass<*>, constant: String): String? = constantDocs["${keyOf(type)}#$constant"]
 
-        private fun keyOf(type: KClass<*>): String = type.java.packageName + "." + type.simpleName
+        private fun keyOf(type: KClass<*>): String {
+            val top = outermost(type.java)
+            val key = type.java.packageName + "." + top.simpleName
+            return if (top == type.java) key else key + "." + type.simpleName
+        }
 
         /** The stem of the source file that declares [type]. */
-        fun fileOf(type: KClass<*>): String? = files[type.qualifiedName]
+        fun fileOf(type: KClass<*>): String? = files[keyOf(type)]
 
         /** Where [type] is declared in its file, to keep the scopes of a unit in source order. */
-        fun offsetOf(type: KClass<*>): Int = offsets[type.qualifiedName] ?: 0
+        fun offsetOf(type: KClass<*>): Int = offsets[keyOf(type)] ?: 0
 
         companion object {
             private val PACKAGE = Regex("""^package\s+([\w.]+)""", RegexOption.MULTILINE)
             private val CLASS = Regex(
-                """(?:/\*\*((?:(?!\*/)[\s\S])*)\*/\s*)?(?:@[\w.]+(?:\([^)]*\))?\s*)*(?:(?:public|internal|private|open|abstract|data|sealed|enum|fun)\s+)*(?:class|interface|object)\s+(\w+)""",
+                """(?:/\*\*((?:(?!\*/)[\s\S])*)\*/\s*)?(?:@[\w.]+(?:\([^)]*\))?\s*)*(?:(?:public|internal|private|protected|final|open|abstract|data|sealed|enum|fun|value|inner|annotation|expect|actual|external)\s+)*(?:class|interface|object)\s+(\w+)""",
             )
             private val PROPERTY = Regex(
                 """/\*\*((?:(?!\*/)[\s\S])*)\*/\s*(?:@[\w.]+(?:\([^)]*\))?\s*)*(?:(?:public|internal|private|protected|open|override|const|lateinit)\s+)*(?:var|val)\s+(\w+)""",
@@ -647,8 +659,13 @@ object GenerateViewContract {
                         val text = source.readText()
                         val pkg = PACKAGE.find(text)?.groupValues?.get(1) ?: continue
                         val stem = source.fileName.toString().removeSuffix(".kt")
+                        // a declaration that starts its line is at the top level; an indented one is nested in the last of them
+                        var top: String? = null
                         val classes = CLASS.findAll(text).map { match ->
-                            val name = "$pkg.${match.groupValues[2]}"
+                            val simple = match.groupValues[2]
+                            val start = match.range.first
+                            if (top == null || start == 0 || text[start - 1] == '\n') top = simple
+                            val name = if (top == simple) "$pkg.$simple" else "$pkg.$top.$simple"
                             files[name] = stem
                             offsets[name] = match.range.first
                             clean(match.groupValues[1])?.let { classDocs[name] = it }
