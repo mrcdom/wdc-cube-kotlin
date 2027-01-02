@@ -9,18 +9,23 @@ The single-page fallback runs before the static files, and told a file from an a
 
 ## Decision
 
-**The fallback leaves alone every path that is a file of a deployed context,** whatever its extension (`BackendServer.isDeployedFile`): it looks for the decoded path under `deployment/`, and the static files serve it.
+**The fallback leaves alone every path that is a file of a deployed context,** whatever its extension (`BackendServer.isDeployedFile`): it looks for the path, decoded a segment at a time, under `deployment/`, and the static files serve it.
 
-The list of extensions stays for one purpose: a missing file of a kind a page loads (a script, a style, an image) is answered 404, not with the page.
+- **A hidden file is none.** A name that starts with a dot, or a file in such a folder (`.env`, `.DS_Store`), is left in a folder by accident, so it goes to the page as before.
+- **Neither is a path with an encoded slash or an empty segment.** It is an address of the client's, and goes to its page.
+- **A file whose type the server does not know is `application/octet-stream`,** not the API's default, JSON. A web manifest is `application/manifest+json`.
+
+The list of extensions stays for one purpose: a missing file with one of them (`.js`, `.css`, `.png` and the others a page's bundle has) is answered 404, not with the page.
 
 ## Consequences
 
-- A client publishes any file, and the server needs no change for it.
+- A client publishes any file but a hidden one, and the server needs no change for it. Whatever a deploy copies into a context's folder is public.
 - A missing file whose extension is not in the list still goes to the page, as an address of the client does.
 - The fallback asks the file system once for each path that reaches its last check, which the files with a listed extension do not.
-- The test is `DeployedFilesTest.aDeployedFile_isServedWhateverItsExtension_andAPathThatIsNoFileGoesToThePage`.
+- The tests are in `DeployedFilesTest`: `aDeployedFile_isServedWhateverItsExtension_andAPathThatIsNoFileGoesToThePage`, `aDeployedFile_hasItsOwnType_andNoneTheServerKnowsIsBytes` and `aHiddenFile_leftInTheFolder_isNotServed`.
 
 ## Alternatives considered
 
 - **More extensions in the list.** The next one left out would fail the same way.
 - **The fallback after the static files.** It is a `before` filter, and runs ahead of them; an error handler for 404 would also see the API's and the remote host's refusals.
+- **The servlet's decoded path (`pathInfo`).** It throws for an address with an encoded slash or percent sign, or an empty segment, which would be a 500.

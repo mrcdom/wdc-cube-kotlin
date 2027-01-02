@@ -39,6 +39,7 @@ import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.lang.reflect.Type
+import java.net.URLDecoder
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
@@ -106,19 +107,27 @@ class BackendServer(
         }
 
         /**
-         * Whether the decoded [path] (`/<context>/…`) is a file some context of [deployment] holds, whatever its
-         * extension: the static files serve it.
+         * Whether [path], as the request wrote it (`/<context>/…`, still encoded), is a file some context of
+         * [deployment] holds, whatever its extension: the static files serve it. A hidden file (a name that starts with
+         * a dot, or one in such a folder) is none, and neither is a path with an encoded slash or an empty segment.
          */
         internal fun isDeployedFile(deployment: Path, path: String): Boolean {
-            val file = try {
-                deployment.resolve(path.trimStart('/')).normalize()
-            } catch (_: InvalidPathException) {
+            val segments = try {
+                // each segment on its own, and here: the servlet's `pathInfo` throws for an encoded slash or percent
+                // sign (a `+` is itself in a path)
+                path.removePrefix("/").split('/').map { URLDecoder.decode(it.replace("+", "%2B"), Charsets.UTF_8) }
+            } catch (_: IllegalArgumentException) {
                 return false
             }
-            return file.startsWith(deployment.normalize()) && Files.isRegularFile(file)
+            if (segments.any { it.isEmpty() || it.startsWith(".") || '/' in it || '\\' in it }) return false
+            return try {
+                Files.isRegularFile(segments.fold(deployment, Path::resolve))
+            } catch (_: InvalidPathException) {
+                false
+            }
         }
 
-        /** The extensions a page's own resources have: a missing one is answered 404, not with the page. */
+        /** The extensions for which a missing file is answered 404, not with the page: those a page's bundle has. */
         private fun isStaticResource(path: String): Boolean {
             return path.endsWith(".js") ||
                     path.endsWith(".mjs") ||
@@ -264,6 +273,7 @@ class BackendServer(
             config.jetty.modifyServletContextHandler { handler ->
                 handler.mimeTypes.addMimeMapping("wasm", "application/wasm")
                 handler.mimeTypes.addMimeMapping("mjs", "application/javascript")
+                handler.mimeTypes.addMimeMapping("webmanifest", "application/manifest+json")
                 handler.addFilter(FilterHolder(BinaryContentTypeFilter()), "/*", EnumSet.of(DispatcherType.REQUEST))
             }
 
@@ -430,9 +440,13 @@ class BackendServer(
                 && !path.startsWith("/__dev/")
                 && path != "/"
                 && !isStaticResource(path)
-                // it runs before the static files: what they hold is theirs to serve, whatever its extension
-                && !isDeployedFile(deployment, ctx.req().pathInfo ?: path)
             ) {
+                // it runs before the static files: what they hold is theirs to serve, whatever its extension
+                if (isDeployedFile(deployment, path)) {
+                    // they leave the response's type, the API's JSON by default, on a file whose type they do not know
+                    ctx.contentType(ctx.req().servletContext.getMimeType(path) ?: "application/octet-stream")
+                    return@before
+                }
                 // Resolve context-aware SPA fallback: /<context>/anything -> /<context>/index.html
                 val secondSlash = path.indexOf('/', 1)
                 if (secondSlash > 0) {

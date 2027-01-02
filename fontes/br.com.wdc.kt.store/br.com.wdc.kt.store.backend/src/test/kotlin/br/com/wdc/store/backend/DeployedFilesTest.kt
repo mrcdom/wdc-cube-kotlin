@@ -91,12 +91,12 @@ class DeployedFilesTest {
     @Test
     fun aDeployedFile_isServedWhateverItsExtension_andAPathThatIsNoFileGoesToThePage() {
         val context = workDir.resolve("deployment").resolve("compose")
-        val deployed = listOf("app.js.LICENSE.txt", "favicon.ico", "photo.webp", "photo.jpeg", "app.webmanifest", "no-extension", "img/a b.avif")
+        val deployed = listOf("app.js.LICENSE.txt", "favicon.ico", "photo.webp", "photo.jpeg", "app.webmanifest", "no-extension", "img/a b.avif", "a+b.txt", "100%.txt")
         for (name in deployed) {
             val file = context.resolve(name)
             Files.createDirectories(file.parent)
             Files.writeString(file, "content of $name")
-            val answer = get("/compose/" + name.replace(" ", "%20"))
+            val answer = get("/compose/" + name.replace("%", "%25").replace(" ", "%20"))
             assertEquals(200, answer.statusCode(), name)
             assertEquals("content of $name", String(answer.body()), name)
         }
@@ -106,8 +106,46 @@ class DeployedFilesTest {
             assertEquals(302, answer.statusCode(), path)
             assertEquals("/compose/index.html", answer.headers().firstValue("Location").orElse(null), path)
         }
+        // nor is a path whose slash, percent sign or dots are encoded, or that has an empty segment, a file's
+        for (path in listOf("/compose/some%2Fplace", "/compose/img%2Fa%20b.avif", "/compose/a%25b", "/compose/a//b",
+            "/compose/%252e%252e/x", "/compose/..%2f..%2fconfig%2fapplication.toml")) {
+            val answer = get(path)
+            assertEquals(302, answer.statusCode(), path)
+            assertEquals("/compose/index.html", answer.headers().firstValue("Location").orElse(null), path)
+        }
+        assertEquals(404, get("/a%2Fb").statusCode(), "outside a context there is no page")
         // a missing file of a page's own kind says so, instead of answering with the page
         assertEquals(404, get("/compose/none.js").statusCode())
+    }
+
+    @Test
+    fun aDeployedFile_hasItsOwnType_andNoneTheServerKnowsIsBytes() {
+        val context = workDir.resolve("deployment").resolve("compose")
+        val types = mapOf(
+            "app.webmanifest" to "application/manifest+json",
+            "notices.txt" to "text/plain",
+            "LICENSE" to "application/octet-stream",
+            "data.unknown" to "application/octet-stream",
+        )
+        for ((name, type) in types) {
+            Files.writeString(context.resolve(name), "content of $name")
+            val answer = get("/compose/$name")
+            assertEquals(200, answer.statusCode(), name)
+            assertEquals(type, answer.headers().firstValue("Content-Type").orElse("").substringBefore(';'), name)
+        }
+    }
+
+    @Test
+    fun aHiddenFile_leftInTheFolder_isNotServed() {
+        val context = workDir.resolve("deployment").resolve("compose")
+        Files.writeString(context.resolve(".env"), "secret")
+        Files.createDirectories(context.resolve(".git"))
+        Files.writeString(context.resolve(".git/config"), "secret")
+        for (path in listOf("/compose/.env", "/compose/%2Eenv", "/compose/.git/config")) {
+            val answer = get(path)
+            assertEquals(302, answer.statusCode(), path)
+            assertEquals("/compose/index.html", answer.headers().firstValue("Location").orElse(null), path)
+        }
     }
 
     @Test

@@ -29,5 +29,5 @@ A page registers a view that comes on demand under it: `bridge.register(CartId, 
 ## Alternatives considered
 
 - **One file with every id.** It would have to tell scopes of one name apart, and every new screen would change it.
-- **One object that holds the ids.** A bundler keeps the whole object for one id.
+- **One object that holds the ids.** Whether a page carries only those it names would depend on its bundler and on minification.
 - **The emitter reading the constant.** One more import in each unit, for a value that is generated in both places.

@@ -90,6 +90,8 @@ A function component binds itself the same way: `const { scope, send } = bridge.
 A page with many screens can bring each module's views in a script of their own. Register a `React.lazy` component inside a `Suspense`, under the scope's id alone: `CartScope.id.ts`, beside the emitter's file, imports nothing, so the emitter comes with the view ([ADR 0205](../../../../docs/adr/0205-the-contract-gives-each-scopes-id-apart-from-its-emitter.md)).
 
 ```tsx
+import React from 'react'
+import bridge, { type ViewProps } from 'wdc-cube-kotlin-remote-bridge-react'
 import { CartId } from './generated/contract/presenter/restricted/cart/CartScope.id'
 
 const Cart = React.lazy(async () => ({ default: (await import('./views/cart')).CartView }))
