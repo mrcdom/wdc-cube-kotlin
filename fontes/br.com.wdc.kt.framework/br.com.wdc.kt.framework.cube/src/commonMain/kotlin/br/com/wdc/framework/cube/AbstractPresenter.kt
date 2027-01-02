@@ -4,6 +4,9 @@ import br.com.wdc.framework.commons.log.Log
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.properties.PropertyDelegateProvider
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KMutableProperty0
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -15,7 +18,8 @@ import kotlinx.coroutines.CancellationException
  * from the form data a remote view sends ([FormParam]). The presenter binds each once, in its constructor
  * (`scope.onBuy.bind { onBuy() }`, the member extensions below), and its guard runs the body. The guard catches whatever the body did not handle and hands it to [onActionFailure] (by default
  * [CubeApplication.alertUnexpectedError]); at the end, failing or not, the application republishes the address
- * ([CubeApplication.updateHistory]), since the action may have changed what the presenters publish. Expected failures
+ * ([CubeApplication.updateHistory]), since the action may have changed what the presenters publish; inside a navigation,
+ * the navigation does when it ends. Expected failures
  * (an invalid item, an offline database) stay in the body, which turns them into messages of its own. The actions of
  * an application run one at a time ([CubeApplication.runAction]), even when one of them waits on I/O.
  * An event of a scope inside the presenter's (a segment, a row) is bound the same way: `row.onRemove.bind { … }`. A
@@ -32,8 +36,9 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
 ) : PresenterBase {
 
     init {
-        // the scope belongs to the presenter's application: while a navigation runs, its changes go to its journal
-        scope.attachTo(app)
+        // the scope belongs to the presenter's application: while a navigation runs, its changes go to its journal;
+        // and to this presenter, under whose guard what the user types in it runs
+        scope.attachTo(app, this)
     }
 
     private val log by lazy { Log.getLogger(this::class.simpleName ?: "Presenter") }
@@ -50,8 +55,8 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
     // :: Children
 
     /**
-     * The children alive ([ChildPresenter]), in the order they were made: made with the first child, so a presenter
-     * with none pays for no list, no lock and no copy. Read and changed holding [childLock].
+     * The children alive ([ChildPresenter]), in the order they were made: made with the first child and let go
+     * with the last, so a presenter with none pays for no list, no lock and no copy. Read and changed holding [childLock].
      */
     @Volatile
     private var childList: MutableList<ChildPresenter<*, *, *>>? = null
@@ -86,7 +91,12 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
         if (childList == null) emptyList() else withChildLock { childList.orEmpty().toList() }
 
     private fun forget(child: ChildPresenter<*, *, *>) {
-        withChildLock { childList?.remove(child) }
+        withChildLock {
+            val list = childList ?: return
+            list.remove(child)
+            // as before the first one: a failed navigation that made it leaves nothing behind
+            if (list.isEmpty()) childList = null
+        }
     }
 
     /**
@@ -160,6 +170,24 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
     /** Nothing to let go of by default; a presenter that listens to something stops listening here. */
     override fun release() {}
 
+    // :: The presenter's own state
+
+    /**
+     * What this presenter keeps for itself and no view reads (the tabs it holds, the record as the server answered it,
+     * who it tells of a change), in a property of its own, starting at [initial]:
+     *
+     * ```kotlin
+     * private var row: CustomerRow? by state(null)
+     * private var tabs: Map<Tab, TabPresenter> by state(emptyMap())
+     * ```
+     *
+     * A navigation that fails takes it back, as it does a field of the scope, where a plain `var` would keep what the
+     * navigation left. It is no part of the scope: it goes to no client, a change to it draws nothing, and it may hold
+     * anything. Its name, the property's, is for the messages.
+     */
+    protected fun <T> state(initial: T): PropertyDelegateProvider<AbstractPresenter<*, *>, ReadWriteProperty<Any?, T>> =
+        PropertyDelegateProvider { _, property -> scope.state(property.name, initial) }
+
     // :: Actions
 
     protected fun action(fn: suspend () -> Unit): Action = Action { guard { fn() } }
@@ -201,6 +229,30 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
         bindBody(body)
         unbindOnRelease { unbindBody(body) }
     }
+
+    /**
+     * What the presenter does when the user changes [property], a form field of this scope ([Scope.field],
+     * [Scope.liveField]), once: `scope.onInput(scope::postalCode) { onPostalCode(it) }`. It runs guarded, as an
+     * event's body, and only when the value changed. A field the presenter has nothing to do with needs none: it holds
+     * what the user typed, for the presenter to read when it needs it (a save). A released presenter lets go of the
+     * reactions it bound on its own scope, as of its events.
+     *
+     * @throws IllegalArgumentException if [property] is no form field of this scope
+     * @throws IllegalStateException if one is bound already
+     */
+    protected fun <T> Scope.onInput(property: KMutableProperty0<T>, fn: suspend (T) -> Unit) {
+        val body: suspend (T) -> Unit = { guard { fn(it) } }
+        val unbind = bindInput(property, body)
+        if (this === scope) unbinders += unbind
+    }
+
+    /**
+     * The checks of the form this presenter's scope holds, run as one ([FormChecks]): made once, in a field, with each
+     * field's checks. They run after each input of a checked field, guarded as the field's reaction; a released
+     * presenter lets go of them.
+     */
+    protected fun formChecks(): FormChecks =
+        FormChecks(scope, guard = { guard(it) }, onRelease = { unbinders += it })
 
     /**
      * Binds the event to [fn] with no guard: it runs outside the turn of the actions and does not republish the
@@ -245,7 +297,7 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
         } catch (e: Exception) {
             onActionFailure(e)
         } finally {
-            app.updateHistory()
+            app.actionEnded()
         }
     }
 }

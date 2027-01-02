@@ -12,6 +12,7 @@ import InfoIcon from '@mui/icons-material/Info'
 import WarningIcon from '@mui/icons-material/Warning'
 import { BaseViewClass } from 'wdc-cube-kotlin-remote-bridge-react'
 import { AlertEmitter, ConfirmEmitter } from '@root/generated/contract/br/com/wdc/framework/cube/Dialogs'
+import { AlertSeverity } from '@root/generated/contract/br/com/wdc/framework/cube/AlertSeverity'
 import { Colors, toPx } from '@root/theme'
 import { StoreTokens } from '@root/tokens'
 import { messages, translate } from '@root/i18n'
@@ -66,10 +67,7 @@ export class ConfirmView extends BaseViewClass<ConfirmEmitter> {
 
 // :: Alert
 
-/** The framework's `AlertSeverity`, by its name. */
-export type AlertSeverity = 'INFO' | 'SUCCESS' | 'WARNING' | 'ERROR'
-
-/** How each severity reads: its icon, its colour (a design token, or the theme's for a warning) and its own title. */
+/** How each severity reads: its icon, its color (a design token, or the theme's for a warning) and its own title. */
 const SEVERITIES: Record<AlertSeverity, { Icon: typeof InfoIcon; color: string; title: MessageKey }> = {
   INFO: { Icon: InfoIcon, color: Colors.Primary, title: 'dialog.alertTitleInfo' },
   SUCCESS: { Icon: CheckCircleIcon, color: Colors.SuccessColor, title: 'dialog.alertTitleSuccess' },
@@ -77,12 +75,12 @@ const SEVERITIES: Record<AlertSeverity, { Icon: typeof InfoIcon; color: string; 
   ERROR: { Icon: ErrorIcon, color: Colors.Error, title: 'dialog.alertTitleError' },
 }
 
-/** A notice over the screen, with its severity's icon and colour, closed by "OK" or any other way. */
+/** A notice over the screen, with its severity's icon and color, closed by "OK" or any other way. */
 export class AlertView extends BaseViewClass<AlertEmitter> {
   override render() {
     const { scope } = this
-    // the contract types the severity as a string: a name this view does not know reads as INFO
-    const severity = SEVERITIES[(scope.severity ?? 'INFO') as AlertSeverity] ?? SEVERITIES.INFO
+    // a severity this client does not know reads as information
+    const severity = SEVERITIES[scope.severity ?? AlertSeverity.INFO] ?? SEVERITIES.INFO
     const { Icon } = severity
     return (
       <Dialog
@@ -92,7 +90,10 @@ export class AlertView extends BaseViewClass<AlertEmitter> {
         aria-describedby={MESSAGE_ID}
         slotProps={{
           paper: {
-            role: scope.severity === 'ERROR' || scope.severity === 'WARNING' ? 'alertdialog' : 'dialog',
+            role:
+              scope.severity === AlertSeverity.ERROR || scope.severity === AlertSeverity.WARNING
+                ? 'alertdialog'
+                : 'dialog',
             'aria-modal': true,
             sx: paperSx,
           },

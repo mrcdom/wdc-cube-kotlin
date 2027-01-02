@@ -1,0 +1,96 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, js, wasmJs]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <io.github.mrcdom.wdc.kt:framework-cube-test>
+final class <#A: kotlin/Any> br.com.wdc.framework.cube.test/TestViews { // br.com.wdc.framework.cube.test/TestViews|null[0]
+    constructor <init>() // br.com.wdc.framework.cube.test/TestViews.<init>|<init>(){}[0]
+
+    final fun <#A1: #A> viewOf(br.com.wdc.framework.cube/Scope?, kotlin.reflect/KClass<#A1>): #A1 // br.com.wdc.framework.cube.test/TestViews.viewOf|viewOf(br.com.wdc.framework.cube.Scope?;kotlin.reflect.KClass<0:0>){0§<1:0>}[0]
+    final fun <#A1: br.com.wdc.framework.cube/Scope> register(kotlin.reflect/KClass<#A1>, kotlin/Function1<#A1, #A>): br.com.wdc.framework.cube.test/TestViews<#A> // br.com.wdc.framework.cube.test/TestViews.register|register(kotlin.reflect.KClass<0:0>;kotlin.Function1<0:0,1:0>){0§<br.com.wdc.framework.cube.Scope>}[0]
+    final fun viewOf(br.com.wdc.framework.cube/Scope?): #A? // br.com.wdc.framework.cube.test/TestViews.viewOf|viewOf(br.com.wdc.framework.cube.Scope?){}[0]
+}
+
+final class br.com.wdc.framework.cube.test/TestHistory { // br.com.wdc.framework.cube.test/TestHistory|null[0]
+    final val changes // br.com.wdc.framework.cube.test/TestHistory.changes|{}changes[0]
+        final fun <get-changes>(): kotlin.collections/List<br.com.wdc.framework.cube.test/TestHistory.Change> // br.com.wdc.framework.cube.test/TestHistory.changes.<get-changes>|<get-changes>(){}[0]
+    final val current // br.com.wdc.framework.cube.test/TestHistory.current|{}current[0]
+        final fun <get-current>(): kotlin/String? // br.com.wdc.framework.cube.test/TestHistory.current.<get-current>|<get-current>(){}[0]
+    final val currentIndex // br.com.wdc.framework.cube.test/TestHistory.currentIndex|{}currentIndex[0]
+        final fun <get-currentIndex>(): kotlin/Int // br.com.wdc.framework.cube.test/TestHistory.currentIndex.<get-currentIndex>|<get-currentIndex>(){}[0]
+    final val entries // br.com.wdc.framework.cube.test/TestHistory.entries|{}entries[0]
+        final fun <get-entries>(): kotlin.collections/List<kotlin/String> // br.com.wdc.framework.cube.test/TestHistory.entries.<get-entries>|<get-entries>(){}[0]
+
+    final fun clearChanges() // br.com.wdc.framework.cube.test/TestHistory.clearChanges|clearChanges(){}[0]
+
+    final enum class Step : kotlin/Enum<br.com.wdc.framework.cube.test/TestHistory.Step> { // br.com.wdc.framework.cube.test/TestHistory.Step|null[0]
+        enum entry BACK // br.com.wdc.framework.cube.test/TestHistory.Step.BACK|null[0]
+        enum entry PUSH // br.com.wdc.framework.cube.test/TestHistory.Step.PUSH|null[0]
+        enum entry REPLACE // br.com.wdc.framework.cube.test/TestHistory.Step.REPLACE|null[0]
+
+        final val entries // br.com.wdc.framework.cube.test/TestHistory.Step.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<br.com.wdc.framework.cube.test/TestHistory.Step> // br.com.wdc.framework.cube.test/TestHistory.Step.entries.<get-entries>|<get-entries>#static(){}[0]
+
+        final fun valueOf(kotlin/String): br.com.wdc.framework.cube.test/TestHistory.Step // br.com.wdc.framework.cube.test/TestHistory.Step.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<br.com.wdc.framework.cube.test/TestHistory.Step> // br.com.wdc.framework.cube.test/TestHistory.Step.values|values#static(){}[0]
+    }
+
+    final class Change { // br.com.wdc.framework.cube.test/TestHistory.Change|null[0]
+        constructor <init>(br.com.wdc.framework.cube.test/TestHistory.Step, kotlin/String) // br.com.wdc.framework.cube.test/TestHistory.Change.<init>|<init>(br.com.wdc.framework.cube.test.TestHistory.Step;kotlin.String){}[0]
+
+        final val address // br.com.wdc.framework.cube.test/TestHistory.Change.address|{}address[0]
+            final fun <get-address>(): kotlin/String // br.com.wdc.framework.cube.test/TestHistory.Change.address.<get-address>|<get-address>(){}[0]
+        final val step // br.com.wdc.framework.cube.test/TestHistory.Change.step|{}step[0]
+            final fun <get-step>(): br.com.wdc.framework.cube.test/TestHistory.Step // br.com.wdc.framework.cube.test/TestHistory.Change.step.<get-step>|<get-step>(){}[0]
+
+        final fun component1(): br.com.wdc.framework.cube.test/TestHistory.Step // br.com.wdc.framework.cube.test/TestHistory.Change.component1|component1(){}[0]
+        final fun component2(): kotlin/String // br.com.wdc.framework.cube.test/TestHistory.Change.component2|component2(){}[0]
+        final fun copy(br.com.wdc.framework.cube.test/TestHistory.Step = ..., kotlin/String = ...): br.com.wdc.framework.cube.test/TestHistory.Change // br.com.wdc.framework.cube.test/TestHistory.Change.copy|copy(br.com.wdc.framework.cube.test.TestHistory.Step;kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // br.com.wdc.framework.cube.test/TestHistory.Change.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // br.com.wdc.framework.cube.test/TestHistory.Change.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // br.com.wdc.framework.cube.test/TestHistory.Change.toString|toString(){}[0]
+    }
+}
+
+final class br.com.wdc.framework.cube.test/TestHost : br.com.wdc.framework.cube/ClientHost { // br.com.wdc.framework.cube.test/TestHost|null[0]
+    constructor <init>(br.com.wdc.framework.cube/CubeApplication, br.com.wdc.framework.commons.storage/ClientStorage = ..., br.com.wdc.framework.commons.storage/ClientStorage = ..., kotlin/Function1<kotlin/String, kotlin/String> = ...) // br.com.wdc.framework.cube.test/TestHost.<init>|<init>(br.com.wdc.framework.cube.CubeApplication;br.com.wdc.framework.commons.storage.ClientStorage;br.com.wdc.framework.commons.storage.ClientStorage;kotlin.Function1<kotlin.String,kotlin.String>){}[0]
+
+    final val heldCount // br.com.wdc.framework.cube.test/TestHost.heldCount|{}heldCount[0]
+        final fun <get-heldCount>(): kotlin/Int // br.com.wdc.framework.cube.test/TestHost.heldCount.<get-heldCount>|<get-heldCount>(){}[0]
+
+    final fun clientAddress(): kotlin/String? // br.com.wdc.framework.cube.test/TestHost.clientAddress|clientAddress(){}[0]
+    final fun decipherClientValue(kotlin/String): kotlin/String // br.com.wdc.framework.cube.test/TestHost.decipherClientValue|decipherClientValue(kotlin.String){}[0]
+    final fun deliveriesSettled() // br.com.wdc.framework.cube.test/TestHost.deliveriesSettled|deliveriesSettled(){}[0]
+    final fun history(): br.com.wdc.framework.cube.test/TestHistory // br.com.wdc.framework.cube.test/TestHost.history|history(){}[0]
+    final fun hold() // br.com.wdc.framework.cube.test/TestHost.hold|hold(){}[0]
+    final fun persistentStore(): br.com.wdc.framework.commons.storage/ClientStorage // br.com.wdc.framework.cube.test/TestHost.persistentStore|persistentStore(){}[0]
+    final fun requestClientFile(br.com.wdc.framework.cube/ChosenFile, kotlin/Long, kotlin/Boolean): kotlin.coroutines/SuspendFunction0<kotlin/ByteArray> // br.com.wdc.framework.cube.test/TestHost.requestClientFile|requestClientFile(br.com.wdc.framework.cube.ChosenFile;kotlin.Long;kotlin.Boolean){}[0]
+    final fun sessionStore(): br.com.wdc.framework.commons.storage/ClientStorage // br.com.wdc.framework.cube.test/TestHost.sessionStore|sessionStore(){}[0]
+    final fun startOffTurn(kotlin.coroutines/SuspendFunction0<kotlin/Unit>) // br.com.wdc.framework.cube.test/TestHost.startOffTurn|startOffTurn(kotlin.coroutines.SuspendFunction0<kotlin.Unit>){}[0]
+    final fun turnGivenBack() // br.com.wdc.framework.cube.test/TestHost.turnGivenBack|turnGivenBack(){}[0]
+    final fun turnTaken() // br.com.wdc.framework.cube.test/TestHost.turnTaken|turnTaken(){}[0]
+    final fun updateHistory() // br.com.wdc.framework.cube.test/TestHost.updateHistory|updateHistory(){}[0]
+    final fun withClientAddress(kotlin/String?): br.com.wdc.framework.cube.test/TestHost // br.com.wdc.framework.cube.test/TestHost.withClientAddress|withClientAddress(kotlin.String?){}[0]
+    final suspend fun back(): kotlin/Boolean // br.com.wdc.framework.cube.test/TestHost.back|back(){}[0]
+    final suspend fun runAllHeld() // br.com.wdc.framework.cube.test/TestHost.runAllHeld|runAllHeld(){}[0]
+    final suspend fun runHeld(kotlin/Int) // br.com.wdc.framework.cube.test/TestHost.runHeld|runHeld(kotlin.Int){}[0]
+    final suspend fun runHeldOffTurn(kotlin/Int) // br.com.wdc.framework.cube.test/TestHost.runHeldOffTurn|runHeldOffTurn(kotlin.Int){}[0]
+    final suspend fun startAt(kotlin/String): kotlin/Boolean // br.com.wdc.framework.cube.test/TestHost.startAt|startAt(kotlin.String){}[0]
+
+    final object Companion { // br.com.wdc.framework.cube.test/TestHost.Companion|null[0]
+        final val LOCALE // br.com.wdc.framework.cube.test/TestHost.Companion.LOCALE|{}LOCALE[0]
+            final fun <get-LOCALE>(): br.com.wdc.framework.commons.locale/ClientLocale // br.com.wdc.framework.cube.test/TestHost.Companion.LOCALE.<get-LOCALE>|<get-LOCALE>(){}[0]
+        final val NOW // br.com.wdc.framework.cube.test/TestHost.Companion.NOW|{}NOW[0]
+            final fun <get-NOW>(): kotlin.time/Instant // br.com.wdc.framework.cube.test/TestHost.Companion.NOW.<get-NOW>|<get-NOW>(){}[0]
+    }
+}
+
+final object br.com.wdc.framework.cube.test/TestDialogs { // br.com.wdc.framework.cube.test/TestDialogs|null[0]
+    final fun alert(br.com.wdc.framework.cube/Dialogs<*>): br.com.wdc.framework.cube/AlertScope<*> // br.com.wdc.framework.cube.test/TestDialogs.alert|alert(br.com.wdc.framework.cube.Dialogs<*>){}[0]
+    final fun confirm(br.com.wdc.framework.cube/Dialogs<*>): br.com.wdc.framework.cube/ConfirmScope<*> // br.com.wdc.framework.cube.test/TestDialogs.confirm|confirm(br.com.wdc.framework.cube.Dialogs<*>){}[0]
+    final suspend fun answer(br.com.wdc.framework.cube/Dialogs<*>, kotlin/Boolean) // br.com.wdc.framework.cube.test/TestDialogs.answer|answer(br.com.wdc.framework.cube.Dialogs<*>;kotlin.Boolean){}[0]
+    final suspend fun closeAlert(br.com.wdc.framework.cube/Dialogs<*>): br.com.wdc.framework.cube/AlertScope<*> // br.com.wdc.framework.cube.test/TestDialogs.closeAlert|closeAlert(br.com.wdc.framework.cube.Dialogs<*>){}[0]
+}

@@ -1,7 +1,7 @@
 # 0088. A 405 says the methods the path has
 
 - **Date:** 2026-12-23
-- **Status:** Accepted; amends [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-says-which.md)
+- **Status:** Accepted; amends [0079](0079-every-failure-of-the-api-has-a-code-and-the-document-says-which.md); amended by [0174](0174-the-framework-serves-the-actions-and-no-rest-toolkit.md): `ApiDispatcher` answers the 405 with `Allow`, and `RestApi` is gone
 
 ## Context
 

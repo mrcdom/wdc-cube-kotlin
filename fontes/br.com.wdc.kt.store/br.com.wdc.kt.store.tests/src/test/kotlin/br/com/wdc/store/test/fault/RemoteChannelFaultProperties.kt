@@ -1,5 +1,7 @@
 package br.com.wdc.store.test.fault
 
+import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor
+import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.product.ProductCriteria
@@ -62,12 +64,16 @@ class RemoteChannelFaultProperties {
         private lateinit var host: Javalin
         private val errors = HostErrorLog()
 
+        /** The registry's background work, while the host serves. */
+        private val SCHEDULER = ThreadScheduledExecutor.ofVirtualThreads("test-registry")
+        private val registryWork = Defer()
+
         @JvmStatic
         @BeforeAll
         fun startHost() {
             host = Javalin.create { config -> DispatcherController.configure(config, REMOTE_APPS) }.start("127.0.0.1", 0)
             // as in the backend: what changes outside a request (a load off the turn) is pushed
-            REMOTE_APPS.startFlushing()
+            REMOTE_APPS.init(SCHEDULER, registryWork)
             errors.start()
         }
 
@@ -76,7 +82,7 @@ class RemoteChannelFaultProperties {
         fun stopHost() {
             StoreConfig.Internals.setAuthRequestsPerMinute(limitBefore)
             errors.stop()
-            REMOTE_APPS.stopFlushing()
+            registryWork.run()
             host.stop()
         }
     }
@@ -148,7 +154,7 @@ class RemoteChannelFaultProperties {
                 Arb.boolean(),
             ) { drops, quantity, lateMillis, sawAnswers ->
                 errors.take()
-                val productId = ProductRepository.BEAN.get().fetch(ProductCriteria(), limit = 1).first().id
+                val productId = ProductRepository.BEAN.get().fetch(ProductCriteria(), 0, 1).first().id
                 val purchasesBefore = PurchaseRepository.BEAN.get().fetch(PurchaseCriteria()).mapNotNull { it.id }.toSet()
                 val story = ArrayList<String>()
 

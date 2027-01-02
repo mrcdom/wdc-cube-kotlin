@@ -1,6 +1,7 @@
 package br.com.wdc.store.test.mock
 
 import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.server.ApiRegistry
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
@@ -8,9 +9,10 @@ import br.com.wdc.framework.cube.AlertScope
 import br.com.wdc.framework.cube.ConfirmScope
 import br.com.wdc.framework.cube.CubePresenter
 import br.com.wdc.framework.cube.Scope
+import br.com.wdc.framework.cube.test.TestDialogs
+import br.com.wdc.framework.cube.test.TestHost
+import br.com.wdc.framework.cube.test.TestViews
 import br.com.wdc.store.api.impl.StoreApiImpls
-import br.com.wdc.store.api.impl.StoreCaller
-import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.RootScope
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
@@ -34,37 +36,50 @@ import br.com.wdc.store.test.mock.viewimpl.ReceiptViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.mock.viewimpl.RootViewMock
 import java.util.Base64
-import java.util.Collections
-import java.util.WeakHashMap
 import kotlin.reflect.KClass
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 /**
- * [sessionStore] is the tab's storage and [persistentStore] the one kept across runs: a page reload is a new application on the
- * same storages.
+ * The store with no view and no server: its client is a [TestHost] (the calls off the turn, the history, the storages,
+ * a fixed clock and locale), and each scope is drawn by a view mock, made the first time a test asks for it.
+ * [sessionStore] is the tab's storage and [persistentStore] the one kept across runs: a page reload is a new
+ * application on the same storages. With [signsItsAddresses] it stands for a web client that signs its addresses, which
+ * reads the user's key for that after each sign-in.
  */
 class StoreApplicationMock(
-    private val sessionStore: ClientStorage = InMemoryClientStorage(),
-    private val persistentStore: ClientStorage = InMemoryClientStorage(),
+    sessionStore: ClientStorage = InMemoryClientStorage(),
+    persistentStore: ClientStorage = InMemoryClientStorage(),
+    override val signsItsAddresses: Boolean = false,
 ) : StoreApplication() {
 
-    /** The test views — a rendering technology of their own: which view draws each scope class. */
-    private val catalog: Map<KClass<out Scope>, (Scope) -> AbstractViewMock<*>> = mapOf(
-        RootScope::class to { RootViewMock(this, it as RootScope) },
-        LoginScope::class to { LoginViewMock(this, it as LoginScope) },
-        HomeScope::class to { RestrictedViewMock(this, it as HomeScope) },
-        CartScope::class to { CartViewMock(this, it as CartScope) },
-        CartItemScope::class to { CartItemViewMock(this, it as CartItemScope) },
-        ProductScope::class to { ProductViewMock(this, it as ProductScope) },
-        ReceiptScope::class to { ReceiptViewMock(this, it as ReceiptScope) },
-        ProductsPanelScope::class to { ProductsPanelViewMock(this, it as ProductsPanelScope) },
-        PurchasesPanelScope::class to { PurchasesPanelViewMock(this, it as PurchasesPanelScope) },
-        ConfirmScope::class to { ConfirmViewMock(this, it as ConfirmScope<*>) },
-        AlertScope::class to { AlertViewMock(this, it as AlertScope<*>) },
-    )
+    /**
+     * The client: what is held, the history, the storages. A remote view's cipher stands in as plain Base64: the tests
+     * check who deciphers, not the cipher.
+     */
+    val host = TestHost(this, sessionStore, persistentStore) { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }
+
+    init {
+        useHost(host)
+    }
+
+    /**
+     * The test views — a rendering technology of their own: which view draws each scope class. From the time a view
+     * is made, a change in its scope counts as a repaint of it ([AbstractViewMock.updates]).
+     */
+    private val views = TestViews<AbstractViewMock<*>>()
+        .mock(RootScope::class) { RootViewMock(this, it) }
+        .mock(LoginScope::class) { LoginViewMock(this, it) }
+        .mock(HomeScope::class) { RestrictedViewMock(this, it) }
+        .mock(CartScope::class) { CartViewMock(this, it) }
+        .mock(CartItemScope::class) { CartItemViewMock(this, it) }
+        .mock(ProductScope::class) { ProductViewMock(this, it) }
+        .mock(ReceiptScope::class) { ReceiptViewMock(this, it) }
+        .mock(ProductsPanelScope::class) { ProductsPanelViewMock(this, it) }
+        .mock(PurchasesPanelScope::class) { PurchasesPanelViewMock(this, it) }
+        .mock(ConfirmScope::class) { ConfirmViewMock(this, it) }
+        .mock(AlertScope::class) { AlertViewMock(this, it) }
+
+    private fun <S : Scope> TestViews<AbstractViewMock<*>>.mock(type: KClass<S>, make: (S) -> AbstractViewMock<*>) =
+        register(type) { scope -> make(scope).also { scope.setUpdater(it.updater) } }
 
     /** The live presenter whose scope is [scope], or `null`. */
     fun presenterOf(scope: Scope): CubePresenter? {
@@ -73,69 +88,52 @@ class StoreApplicationMock(
         return found
     }
 
-    /** The views made so far; weak on the scope, so a scope that went away takes its view with it. */
-    private val views: MutableMap<Scope, AbstractViewMock<*>> = Collections.synchronizedMap(WeakHashMap())
-
-    /**
-     * The view that draws [scope], made the first time a test asks for it: from then on, a change in the scope counts
-     * as a repaint of it ([AbstractViewMock.updates]).
-     */
-    fun viewOf(scope: Scope): AbstractViewMock<*> = views.getOrPut(scope) {
-        val factory = catalog[scope::class]
-            ?: throw IllegalStateException("No view mock for ${scope::class.simpleName}")
-        factory(scope).also { scope.setUpdater(it.updater) }
-    }
+    /** The view that draws [scope], made the first time a test asks for it. */
+    fun viewOf(scope: Scope): AbstractViewMock<*> = views.viewOf(scope)!!
 
     /** The question on screen ([dialogs]); fails when there is none. */
-    val question: ConfirmScope<*>
-        get() = rootScope.dialog as? ConfirmScope<*> ?: throw IllegalStateException("No question on screen: ${rootScope.dialog}")
+    val question: ConfirmScope<*> get() = TestDialogs.confirm(dialogs)
 
     /** The alert on screen ([dialogs]); fails when there is none. */
-    val alert: AlertScope<*>
-        get() = rootScope.dialog as? AlertScope<*> ?: throw IllegalStateException("No alert on screen: ${rootScope.dialog}")
+    val alert: AlertScope<*> get() = TestDialogs.alert(dialogs)
 
     /** Answers the question on screen, as the user would. */
-    suspend fun answer(yes: Boolean) = if (yes) question.onYes() else question.onNo()
+    suspend fun answer(yes: Boolean) = TestDialogs.answer(dialogs, yes)
 
     /** Closes the alert on screen, as the user would, and gives what it said. */
-    suspend fun closeAlert(): AlertScope<*> = alert.also { it.onClose() }
-
-    /** A remote view's cipher stands in as plain Base64: the tests check who deciphers, not the cipher. */
-    override fun decipherClientValue(text: String): String = String(Base64.getDecoder().decode(text), Charsets.UTF_8)
-
-    override fun clientSessionStore(): ClientStorage = sessionStore
-
-    override fun clientPersistentStore(): ClientStorage = persistentStore
+    suspend fun closeAlert(): AlertScope<*> = TestDialogs.closeAlert(dialogs)
 
     /**
-     * The server's actions, run here for the user the session's access token names, as a remote view runs them;
-     * through their codecs, as a client's would go: what an action answers is what crosses the network. A token
-     * refused as expired is renewed once by the runner, as by the app's ([runnerFor]).
+     * The server's actions, run here for the user the session's access token names, as a remote view runs them
+     * ([StoreApiImpls.actions]), once the test's environment started the server's registry. A token refused as expired
+     * is renewed once by the runner, as by the app's ([runnerFor]).
      */
-    override var actions: ActionRunner = runnerFor { token ->
-        StoreCaller.of(token?.let { AuthenticationService.BEAN.getOrNull()?.resolveToken(it) })
-    }
+    public override var runner: ActionRunner = StoreApiImpls.actions(
+        session = { session },
+        // the client's address and locale the host stands for, as a remote view passes its client's, and the
+        // application's clock: an action's "now" is the presentation's, the test host's fixed moment
+        clientAddress = { clientAddress },
+        locale = { clientLocale },
+        clock = { clock },
+    )
 
     /**
-     * A runner like this app's, over this session, whose caller [caller] makes from the token: a test that refuses a
-     * token makes its own.
+     * A runner like this app's, over this session, whose caller [registry]'s authenticator tells from the token, through
+     * the actions' codecs, as a client's would go: a test that refuses a token gives a registry of its own
+     * ([StoreApiImpls.registry]).
      */
-    fun runnerFor(caller: (token: String?) -> StoreCaller?): ActionRunner =
-        LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true, session = { session }, caller = caller)
+    fun runnerFor(registry: ApiRegistry): ActionRunner =
+        LocalActionRunner(
+            registry.invoker(),
+            throughCodecs = true,
+            session = { session },
+            // the client's address and locale the host stands for, as a remote view passes its client's, and the
+            // application's clock: an action's "now" is the presentation's, the test host's fixed moment
+            clientAddress = { clientAddress },
+            locale = { clientLocale },
+            clock = { clock },
+        )
 
     /** The tests start from the root scope; every other view is asked for from the scope that holds it. */
     fun getRootView(): RootViewMock? = viewOf(rootScope) as? RootViewMock
-
-    override fun updateHistory() {
-        // NOOP
-    }
-
-    /**
-     * A load off the turn runs at once, here: the server's actions run in-process and never really suspend, so the
-     * call is done before [startOffTurn] returns, and its answer is applied as soon as the action or navigation that
-     * started it gives up the turn — a test sees the data when the navigation returns.
-     */
-    override fun startOffTurn(call: suspend () -> Unit) {
-        CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) { call() }
-    }
 }

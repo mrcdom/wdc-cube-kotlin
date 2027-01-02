@@ -1,7 +1,7 @@
 # 0095. The Store takes the better form
 
 - **Date:** 2026-12-23
-- **Status:** Accepted; amends [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md); amends [0076](0076-ui-texts-are-grouped-by-screen-and-their-arguments-are-typed.md), [0081](0081-the-stores-screens-and-schema-take-clearer-names.md); the sign-in's slot point is amended by [0108](0108-a-presenters-slot-is-required.md)
+- **Status:** Accepted; amends [0031](0031-sign-in-attempts-are-counted-before-they-are-judged.md); amends [0076](0076-ui-texts-are-grouped-by-screen-and-their-arguments-are-typed.md), [0081](0081-the-stores-screens-and-schema-take-clearer-names.md); the sign-in's slot point is amended by [0108](0108-a-presenters-slot-is-required.md); amended by [0169](0169-small-forms-settled-by-the-review-of-the-deviations.md): `UnauthenticatedException` is gone, and an expired session is the API's `api.SESSION_EXPIRED`
 
 ## Context
 

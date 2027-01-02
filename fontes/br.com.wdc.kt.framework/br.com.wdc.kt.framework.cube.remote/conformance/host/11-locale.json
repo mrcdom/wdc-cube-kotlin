@@ -2,7 +2,7 @@
   "description": "The client's language and time zone: the first message after the handshake tells them (\"locale\"), and the application has them from then on — event 3 of the root scope copies them into its field locale, \"<language> <timeZone>\". A later message tells them again only when they change; one value told alone changes that one and keeps the other.",
   "steps": [
     {
-      "send": { "requestId": -1, "clientKey": "$clientKey", "protocol": 2 },
+      "send": { "requestId": -1, "clientKey": "$clientKey", "appId": "$appId", "protocol": 3 },
       "expect": { "scopes": "$absent" }
     },
     {

@@ -10,7 +10,15 @@ import type { ChannelCrypto } from '../src/ChannelCrypto.js'
 import type { ClientStorage } from '../src/ClientStorage.js'
 import type { FakeHistory } from './browserGlobals.js'
 import { FixtureMatcher } from './FixtureMatcher.js'
-import { FakeWebSocket, HostKeys, hostCipher, hostDecipher, waitFor, withoutKeepAlives } from './remoteHost.js'
+import {
+  FakeWebSocket,
+  HostKeys,
+  hostCipher,
+  hostDecipher,
+  socketEvent,
+  waitFor,
+  withoutKeepAlives,
+} from './remoteHost.js'
 
 /** How long `expectNothingSent` watches the socket. */
 const QUIET_MS = 300
@@ -58,6 +66,11 @@ export class ClientRunner {
   private localeNow: ClientLocale = {}
   /** The entry the browser was at when the page started. */
   private historyIndexBase = 0
+  /** What lets the reads of the files chosen with `held` go on (`releaseFiles`). */
+  private releaseReads: () => void = () => undefined
+  private readonly readsHeld = new Promise<void>((resolve) => {
+    this.releaseReads = resolve
+  })
 
   constructor(private readonly makeCrypto: (noWebCrypto: boolean) => ChannelCrypto | null) {}
 
@@ -115,7 +128,7 @@ export class ClientRunner {
       this.key = host.deriveKey(hello.clientKey as string, this.client().id)
       message.serverKey = host.serverKey
     }
-    const storage = message.storage as Record<string, Record<string, string | null>> | undefined
+    const storage = message.storage as Record<string, Record<string, unknown>> | undefined
     if (storage) {
       if (!this.key) throw new Error('storage received before the handshake was answered')
       const key = this.key
@@ -123,12 +136,27 @@ export class ClientRunner {
         Object.entries(storage).map(([scope, entries]) => [
           scope,
           Object.fromEntries(
-            Object.entries(entries).map(([name, value]) => [name, value === null ? null : hostCipher(key, value)]),
+            // a value that is not a text goes as it is: `null`, a removal, and any other the host may send
+            Object.entries(entries).map(([name, value]) => [
+              name,
+              typeof value === 'string' ? hostCipher(key, value) : value,
+            ]),
           ),
         ]),
       )
     }
     return message
+  }
+
+  /** The file, its reads waiting until `releaseFiles`: each piece the page cuts of it reads its bytes only then. */
+  private heldReads(file: File): File {
+    const slice = file.slice.bind(file)
+    file.slice = (start?: number, end?: number, type?: string) => {
+      const piece = slice(start, end, type)
+      piece.arrayBuffer = () => this.readsHeld.then(() => Blob.prototype.arrayBuffer.call(piece))
+      return piece
+    }
+    return file
   }
 
   private store(scope: string): ClientStorage {
@@ -223,15 +251,24 @@ export class ClientRunner {
       this.client().setFormField(this.matcher.substitute(vsid) as string, name, value)
     } else if ('chooseFiles' in step) {
       // the user chooses files: the page keeps them and the event's form data tells the host what they are
-      const { vsid, name, files } = step.chooseFiles as {
+      const { vsid, name, files, expectChosen } = step.chooseFiles as {
         vsid: string
         name: string
-        files: { name: string; type?: string; base64: string }[]
+        files: { name: string; type?: string; base64: string; held?: boolean }[]
+        expectChosen?: unknown
       }
       const chosen = this.client().chooseFiles(
-        files.map((file) => new File([Buffer.from(file.base64, 'base64')], file.name, { type: file.type ?? '' })),
+        files.map((file) => {
+          const made = new File([Buffer.from(file.base64, 'base64')], file.name, { type: file.type ?? '' })
+          return file.held === true ? this.heldReads(made) : made
+        }),
       )
+      if (expectChosen !== undefined) {
+        this.matcher.match(expectChosen, chosen, '$.chosen')
+      }
       this.client().setFormField(this.matcher.substitute(vsid) as string, name, chosen)
+    } else if ('releaseFiles' in step) {
+      this.releaseReads()
     } else if ('fire' in step) {
       const { vsid, event } = step.fire as { vsid: string; event: number }
       this.client().submit(this.matcher.substitute(vsid) as string, event)
@@ -264,7 +301,7 @@ export class ClientRunner {
       this.current().hostClose(step.closeSocket as number)
       await delay(20)
     } else if ('socketError' in step) {
-      this.current().onerror?.({})
+      this.current().onerror?.(socketEvent('error'))
     } else if ('expectNoReconnect' in step) {
       // longer than the first wait before a reconnection (2 s)
       const before = FakeWebSocket.instances.length

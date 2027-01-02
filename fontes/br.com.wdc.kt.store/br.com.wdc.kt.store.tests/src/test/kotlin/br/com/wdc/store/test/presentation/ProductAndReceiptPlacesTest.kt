@@ -19,7 +19,8 @@ import br.com.wdc.store.test.mock.viewimpl.ReceiptViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.toLocalDateTime
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -62,187 +63,170 @@ class ProductAndReceiptPlacesTest {
     // :: Opening by id, from the home
 
     @Test
-    fun anIdOfZero_orNone_opensNothing_andTheHomeSaysTheCodeIsRequired() {
-        runBlocking {
-            signIn("admin")
+    fun anIdOfZero_orNone_opensNothing_andTheHomeSaysTheCodeIsRequired() = runTest {
+        signIn("admin")
 
-            home().getProductsPanelScope().onOpenProduct(0L)
-            assertEquals(6, home().scope.error?.code)
-            assertEquals(Message.errorHomeProductRequired(), home().scope.error?.message)
-            assertNull(home().contentView)
+        home().getProductsPanelScope().onOpenProduct(0L)
+        assertEquals(6, home().scope.error?.code)
+        assertEquals(Message.errorHomeProductRequired(), home().scope.error?.message)
+        assertNull(home().contentView)
 
-            home().scope.error = null
-            home().getProductsPanelScope().onOpenProduct(null)
-            assertEquals(6, home().scope.error?.code)
+        home().scope.error = null
+        home().getProductsPanelScope().onOpenProduct(null)
+        assertEquals(6, home().scope.error?.code)
 
-            home().getPurchasesPanelScope().onOpenReceipt(null)
-            assertEquals(7, home().scope.error?.code)
-            assertEquals(Message.errorHomeReceiptRequired(), home().scope.error?.message)
-            assertNull(home().contentView)
-        }
+        home().getPurchasesPanelScope().onOpenReceipt(null)
+        assertEquals(7, home().scope.error?.code)
+        assertEquals(Message.errorHomeReceiptRequired(), home().scope.error?.message)
+        assertNull(home().contentView)
     }
 
     @Test
-    fun aProductThatDoesNotExist_isToldAsSuch_andTheHomeStaysAsItWas() {
-        runBlocking {
-            signIn("admin")
+    fun aProductThatDoesNotExist_isToldAsSuch_andTheHomeStaysAsItWas() = runTest {
+        signIn("admin")
 
-            home().getProductsPanelScope().onOpenProduct(9_999_999L)
+        home().getProductsPanelScope().onOpenProduct(9_999_999L)
 
-            assertEquals(3, home().scope.error?.code)
-            assertEquals(Message.errorHomeProductNotFound(), home().scope.error?.message)
-            assertNull(home().contentView)
-        }
+        assertEquals(3, home().scope.error?.code)
+        assertEquals(Message.errorHomeProductNotFound(), home().scope.error?.message)
+        assertNull(home().contentView)
     }
 
     @Test
-    fun whatTheHomeComplainedAbout_isGone_onceTheUserDoesSomethingElse() {
-        runBlocking {
-            signIn("admin")
-            home().getProductsPanelScope().onOpenProduct(9_999_999L)
-            assertEquals(3, home().scope.error?.code)
+    fun whatTheHomeComplainedAbout_isGone_onceTheUserDoesSomethingElse() = runTest {
+        signIn("admin")
+        home().getProductsPanelScope().onOpenProduct(9_999_999L)
+        assertEquals(3, home().scope.error?.code)
 
-            home().getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
+        home().getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
 
-            assertEquals(DBReset.WILSON_BALL_ID, ProductViewMock.cast(home().contentView).scope.product!!.id)
-            assertNull(home().scope.error)
+        assertEquals(DBReset.WILSON_BALL_ID, ProductViewMock.cast(home().contentView).scope.product!!.id)
+        assertNull(home().scope.error)
 
-            home().getPurchasesPanelScope().onOpenReceipt(null)
-            assertEquals(7, home().scope.error?.code)
+        home().getPurchasesPanelScope().onOpenReceipt(null)
+        assertEquals(7, home().scope.error?.code)
 
-            home().scope.onOpenCart()
+        home().scope.onOpenCart()
 
-            assertNull(home().scope.error)
-        }
+        assertNull(home().scope.error)
     }
 
     @Test
-    fun someoneElsesPurchase_isAReceiptThatDoesNotExist() {
-        runBlocking {
-            // the id comes from the user (the address, or a view that was tampered with): admin's purchase, asked by jdoe
-            signIn("jdoe")
+    fun someoneElsesPurchase_isAReceiptThatDoesNotExist() = runTest {
+        // the id comes from the user (the address, or a view that was tampered with): admin's purchase, asked by jdoe
+        signIn("jdoe")
 
-            home().getPurchasesPanelScope().onOpenReceipt(DBReset.ADMIN_FIRST_PURCHASE_ID)
+        home().getPurchasesPanelScope().onOpenReceipt(DBReset.ADMIN_FIRST_PURCHASE_ID)
 
-            assertEquals(5, home().scope.error?.code)
-            assertEquals(Message.errorHomeReceiptNotFound(), home().scope.error?.message)
-            assertNull(home().contentView, "nothing of it is shown")
-        }
+        assertEquals(5, home().scope.error?.code)
+        assertEquals(Message.errorHomeReceiptNotFound(), home().scope.error?.message)
+        assertNull(home().contentView, "nothing of it is shown")
     }
 
     // :: The product
 
     @Test
-    fun aProductScreenAlreadyOpen_showsTheProductTheAddressNamesNow_andKeepsItsOwnWhenTheAddressNamesNone() {
-        runBlocking {
-            signIn("admin")
-            ProductKeys(app).apply { productId = DBReset.WILSON_BALL_ID }.flip()
-            val screen = ProductViewMock.cast(home().contentView).scope
-            assertEquals(DBReset.WILSON_BALL_ID, screen.product!!.id)
+    fun aProductScreenAlreadyOpen_showsTheProductTheAddressNamesNow_andKeepsItsOwnWhenTheAddressNamesNone() = runTest {
+        signIn("admin")
+        ProductKeys(app).apply { productId = DBReset.WILSON_BALL_ID }.flip()
+        val screen = ProductViewMock.cast(home().contentView).scope
+        assertEquals(DBReset.WILSON_BALL_ID, screen.product!!.id)
 
-            ProductKeys(app).apply { productId = DBReset.COFFEE_MAKER_ID }.flip()
+        ProductKeys(app).apply { productId = DBReset.COFFEE_MAKER_ID }.flip()
 
-            assertSame(screen, ProductViewMock.cast(home().contentView).scope, "the same screen, reused")
-            assertEquals(DBReset.COFFEE_MAKER_ID, screen.product!!.id)
-            assertEquals(env.productRepo.fetchById(DBReset.COFFEE_MAKER_ID)!!.name, screen.product!!.name)
+        assertSame(screen, ProductViewMock.cast(home().contentView).scope, "the same screen, reused")
+        assertEquals(DBReset.COFFEE_MAKER_ID, screen.product!!.id)
+        assertEquals(env.productRepo.fetchById(DBReset.COFFEE_MAKER_ID)!!.name, screen.product!!.name)
 
-            ProductKeys(app).flip()
+        ProductKeys(app).flip()
 
-            assertEquals(DBReset.COFFEE_MAKER_ID, ProductViewMock.cast(home().contentView).scope.product!!.id)
-        }
+        assertEquals(DBReset.COFFEE_MAKER_ID, ProductViewMock.cast(home().contentView).scope.product!!.id)
     }
 
     @Test
-    fun theAddressOfAProduct_withoutAnIdItCanUse_isTheHome() {
-        runBlocking {
-            signIn("admin")
+    fun theAddressOfAProduct_withoutAnIdItCanUse_isTheHome() = runTest {
+        signIn("admin")
 
-            ProductKeys(app).flip()
-            assertNull(home().contentView)
-            assertNull(home().scope.error, "an address is not a mistake of the user")
+        ProductKeys(app).flip()
+        assertNull(home().contentView)
+        assertNull(home().scope.error, "an address is not a mistake of the user")
 
-            ReceiptKeys(app).flip()
-            assertNull(home().contentView)
-            assertNull(home().scope.error)
-        }
+        ReceiptKeys(app).flip()
+        assertNull(home().contentView)
+        assertNull(home().scope.error)
     }
 
     @Test
-    fun aQuantityBelowOne_orNone_addsNothingToTheCart() {
-        runBlocking {
-            signIn("admin")
-            home().getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
-            val screen = ProductViewMock.cast(home().contentView).scope
+    fun aQuantityBelowOne_orNone_addsNothingToTheCart() = runTest {
+        signIn("admin")
+        home().getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
+        val screen = ProductViewMock.cast(home().contentView).scope
 
-            screen.onAddToCart(0)
+        screen.onAddToCart(0)
 
-            assertEquals(2, screen.error?.code)
-            assertEquals(Message.errorCartQuantityAtLeastOne(), screen.error?.message)
-            assertSame(screen, ProductViewMock.cast(home().contentView).scope, "the user stays on the product")
-            assertEquals(0, app.cart!!.getSize())
+        assertEquals(2, screen.error?.code)
+        assertEquals(Message.errorCartQuantityAtLeastOne(), screen.error?.message)
+        assertSame(screen, ProductViewMock.cast(home().contentView).scope, "the user stays on the product")
+        assertEquals(0, app.cart!!.getSize())
 
-            screen.onAddToCart(null)
+        screen.onAddToCart(null)
 
-            assertEquals(3, screen.error?.code)
-            assertEquals(Message.errorCartQuantityMalformed(), screen.error?.message)
-            assertEquals(0, app.cart!!.getSize())
-            assertEquals(0, home().scope.cartItemCount)
-        }
+        assertEquals(3, screen.error?.code)
+        assertEquals(Message.errorCartQuantityMalformed(), screen.error?.message)
+        assertEquals(0, app.cart!!.getSize())
+        assertEquals(0, home().scope.cartItemCount)
     }
 
     // :: The receipt
 
     @Test
-    fun aReceipt_showsThePurchasesDate_itsItems_andTheirTotal_andCongratulatesOnlyRightAfterBuying() {
-        runBlocking {
-            signIn("admin")
+    fun aReceipt_showsThePurchasesDate_itsItems_andTheirTotal_andCongratulatesOnlyRightAfterBuying() = runTest {
+        signIn("admin")
 
-            home().getPurchasesPanelScope().onOpenReceipt(DBReset.ADMIN_SECOND_PURCHASE_ID)
+        home().getPurchasesPanelScope().onOpenReceipt(DBReset.ADMIN_SECOND_PURCHASE_ID)
 
-            val screen = ReceiptViewMock.cast(home().contentView).scope
-            assertFalse(screen.notifySuccess, "an old purchase, opened from the statement")
-            val receipt = screen.receipt!!
-            val purchase = env.purchaseRepo.fetchById(DBReset.ADMIN_SECOND_PURCHASE_ID)!!
-            val items = env.purchaseItemRepo.fetch(PurchaseItemCriteria().withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID))
-                .sortedBy { it.id }
-            assertEquals(purchase.buyDate!!.toEpochMilliseconds(), receipt.date)
-            assertEquals(items.map { it.id }, receipt.items.map { it.id })
-            assertEquals(items.map { it.amount }, receipt.items.map { it.quantity })
-            assertEquals(items.map { it.price }, receipt.items.map { it.value })
-            assertEquals(
-                items.map { env.productRepo.fetchById(it.productId!!)!!.name },
-                receipt.items.map { it.description },
-            )
-            assertEquals(items.sumOf { it.price!! * it.amount!! }, receipt.total!!, 1e-9)
-        }
+        val screen = ReceiptViewMock.cast(home().contentView).scope
+        assertFalse(screen.notifySuccess, "an old purchase, opened from the statement")
+        val receipt = screen.receipt!!
+        val purchase = env.purchaseRepo.fetchById(DBReset.ADMIN_SECOND_PURCHASE_ID)!!
+        val items = env.purchaseItemRepo.fetch(PurchaseItemCriteria().withPurchaseId(DBReset.ADMIN_SECOND_PURCHASE_ID))
+            .sortedBy { it.id }
+        val day = purchase.buyDate!!.toLocalDateTime(app.timeZone).date
+        assertEquals(day, receipt.date, "the day where the client is")
+        assertEquals(items.map { it.id }, receipt.items.map { it.id })
+        assertEquals(items.map { it.amount }, receipt.items.map { it.quantity })
+        assertEquals(items.map { it.price }, receipt.items.map { it.value })
+        assertEquals(
+            items.map { env.productRepo.fetchById(it.productId!!)!!.name },
+            receipt.items.map { it.description },
+        )
+        assertEquals(items.sumOf { it.price!! * it.amount!! }, receipt.total!!, 1e-9)
     }
 
     @Test
-    fun aReceiptScreenAlreadyOpen_showsThePurchaseTheAddressNamesNow() {
-        runBlocking {
-            signIn("admin")
-            ReceiptKeys(app).apply { purchaseId = DBReset.ADMIN_FIRST_PURCHASE_ID }.flip()
-            val screen = ReceiptViewMock.cast(home().contentView).scope
-            assertEquals(listOf(DBReset.ADMIN_FIRST_PURCHASE_ITEM0_ID), screen.receipt!!.items.map { it.id })
-            val first = screen.receipt
+    fun aReceiptScreenAlreadyOpen_showsThePurchaseTheAddressNamesNow() = runTest {
+        signIn("admin")
+        ReceiptKeys(app).apply { purchaseId = DBReset.ADMIN_FIRST_PURCHASE_ID }.flip()
+        val screen = ReceiptViewMock.cast(home().contentView).scope
+        assertEquals(listOf(DBReset.ADMIN_FIRST_PURCHASE_ITEM0_ID), screen.receipt!!.items.map { it.id })
+        val first = screen.receipt
 
-            ReceiptKeys(app).apply { purchaseId = DBReset.ADMIN_SECOND_PURCHASE_ID }.flip()
+        ReceiptKeys(app).apply { purchaseId = DBReset.ADMIN_SECOND_PURCHASE_ID }.flip()
 
-            assertSame(screen, ReceiptViewMock.cast(home().contentView).scope, "the same screen, reused")
-            assertEquals(
-                listOf(DBReset.ADMIN_SECOND_PURCHASE_ITEM0_ID, DBReset.ADMIN_SECOND_PURCHASE_ITEM1_ID),
-                screen.receipt!!.items.map { it.id },
-            )
+        assertSame(screen, ReceiptViewMock.cast(home().contentView).scope, "the same screen, reused")
+        assertEquals(
+            listOf(DBReset.ADMIN_SECOND_PURCHASE_ITEM0_ID, DBReset.ADMIN_SECOND_PURCHASE_ITEM1_ID),
+            screen.receipt!!.items.map { it.id },
+        )
 
-            // the same purchase again is not read again
-            val second = screen.receipt
-            ReceiptKeys(app).apply { purchaseId = DBReset.ADMIN_SECOND_PURCHASE_ID }.flip()
-            assertSame(second, screen.receipt)
-            assertFalse(first === second)
+        // the same purchase again is not read again
+        val second = screen.receipt
+        ReceiptKeys(app).apply { purchaseId = DBReset.ADMIN_SECOND_PURCHASE_ID }.flip()
+        assertSame(second, screen.receipt)
+        assertFalse(first === second)
 
-            // and an address that names none keeps the one on the screen
-            ReceiptKeys(app).flip()
-            assertSame(second, ReceiptViewMock.cast(home().contentView).scope.receipt)
-        }
+        // and an address that names none keeps the one on the screen
+        ReceiptKeys(app).flip()
+        assertSame(second, ReceiptViewMock.cast(home().contentView).scope.receipt)
     }
 }

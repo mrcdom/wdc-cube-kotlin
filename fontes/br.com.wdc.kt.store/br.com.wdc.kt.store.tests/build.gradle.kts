@@ -4,6 +4,8 @@ dependencies {
     testImplementation(project(":store-api-rest"))
     testImplementation(project(":store-scripts"))
     testImplementation(project(":store-presentation"))
+    // the client of the presentation under test: StoreApplicationMock runs on its TestHost
+    testImplementation(project(":framework-cube-test"))
     // the remote host, for the hostile input and fault injection properties over the remote channel
     testImplementation(project(":view-remote-host"))
     testImplementation(project(":framework-cube-remote-backend-javalin"))
@@ -68,8 +70,6 @@ dependencies {
     pitest("org.pitest:pitest-command-line:1.30.2")
     pitest("org.pitest:pitest-junit5-plugin:1.2.3")
     pitest("org.junit.platform:junit-platform-launcher:${libs.versions.junit.jupiter.get()}")
-    // what a module's own tests need at run time and this module's do not: the Swagger UI page of framework-rest
-    pitest(libs.swagger.ui)
 }
 
 tasks.register("mutationClasspath") {

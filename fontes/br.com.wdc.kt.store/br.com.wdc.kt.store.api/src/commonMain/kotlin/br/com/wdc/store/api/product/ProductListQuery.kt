@@ -9,9 +9,10 @@ import br.com.wdc.framework.api.Codecs
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.ParamType
 import br.com.wdc.framework.api.answer
+import br.com.wdc.store.api.StoreApi
 import br.com.wdc.store.api.product.ProductStructs.ProductItem
 
-/** The products by name, without their descriptions: at most [limit], and never more than 1000. */
+/** The products by name, without their descriptions: at most [limit], and never more than [StoreApi.MAX_ROWS]. */
 data class ProductListQuery(val limit: Int? = null) : ApiAction<ProductListQuery.Outcome> {
     override val contract get() = Contract
 
@@ -22,7 +23,8 @@ data class ProductListQuery(val limit: Int? = null) : ApiAction<ProductListQuery
         HttpMethod.GET, "/products", "product", "The products by name, without their descriptions",
         answer = answer(Codecs.listOf(ProductItem)),
     ) {
-        private val limit = query("limit", ParamType.INT, "At most this many, 1 to 1000; 1000 when absent").atLeast(1).atMost(1000)
+        private val limit = query("limit", ParamType.INT, "At most this many, 1 to ${StoreApi.MAX_ROWS}; ${StoreApi.MAX_ROWS} when absent")
+            .atLeast(1).atMost(StoreApi.MAX_ROWS)
 
         override fun write(request: ActionRequest, action: ProductListQuery) {
             request[limit] = action.limit

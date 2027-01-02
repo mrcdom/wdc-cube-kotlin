@@ -2,12 +2,12 @@
   "description": "The files the user chose: the page keeps them, and the event's form data tells the host what they are (an id the page made, the name, the size and the type). When the host asks for one (\"fileRequests\"), the page answers in binary frames — four bytes (big-endian) with the length of a JSON header, the header, then the bytes — at once, also while the message that asks is held: all of the file, its last piece with \"last\": true; with \"head\", only its first bytes; \"failed\": \"tooLarge\" for a file larger than the limit, which it still keeps, and \"failed\": \"gone\" for one it no longer has, as after it sent it whole.",
   "steps": [
     { "start": { "hash": "" } },
-    { "expectSent": { "requestId": -1, "protocol": 2 } },
+    { "expectSent": { "requestId": -1, "protocol": 3 } },
     {
       "receive": {
         "requestId": -1,
         "serverKey": "$serverKey",
-        "protocol": 2,
+        "protocol": 3,
         "scopes": [
           { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
           { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }

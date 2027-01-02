@@ -1,19 +1,18 @@
 package br.com.wdc.store.test.security
 
 import br.com.wdc.framework.api.security.PasswordVerifiers
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
-import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
-import br.com.wdc.store.persistence.security.PostgresSessionEvents
-import br.com.wdc.store.persistence.security.SessionEvents
+import br.com.wdc.framework.auth.AuthenticationServiceImpl
+import br.com.wdc.framework.auth.SessionEvents
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 import br.com.wdc.store.scripts.sgbd.DBReset
+import br.com.wdc.store.test.util.NeverScheduled
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TEST_SECURITY
-import br.com.wdc.store.test.util.TestDatabase
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import br.com.wdc.store.view.remote.RemoteStoreApplication
 import br.com.wdc.store.view.remote.RemoteUserSessions
@@ -27,8 +26,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.extension.RegisterExtension
+import br.com.wdc.store.persistence.StoreRepositoryBootstrap.authSettings
 
 /**
  * Two backend instances on the same database. Instance A answers the API, where a user is changed; instance B holds
@@ -100,7 +99,8 @@ class RemoteViewOnAnotherInstanceTest {
     }
 
     private val environmentService: AuthenticationService = AuthenticationService.BEAN.get()
-    private val registryB = RemoteStoreApplication.registry(TEST_SECURITY)
+    private val hostingB = RemoteStoreApplication.hosting(TEST_SECURITY)
+    private val registryB = hostingB.registry()
     private val closing = ArrayList<AutoCloseable>()
 
     /** Instance B's authentication service, once [twoInstances] made it. */
@@ -119,16 +119,10 @@ class RemoteViewOnAnotherInstanceTest {
      * remote views follow B.
      */
     private fun twoInstances(eventsA: SessionEvents, eventsB: SessionEvents) {
-        val instanceA = AuthenticationServiceImpl(
-            jwtSecret = SECRET,
-            sessionEvents = eventsA,
-        )
-        instanceB = AuthenticationServiceImpl(
-            jwtSecret = SECRET,
-            sessionEvents = eventsB,
-        )
+        val instanceA = AuthenticationServiceImpl(authSettings(SECRET, NeverScheduled).withEvents(eventsA))
+        instanceB = AuthenticationServiceImpl(authSettings(SECRET, NeverScheduled).withEvents(eventsB))
         AuthenticationService.BEAN.set(instanceA)
-        closing += RemoteUserSessions(registryB).follow(instanceB)
+        closing += RemoteUserSessions(hostingB).follow(instanceB)
     }
 
     /** A remote view on instance B, with [userName] signed in on it through B's authentication service. */
@@ -189,7 +183,7 @@ class RemoteViewOnAnotherInstanceTest {
     private fun changeJdoesPassword() {
         updateUser(
             entity = User().apply { id = DBReset.JOHN_DOE_ID; password = PasswordVerifiers.fromPassword("n3w-password") },
-            projection = User().apply { password = ProjectionValues.str },
+            projection = User().apply { password = PV.str },
         )
     }
 
@@ -219,8 +213,8 @@ class RemoteViewOnAnotherInstanceTest {
     fun withoutNoticesBetweenTheInstances_theRemoteViewOnAnotherStaysSignedIn() {
         // why the notice exists: with none, B never learns of it
         twoInstances(
-            eventsA = SessionEvents.LOCAL,
-            eventsB = SessionEvents.LOCAL,
+            eventsA = SessionEvents.NONE,
+            eventsB = SessionEvents.NONE,
         )
         val jdoe = remoteViewOnB("jdoe")
 
@@ -255,13 +249,13 @@ class RemoteViewOnAnotherInstanceTest {
         changeJdoesPassword()
         updateUser(
             entity = User().apply { id = DBReset.JANE_ROE_ID; roles = "MANAGER" },
-            projection = User().apply { roles = ProjectionValues.str },
+            projection = User().apply { roles = PV.str },
         )
         runBlocking { assertEquals(1, env.userRepo.delete(UserCriteria().withUserId(temp.id))) }
         // a change that ends no session, of the user who stays
         updateUser(
             entity = User().apply { id = DBReset.ADMIN_ID; name = "John Q. Smith" },
-            projection = User().apply { name = ProjectionValues.str },
+            projection = User().apply { name = PV.str },
         )
         assertStillSignedIn(
             app = newPassword,
@@ -285,31 +279,6 @@ class RemoteViewOnAnotherInstanceTest {
         assertStillSignedIn(
             app = unchanged,
             userId = DBReset.ADMIN_ID,
-        )
-    }
-
-    @Test
-    fun onPostgreSQL_theDatabaseTellsTheOtherInstance() {
-        assumeTrue(TestDatabase.postgres, "LISTEN/NOTIFY: PostgreSQL only")
-        val eventsA = PostgresSessionEvents(env.dataSource).start().also { closing += it }
-        val eventsB = PostgresSessionEvents(env.dataSource).start().also { closing += it }
-        twoInstances(
-            eventsA = eventsA,
-            eventsB = eventsB,
-        )
-        Thread.sleep(500) // B's listener is on
-        val jdoe = remoteViewOnB("jdoe")
-        val jroe = remoteViewOnB("jroe")
-
-        changeJdoesPassword()
-
-        assertSignedOut(
-            app = jdoe,
-            why = "B heard on the database that A ended jdoe's sessions",
-        )
-        assertStillSignedIn(
-            app = jroe,
-            userId = DBReset.JANE_ROE_ID,
         )
     }
 }

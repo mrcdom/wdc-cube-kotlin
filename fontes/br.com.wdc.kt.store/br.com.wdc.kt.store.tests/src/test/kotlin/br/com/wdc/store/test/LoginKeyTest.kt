@@ -1,6 +1,6 @@
 package br.com.wdc.store.test
 
-import br.com.wdc.store.domain.user.LoginKey
+import br.com.wdc.framework.domain.security.LoginKey
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 

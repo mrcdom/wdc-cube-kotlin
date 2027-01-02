@@ -1,46 +1,34 @@
 package br.com.wdc.store.domain
 
-import br.com.wdc.store.domain.config.AppConfig
-import java.io.IOException
-import java.io.UncheckedIOException
-import java.nio.file.Files
+import br.com.wdc.framework.domain.config.AppConfig
+import br.com.wdc.framework.domain.config.WorkDir
 import java.nio.file.Path
 
 /**
- * The service's work directory and the general settings from the configuration.
- *
- * **The work directory is given by whoever starts the service** — there is no default, nor is it inferred from
- * where the process runs. All runtime folders come from it:
- *
- * | Folder | Purpose |
- * |---|---|
- * | `config/` | the configuration (`application.toml`) and its supporting files, including the log's |
- * | `data/` | local data the application reuses across restarts (the default H2 database) |
- * | `log/` | the log file and its rotations, as the log configuration says |
- * | `tmp/` | temporary files created while running |
- * | `deployment/` | each subfolder is a static resource context the server publishes |
+ * Where the WDC Store's backend finds everything it uses: the framework's [WorkDir], given by `--workdir=<folder>` or
+ * the [WORKDIR_ENV] variable, and the Store's settings read from its configuration. In development the work directory
+ * is `fontes/work`. Code refers to the folders through this object, never to a fixed `work/...` path.
  */
 object StoreConfig {
 
-    const val CONFIG_FILE_NAME = "application.toml"
+    /** The argument that gives the work directory: `--workdir=<folder>`. */
+    const val WORKDIR_ARG = WorkDir.ARG
 
-    var workDir: Path? = null
+    /** The environment variable that gives the work directory, when the argument is absent. */
+    const val WORKDIR_ENV = "STORE_WORKDIR"
+
+    private var dir: WorkDir? = null
+
+    /** The configuration loaded from the work directory ([Internals.load]). */
+    var config: AppConfig? = null
         private set
 
-    var configDir: Path? = null
-        private set
-
-    var dataDir: Path? = null
-        private set
-
-    var logDir: Path? = null
-        private set
-
-    var tmpDir: Path? = null
-        private set
-
-    var deploymentDir: Path? = null
-        private set
+    val workDir: Path? get() = dir?.dir
+    val configDir: Path? get() = dir?.configDir
+    val dataDir: Path? get() = dir?.dataDir
+    val logDir: Path? get() = dir?.logDir
+    val tmpDir: Path? get() = dir?.tmpDir
+    val deploymentDir: Path? get() = dir?.deploymentDir
 
     var jwtSecret: String? = null
         private set
@@ -52,14 +40,20 @@ object StoreConfig {
     var authRequestsPerMinute: Int = 60
         private set
 
+    /**
+     * The work directory given by [args] ([WORKDIR_ARG]) or, without it, by [env] ([WORKDIR_ENV]).
+     *
+     * @throws IllegalStateException when neither gives one, or the folder does not exist
+     */
+    fun resolveWorkDir(args: Array<String>, env: Map<String, String>): Path = WorkDir.of(args, env, WORKDIR_ENV).dir
+
+    /** The arguments without [WORKDIR_ARG]: what the host reads itself (the port, for the backend). */
+    fun withoutWorkDir(args: Array<String>): Array<String> = WorkDir.withoutArg(args)
+
     object Internals {
 
-        fun setWorkDir(path: Path) { StoreConfig.workDir = path }
-        fun setConfigDir(path: Path?) { StoreConfig.configDir = path }
-        fun setDataDir(path: Path) { StoreConfig.dataDir = path }
-        fun setLogDir(path: Path) { StoreConfig.logDir = path }
-        fun setTmpDir(path: Path) { StoreConfig.tmpDir = path }
-        fun setDeploymentDir(path: Path) { StoreConfig.deploymentDir = path }
+        /** Points every folder at the subfolders of [dir], without reading any configuration. */
+        fun setWorkDir(dir: Path) { StoreConfig.dir = WorkDir.at(dir) }
         fun setJwtSecret(secret: String?) { StoreConfig.jwtSecret = secret }
         /** Refuses a life of less than a day: a refresh token that does not outlive its access token renews nothing. */
         fun setRefreshTokenTtlDays(days: Int) {
@@ -69,42 +63,17 @@ object StoreConfig {
         fun setAuthRequestsPerMinute(limit: Int) { StoreConfig.authRequestsPerMinute = limit }
 
         /**
-         * Sets the runtime folders from the work directory, creating the missing ones.
-         *
-         * @param workDir work directory; **must exist** — a wrong path does not silently become a new, empty
-         *                environment
+         * Loads `config/application.toml` of [dir] and points every folder at it; `data/`, `log/` and `tmp/` are
+         * created when missing ([WorkDir.load]).
          */
-        fun useWorkDir(workDir: Path) {
-            val work = workDir.toAbsolutePath().normalize()
-            require(Files.isDirectory(work)) { "The work directory does not exist: $work" }
-            try {
-                setWorkDir(work)
-                setConfigDir(createDirectory(work.resolve("config")))
-                setDataDir(createDirectory(work.resolve("data")))
-                setLogDir(createDirectory(work.resolve("log")))
-                setTmpDir(createDirectory(work.resolve("tmp")))
-                setDeploymentDir(createDirectory(work.resolve("deployment")))
-            } catch (e: IOException) {
-                throw UncheckedIOException(e)
-            }
-        }
-
-        /** Loads the configuration from `config/application.toml` in the work directory already set. */
-        fun loadConfig(): AppConfig {
-            val configDir = StoreConfig.configDir ?: throw IllegalStateException("Work directory not given")
-            val config = AppConfig.load(configDir.resolve(CONFIG_FILE_NAME))
-            // trimmed, as the generated key file is read: spaces around it are not part of the secret
-            setJwtSecret(config.get("security.jwt.secret")?.trim())
-            setRefreshTokenTtlDays(config.getInt("security.refresh.token.ttl.days", 7))
-            setAuthRequestsPerMinute(config.getInt("security.auth.requestsPerMinute", 60))
-            return config
-        }
-
-        private fun createDirectory(dir: Path): Path {
-            if (!Files.exists(dir)) {
-                Files.createDirectories(dir)
-            }
-            return dir
+        fun load(dir: Path): AppConfig {
+            setWorkDir(dir)
+            val loaded = StoreConfig.dir!!.load()
+            StoreConfig.config = loaded
+            setJwtSecret(loaded.get("security.jwt.secret"))
+            setAuthRequestsPerMinute(loaded.getInt("security.auth.requestsPerMinute", 60))
+            setRefreshTokenTtlDays(loaded.getInt("security.refresh.token.ttl.days", 7))
+            return loaded
         }
     }
 }

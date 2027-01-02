@@ -2,8 +2,12 @@
   "openapi": "3.0.3",
   "info": {
     "title": "WDC Store API",
-    "version": "1.0.0",
-    "description": "The WDC Store's actions: each a use case, at a route of its own under `/api`\n(`GET /api/products/{productId}`, `POST /api/purchases`, …), for the user the token names. Every client of the Store calls them —\nthe apps over HTTP, the presentations inside the server — and nothing else reaches the data.\n\n**Errors.** Every failure answers its status with `{\"code\", \"message\", \"params\"}`\n(`ApiErrorBody`); `code` is `subject.NAME` (`purchase.INVALID_ITEM`), or one of the common ones\n(`api.INVALID_INPUT`, `api.SESSION_EXPIRED`, `api.FORBIDDEN`, `api.IN_PROGRESS`,\n`api.TOO_MANY_REQUESTS`, `api.UNAVAILABLE`, `api.INTERNAL`, …), a path with no action included\n(`api.NOT_FOUND`, `api.METHOD_NOT_ALLOWED`). Each operation lists exactly the ones it may answer.\n\n**Writes.** Send `X-Request-Id` on each write, a new id per call (the same when you send the call\nagain), and `X-Client-Id`, the same for every call of one client, at most 64 characters: a write, public or not, is carried out once per caller, id, method and\naddress (and, without a token, body), so a call your HTTP client sends again gets the first one's\nanswer and is not made twice; one that arrives while the first still runs is 409 `api.IN_PROGRESS`. Make both ids at random: a counter is someone else's id too. The\nsign-in, the resume and the renewal keep no answer, since theirs are tokens: a copy runs again.\n\n**Security.** The server always runs with a JWT secret: every action requires\n`Authorization: Bearer <accessToken>`, except the session's, which give the token\n(`POST /api/auth/challenge`, then `POST /api/auth/login`; `POST /api/auth/refresh` renews it),\nand the product image. An action for some roles only says which in its summary, and refuses\nanyone else with 403 `api.FORBIDDEN`. The tokens are signed with `security.jwt.secret`, or, without\nit, with a key the server makes once and keeps in its work directory: security is always on."
+    "description": "The WDC Store's actions: each a use case, at a route of its own under `/api` (`GET /api/products/{productId}`, `POST /api/purchases`, …), for the user the token names. Every client of the Store calls them — the apps over HTTP, the presentations inside the server — and nothing else reaches the data.\n\n**Errors.** Every failure answers its status with `{\"code\", \"message\", \"params\"}` (`ApiErrorBody`); `code` is `subject.NAME` (`purchase.INVALID_ITEM`), or one of the common ones (`api.INVALID_INPUT`, `api.SESSION_EXPIRED`, `api.FORBIDDEN`, `api.IN_PROGRESS`, `api.TOO_MANY_REQUESTS`, `api.UNAVAILABLE`, `api.INTERNAL`, …), a path with no action included (`api.NOT_FOUND`, `api.METHOD_NOT_ALLOWED`). Each operation lists exactly the ones it may answer.\n\n**Writes.** Send `X-Request-Id` on each write, a new id per call (the same when you send the call again), and `X-Client-Id`, the same for every call of one client, at most 64 characters: a write, public or not, is carried out once per caller, id, method and address (and, without a token, body), so a call your HTTP client sends again gets the first one's answer and is not made twice; one that arrives while the first still runs is 409 `api.IN_PROGRESS`. Make both ids at random: a counter is someone else's id too. The sign-in, the resume and the renewal keep no answer, since theirs are tokens: a copy runs again.\n\n**Language and time zone.** Send `Accept-Language` and `X-Time-Zone` (an IANA zone, such as `America/Sao_Paulo`, or an offset, `-03:00`): an answer that holds a text or a day is in the first of your languages the Store speaks (`en-US`, `pt-BR`), else the first of the same base language, else `en-US`, and in your zone, else the server's. They decide only what you are shown, never what you may do.\n\n**Timing.** Every answer under `/api` says how long the server took in `Server-Timing`: an action's answer as `action;dur=12.345, total;dur=13.456` (the action, then the whole answer, in milliseconds), and any other, a failure or a task's, as `total;dur=…` only.\n\n**Tasks.** An action that reports how far it got (the change of a product's image) takes `Prefer: respond-async`: it is answered at once, `202`, with `Location: /api/tasks/{task}`, `Preference-Applied: respond-async` and `{\"task\", \"progress\"}`. `GET /api/tasks/{task}` answers `202` with the last report while it runs, then the action's own answer, as it would have come without the preference, kept for two minutes; `DELETE /api/tasks/{task}` says it is no longer wanted. A task is its caller's: the same user (a renewed token is the same user) with the same `X-Client-Id` as the request that started it, or it is `404`. A user holds at most four tasks, running or with an answer not read, whatever the client's id (`429` past it). Without the preference, the action answers when it is done.\n\n**Security.** The server always runs with a JWT secret: every action requires `Authorization: Bearer <accessToken>`, except the session's, which give the token (`POST /api/auth/challenge`, then `POST /api/auth/login`; `POST /api/auth/refresh` renews it), and the product image. An action for some roles only says which in its summary, and refuses anyone else with 403 `api.FORBIDDEN`. The tokens are signed with `security.jwt.secret`, or, without it, with a key the server makes once and keeps in its work directory: security is always on.\n",
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/license/mit"
+    },
+    "version": "1.0.0"
   },
   "servers": [
     {
@@ -13,7 +17,7 @@
   "tags": [
     {
       "name": "product",
-      "description": "The catalog, as the presentation reads it, the products' images, and the change of a price or of an image, which only the roles ADMIN and MANAGER may make."
+      "description": "The catalog, as the presentation reads it, the products' images, and the change of a price, which only the roles ADMIN and MANAGER may make."
     },
     {
       "name": "purchase",
@@ -22,9 +26,138 @@
     {
       "name": "session",
       "description": "Signing in (SCRAM-SHA-256 challenge and proof), resuming, renewing and ending a session; who it is for."
+    },
+    {
+      "name": "task",
+      "description": "Following the task of an action that reports how far it got, asked with `Prefer: respond-async`, and saying it is no longer wanted"
     }
   ],
   "paths": {
+    "/tasks/{task}": {
+      "get": {
+        "tags": [
+          "task"
+        ],
+        "summary": "Follows a task",
+        "description": "While it runs, `202` with its last report; once done, the answer of its action, as it would have come without `Prefer`, kept for 2 minutes",
+        "operationId": "TaskFollow",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The task's id, from the answer that started it"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Still running",
+            "headers": {
+              "Server-Timing": {
+                "description": "The time the server took to answer, in milliseconds: `total;dur=1.234`",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductImageUpdateTask"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "api.SESSION_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such task of the caller's (or no longer kept): api.NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {}
+        ]
+      },
+      "delete": {
+        "tags": [
+          "task"
+        ],
+        "summary": "Says a task is no longer wanted",
+        "description": "Its action is told it is no longer wanted, and may stop; a task already done is dropped",
+        "operationId": "TaskStop",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The task's id, from the answer that started it"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done; no answer",
+            "headers": {
+              "Server-Timing": {
+                "description": "The time the server took to answer, in milliseconds: `total;dur=1.234`",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "api.SESSION_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such task of the caller's (or no longer kept): api.NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {}
+        ]
+      }
+    },
     "/products": {
       "get": {
         "tags": [
@@ -50,7 +183,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+                "description": "The time the server took, in milliseconds: to carry the action out, then to answer: `action;dur=12.345, total;dur=13.456`",
                 "schema": {
                   "type": "string"
                 }
@@ -141,7 +274,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+                "description": "The time the server took, in milliseconds: to carry the action out, then to answer: `action;dur=12.345, total;dur=13.456`",
                 "schema": {
                   "type": "string"
                 }
@@ -217,11 +350,11 @@
           {
             "name": "page",
             "in": "query",
-            "description": "The page, from 0; 0 when absent",
+            "description": "The page, from 1; 1 when absent, the last past it",
             "schema": {
               "type": "integer",
               "format": "int32",
-              "minimum": 0
+              "minimum": 1
             }
           },
           {
@@ -241,7 +374,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+                "description": "The time the server took, in milliseconds: to carry the action out, then to answer: `action;dur=12.345, total;dur=13.456`",
                 "schema": {
                   "type": "string"
                 }
@@ -324,7 +457,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+                "description": "The time the server took, in milliseconds: to carry the action out, then to answer: `action;dur=12.345, total;dur=13.456`",
                 "schema": {
                   "type": "string"
                 }
@@ -407,6 +540,70 @@
         ]
       }
     },
+    "/session/intent-key": {
+      "get": {
+        "tags": [
+          "session"
+        ],
+        "summary": "The caller's key for signing the addresses of their web client",
+        "operationId": "IntentKeyQuery",
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "headers": {
+              "Server-Timing": {
+                "description": "The time the server took, in milliseconds: to carry the action out, then to answer: `action;dur=12.345, total;dur=13.456`",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntentKey"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`api.SESSION_EXPIRED`: The session is over. Sign in again to go on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`api.INTERNAL`: Something went wrong on the server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: The service is unavailable now. Try again in a moment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/auth/challenge": {
       "post": {
         "tags": [
@@ -431,7 +628,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+                "description": "The time the server took, in milliseconds: to carry the action out, then to answer: `action;dur=12.345, total;dur=13.456`",
                 "schema": {
                   "type": "string"
                 }
@@ -495,7 +692,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/auth/login": {
@@ -522,7 +720,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+                "description": "The time the server took, in milliseconds: to carry the action out, then to answer: `action;dur=12.345, total;dur=13.456`",
                 "schema": {
                   "type": "string"
                 }
@@ -586,7 +784,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/auth/resume": {
@@ -613,7 +812,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+                "description": "The time the server took, in milliseconds: to carry the action out, then to answer: `action;dur=12.345, total;dur=13.456`",
                 "schema": {
                   "type": "string"
                 }
@@ -677,7 +876,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/auth/refresh": {
@@ -704,7 +904,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+                "description": "The time the server took, in milliseconds: to carry the action out, then to answer: `action;dur=12.345, total;dur=13.456`",
                 "schema": {
                   "type": "string"
                 }
@@ -768,7 +968,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/auth/logout": {
@@ -795,7 +996,7 @@
             "description": "Done; no answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+                "description": "The time the server took, in milliseconds: to carry the action out, then to answer: `action;dur=12.345, total;dur=13.456`",
                 "schema": {
                   "type": "string"
                 }
@@ -842,7 +1043,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/session": {
@@ -857,7 +1059,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+                "description": "The time the server took, in milliseconds: to carry the action out, then to answer: `action;dur=12.345, total;dur=13.456`",
                 "schema": {
                   "type": "string"
                 }
@@ -933,7 +1135,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+                "description": "The time the server took, in milliseconds: to carry the action out, then to answer: `action;dur=12.345, total;dur=13.456`",
                 "schema": {
                   "type": "string"
                 }
@@ -1040,7 +1242,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+                "description": "The time the server took, in milliseconds: to carry the action out, then to answer: `action;dur=12.345, total;dur=13.456`",
                 "schema": {
                   "type": "string"
                 }
@@ -1149,6 +1351,17 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          {
+            "name": "Prefer",
+            "in": "header",
+            "description": "`respond-async` answers at once, `202`, with a task to follow at `Location`: its reports while it runs, then this answer",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "respond-async"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -1167,9 +1380,39 @@
             "description": "Done; no answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+                "description": "The time the server took, in milliseconds: to carry the action out, then to answer: `action;dur=12.345, total;dur=13.456`",
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Asked with `Prefer: respond-async`: the task to follow",
+            "headers": {
+              "Location": {
+                "description": "Where the task is followed",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Preference-Applied": {
+                "description": "`respond-async`: the preference was applied",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Server-Timing": {
+                "description": "The time the server took to answer, in milliseconds: `total;dur=1.234`",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductImageUpdateTask"
                 }
               }
             }
@@ -1216,6 +1459,16 @@
           },
           "409": {
             "description": "`api.IN_PROGRESS`: A copy of this request is still being carried out. Send it again later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`api.TOO_MANY_REQUESTS`: Too many requests. Wait and try again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1276,7 +1529,7 @@
             "description": "The answer",
             "headers": {
               "Server-Timing": {
-                "description": "The time the server took to carry the action out, in milliseconds: `action;dur=12.345`",
+                "description": "The time the server took, in milliseconds: to carry the action out, then to answer: `action;dur=12.345, total;dur=13.456`",
                 "schema": {
                   "type": "string"
                 }
@@ -1349,11 +1602,6 @@
       }
     },
     "/image/product/{productId}.png": {
-      "servers": [
-        {
-          "url": "/"
-        }
-      ],
       "get": {
         "tags": [
           "product"
@@ -1365,29 +1613,29 @@
           {
             "name": "productId",
             "in": "path",
+            "description": "The product",
             "required": true,
             "schema": {
               "type": "integer",
               "format": "int64"
-            },
-            "description": "The product"
+            }
           },
           {
             "name": "size",
             "in": "query",
+            "description": "Pixels on the longer side, 16 to 1024; the original without it",
             "schema": {
               "type": "integer",
               "format": "int32"
-            },
-            "description": "Pixels on the longer side, 16 to 1024; the original without it"
+            }
           },
           {
             "name": "If-None-Match",
             "in": "header",
+            "description": "The `ETag` of the image already held",
             "schema": {
               "type": "string"
-            },
-            "description": "The `ETag` of the image already held"
+            }
           }
         ],
         "responses": {
@@ -1428,16 +1676,6 @@
               }
             }
           },
-          "503": {
-            "description": "`api.UNAVAILABLE`: the database is out of reach",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorBody"
-                }
-              }
-            }
-          },
           "500": {
             "description": "`api.INTERNAL`: anything else went wrong",
             "content": {
@@ -1447,9 +1685,25 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "`api.UNAVAILABLE`: the database is out of reach",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
           }
+        },
+        "security": []
+      },
+      "servers": [
+        {
+          "url": "/"
         }
-      }
+      ]
     }
   },
   "components": {
@@ -1508,7 +1762,7 @@
           "page": {
             "type": "integer",
             "format": "int32",
-            "description": "The page, from 0"
+            "description": "The page, from 1: the one asked, or the last when it was past it"
           },
           "totalPages": {
             "type": "integer",
@@ -1553,6 +1807,9 @@
       "Checkout": {
         "type": "object",
         "description": "A checkout: the lines to buy, under an id the client chose for this attempt",
+        "required": [
+          "checkoutId"
+        ],
         "properties": {
           "checkoutId": {
             "type": "string",
@@ -1571,6 +1828,10 @@
       "PurchaseLine": {
         "type": "object",
         "description": "A line of a purchase to record: a product and how many of it. The price is not sent: a product costs what it costs when the purchase is recorded",
+        "required": [
+          "productId",
+          "quantity"
+        ],
         "properties": {
           "productId": {
             "type": "integer",
@@ -1585,9 +1846,22 @@
           }
         }
       },
+      "IntentKey": {
+        "type": "object",
+        "description": "The key that signs the addresses of the caller's web client",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The key, the same for the user from the first call on (Base64)"
+          }
+        }
+      },
       "UserName": {
         "type": "object",
         "description": "Who a sign-in is for, in a request body",
+        "required": [
+          "userName"
+        ],
         "properties": {
           "userName": {
             "type": "string",
@@ -1621,6 +1895,11 @@
       "Credentials": {
         "type": "object",
         "description": "A user's answer to the challenge: the proof that they know the password, which itself never leaves the client",
+        "required": [
+          "nonce",
+          "proof",
+          "userName"
+        ],
         "properties": {
           "userName": {
             "type": "string",
@@ -1660,10 +1939,6 @@
             "type": "string",
             "description": "When the access token expires (ISO-8601, UTC)"
           },
-          "intentSignKey": {
-            "type": "string",
-            "description": "The key that signs the web client's addresses for this user"
-          },
           "serverSignature": {
             "type": "string",
             "description": "The server's SCRAM signature (Base64): proof that it holds the user's verifier; only on a sign-in with the password"
@@ -1699,6 +1974,9 @@
       "SessionToken": {
         "type": "object",
         "description": "A token of a session, in a request body: the refresh token or the persistent one",
+        "required": [
+          "token"
+        ],
         "properties": {
           "token": {
             "type": "string",
@@ -1818,6 +2096,29 @@
               "type": "string"
             },
             "description": "The values the message speaks of, by name (`seconds` to wait, on a 429)"
+          }
+        }
+      },
+      "ProductImageUpdateTask": {
+        "type": "object",
+        "description": "A task of ProductImageUpdate: its id, and its last report",
+        "required": [
+          "progress",
+          "task"
+        ],
+        "properties": {
+          "task": {
+            "type": "string",
+            "description": "The task's id"
+          },
+          "progress": {
+            "type": "string",
+            "enum": [
+              "CHECKING",
+              "SAVING"
+            ],
+            "nullable": true,
+            "description": "The step the server reached; null for none yet"
           }
         }
       }

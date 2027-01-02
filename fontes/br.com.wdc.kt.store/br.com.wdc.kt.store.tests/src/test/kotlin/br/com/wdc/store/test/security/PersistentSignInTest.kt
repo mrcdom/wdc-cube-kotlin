@@ -3,12 +3,12 @@ package br.com.wdc.store.test.security
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
-import br.com.wdc.store.api.session.SignIn
+import br.com.wdc.framework.api.session.SignIn
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PERSISTENT_LOGIN
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
-import br.com.wdc.store.persistence.security.PersistentLoginStore
+import br.com.wdc.framework.auth.PersistentLogins
 import br.com.wdc.store.presentation.StorageKeys
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
@@ -28,10 +28,11 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.extension.RegisterExtension
+import br.com.wdc.store.persistence.StoreRepositoryBootstrap.STORE_DSL
 
 /**
  * The persistent sign-in: a random token the client keeps between runs, which the server knows only by its digest
@@ -82,7 +83,7 @@ class PersistentSignInTest {
     private fun persistentSignInsOfJdoe() = dsl().fetchCount(EN_PERSISTENT_LOGIN, EN_PERSISTENT_LOGIN.USERID.eq(DBReset.JOHN_DOE_ID))
 
     @Test
-    fun aSignIn_keepsOnTheServerOnlyTheTokensDigest(): Unit = runBlocking {
+    fun aSignIn_keepsOnTheServerOnlyTheTokensDigest() = runTest {
         signIn()
         val token = keptToken()
 
@@ -92,7 +93,7 @@ class PersistentSignInTest {
     }
 
     @Test
-    fun aReleasedApplication_endsItsSession_andKeepsThePersistentSignIn(): Unit = runBlocking {
+    fun aReleasedApplication_endsItsSession_andKeepsThePersistentSignIn() = runTest {
         signIn()
         assertEquals(1, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID)))
         val token = keptToken()
@@ -115,17 +116,17 @@ class PersistentSignInTest {
     }
 
     @Test
-    fun aSignInThatEndsAfterTheRelease_isSignedOutAsItEnds_withThePersistentSignInItMade(): Unit = runBlocking {
+    fun aSignInThatEndsAfterTheRelease_isSignedOutAsItEnds_withThePersistentSignInItMade() = runTest {
         // the window closed while the sign-in was on its way: no client is left to use its session, nor to keep the
         // persistent sign-in it made
         LoginKeys(app).flip()
         val login = LoginViewMock.cast(app.getRootView()!!.contentView)
 
         // the sign-in is held on its way to the server, and the application is released meanwhile
-        val real = app.actions
+        val real = app.runner
         val onItsWay = CompletableDeferred<Unit>()
         val server = CompletableDeferred<Unit>()
-        app.actions = object : ActionRunner {
+        app.runner = object : ActionRunner {
             override suspend fun <O> run(action: ApiAction<O>): O {
                 if (action is SignIn) {
                     onItsWay.complete(Unit)
@@ -141,7 +142,7 @@ class PersistentSignInTest {
         server.complete(Unit)
         entering.join()
 
-        assertNotNull(app.releaseSignOut, "the session that opened after the release").join()
+        assertNull(app.releaseSignOut, "the sign-in ended the session it opened itself, before it failed")
         assertNull(app.subject, "no one is signed in on the released application")
         assertNull(login.scope.error, "and the login reports no failure")
         assertEquals(0, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID)))
@@ -150,7 +151,7 @@ class PersistentSignInTest {
     }
 
     @Test
-    fun aResumeThatEndsAfterTheRelease_isSignedOutAsItEnds_andTheClientKeepsItsToken(): Unit = runBlocking {
+    fun aResumeThatEndsAfterTheRelease_isSignedOutAsItEnds_andTheClientKeepsItsToken() = runTest {
         signIn()
         val token = keptToken()
         app.release()
@@ -161,7 +162,7 @@ class PersistentSignInTest {
         nextRun.release()
         nextRun.resumeSession()
 
-        assertNotNull(nextRun.releaseSignOut, "the session that opened after the release").join()
+        assertNull(nextRun.releaseSignOut, "the resume ended the session it opened itself, before it failed")
         assertEquals(0, dsl().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID)))
         assertEquals(1, persistentSignInsOfJdoe(), "the persistent sign-in stays")
         assertEquals(token, persistentStore.get(StorageKeys.AUTH_TOKEN))
@@ -174,7 +175,7 @@ class PersistentSignInTest {
     }
 
     @Test
-    fun theKeptToken_signsTheUserInAgain_onTheNextRun(): Unit = runBlocking {
+    fun theKeptToken_signsTheUserInAgain_onTheNextRun() = runTest {
         signIn()
         val nextRun = StoreApplicationMock(sessionStore, persistentStore)
         try {
@@ -187,7 +188,7 @@ class PersistentSignInTest {
     }
 
     @Test
-    fun signingOut_endsThePersistentSignIn_evenForACopyKeptElsewhere(): Unit = runBlocking {
+    fun signingOut_endsThePersistentSignIn_evenForACopyKeptElsewhere() = runTest {
         val home = signIn()
         val copy = keptToken()
 
@@ -199,7 +200,7 @@ class PersistentSignInTest {
     }
 
     @Test
-    fun aChangeOfTheUser_endsTheirPersistentSignIns(): Unit = runBlocking {
+    fun aChangeOfTheUser_endsTheirPersistentSignIns() = runTest {
         signIn()
         val copy = keptToken()
 
@@ -210,7 +211,7 @@ class PersistentSignInTest {
     }
 
     @Test
-    fun aTokenGivenForWhatTheUserNoLongerIs_isRefused_andForgotten(): Unit = runBlocking {
+    fun aTokenGivenForWhatTheUserNoLongerIs_isRefused_andForgotten() = runTest {
         signIn()
         val token = keptToken()
         // as if the password changed while the sign-in that gave it was being made
@@ -223,7 +224,7 @@ class PersistentSignInTest {
 
     @Test
     fun anExpiredToken_isRefused_andForgotten() {
-        val expired = PersistentLoginStore(ttl = Duration.ofSeconds(-1))
+        val expired = PersistentLogins(STORE_DSL, ttl = Duration.ofSeconds(-1))
         val token = expired.create(DBReset.JOHN_DOE_ID, "stamp")
 
         assertNull(expired.find(token))
@@ -231,7 +232,7 @@ class PersistentSignInTest {
     }
 
     @Test
-    fun aTokenTheServerNeverGave_signsNoOneIn(): Unit = runBlocking {
+    fun aTokenTheServerNeverGave_signsNoOneIn() = runTest {
         assertNull(server.loginWithPersistentToken("made-up"))
         assertNull(server.loginWithPersistentToken(""))
     }

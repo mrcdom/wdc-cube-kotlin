@@ -2,78 +2,122 @@ package br.com.wdc.store.backend
 
 import br.com.wdc.framework.api.security.CryptoProvider
 import br.com.wdc.framework.api.security.JceCryptoProvider
+import br.com.wdc.framework.api.server.ApiDispatcher
+import br.com.wdc.framework.api.server.ApiRegistry
+import br.com.wdc.framework.api.server.ApiTasks
+import br.com.wdc.framework.auth.AuthenticationServiceImpl
+import br.com.wdc.framework.auth.JwtSecretFile
+import br.com.wdc.framework.auth.JwtSecretRule
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
-import br.com.wdc.framework.commons.log.Log
+import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor
 import br.com.wdc.framework.commons.util.Defer
-import br.com.wdc.framework.cube.remote.RemoteAppSecurity
-import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
+import br.com.wdc.framework.domain.config.AppConfig
+import br.com.wdc.framework.domain.security.AuthenticationService
+import br.com.wdc.store.api.impl.StoreApiImpls
+import br.com.wdc.store.api.rest.StoreApiRoutes
 import br.com.wdc.store.backend.cluster.ClusterKey
 import br.com.wdc.store.backend.cluster.ClusterMesh
 import br.com.wdc.store.backend.cluster.StoreCluster
 import br.com.wdc.store.backend.observability.Observability
 import br.com.wdc.store.backend.supports.SqlDataSourceSupport
 import br.com.wdc.store.domain.StoreConfig
-import br.com.wdc.store.domain.config.AppConfig
-import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
-import br.com.wdc.store.persistence.concurrent.ScheduledExecutorAdapter
-import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
 import br.com.wdc.store.scripts.sgbd.DBCreate
-import br.com.wdc.store.view.remote.RemoteStoreApplication
-import br.com.wdc.store.view.remote.RemoteUserSessions
-import br.com.wdc.store.view.remote.VirtualThreadFactory
-import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledExecutorService
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
+import br.com.wdc.store.view.remote.RemoteHostBootstrap
+import io.javalin.config.JavalinConfig
+import javax.sql.DataSource
 
 /**
- * @param config the service configuration, already loaded from the work directory
+ * The context of the server whose remote views [remoteHost] hosts.
+ *
+ * @param remoteHost the remote views' host of the server this context belongs to
  */
-class BusinessContext(private val config: AppConfig) {
+class BusinessContext(private val remoteHost: RemoteHostBootstrap) {
 
     companion object {
-        private val LOG = Log.getLogger("BusinessContext")
+        /**
+         * The secret the server signs with: the configured one, or the work directory's own, made on the first start
+         * ([JwtSecretFile]) — but not for a mesh (`cluster.peers`), whose instances must all have the same one. A weak
+         * one is refused ([JwtSecretRule]): anyone could make tokens.
+         */
+        internal fun jwtSecretOf(config: AppConfig): String {
+            val configured = config.get("security.jwt.secret")
+            check(config.getList("cluster.peers").isEmpty() || !configured.isNullOrBlank()) {
+                "cluster.peers needs security.jwt.secret, the same on every instance: the instances accept each " +
+                    "other's tokens and prove to each other a key derived from it"
+            }
+            return JwtSecretRule.require(JwtSecretFile.ensure(config))
+        }
     }
 
-    private val cleanUp = Defer()
+    /** The module's DataSource, once [configure] ran; `null` before. */
+    @Volatile
+    var dataSource: DataSource? = null
+        private set
 
-    /** The other instances to tell what they must know (`cluster.peers`); `null` without them. */
+    @Volatile
+    private var apiRegistry: ApiRegistry? = null
+
+    @Volatile
+    private var apiDispatcher: ApiDispatcher? = null
+
+    /** The mesh to the other instances; `null` without `cluster.peers`. */
+    @Volatile
     var cluster: StoreCluster? = null
         private set
 
-    /** The metrics and health checks; set by [start]. */
+    /** The metrics and health checks; set by [configure]. */
     lateinit var observability: Observability
         private set
 
-    /**
-     * The remote view's sessions; set by [start]. Their ids and addresses are signed with a key every instance of this
-     * configuration shares, derived from the JWT secret ([RemoteSigningKey]).
-     */
-    lateinit var remoteApps: RemoteApplicationRegistry
-        private set
+    /** What runs the background work, from [configure] until its clean-up. */
+    @Volatile
+    private var scheduler: ThreadScheduledExecutor? = null
 
     /** The addresses of `cluster.peers`, connected to once the server is up ([startCluster]). */
-    private val peers: List<String> = config.getList("cluster.peers")
+    private var peers: List<String> = listOf()
 
-    fun stop() {
-        cluster = null
-        cleanUp.run()
-        ScheduledExecutor.BEAN.set(null)
-        CryptoProvider.BEAN.set(null)
+    /**
+     * Publishes the store's actions at `<prefix>/api`, and their OpenAPI document at `<prefix>/openapi.json`; after
+     * [configure].
+     */
+    fun configureApi(config: JavalinConfig, prefix: String) {
+        StoreApiRoutes.configure(config, prefix.removePrefix("/").ifEmpty { null }, apiRegistry!!, apiDispatcher!!)
     }
 
-    fun start() {
-        requireSecret()
+    fun configure(cleanUp: Defer) {
         try {
-            CryptoProvider.BEAN.set(JceCryptoProvider())
+            // loaded from the work directory by BackendServer.main
+            val config = StoreConfig.config!!
+            // before anything opens: a server that would refuse its secret stops without touching the database
+            val jwtSecret = jwtSecretOf(config)
+            this.peers = config.getList("cluster.peers")
 
-            val scheduledExecutor = createScheduledExecutor()
-            ScheduledExecutor.BEAN.set(ScheduledExecutorAdapter(scheduledExecutor))
+            // CryptoProvider is required by PasswordUtil (used by the presentation layer on login)
+            CryptoProvider.BEAN.set(JceCryptoProvider())
+            cleanUp.push { CryptoProvider.BEAN.set(null) }
+
+            // The background work: the remote sessions' flush and expiry, the eviction of expired sessions, the tasks
+            // of the actions, and the presenters' timers (ScheduledExecutor.BEAN)
+            val scheduler = ThreadScheduledExecutor.ofVirtualThreads("ScheduledTasks")
+            this.scheduler = scheduler
+            ScheduledExecutor.BEAN.set(scheduler)
+            cleanUp.push {
+                scheduler.close()
+                ScheduledExecutor.BEAN.set(null)
+                this.scheduler = null
+            }
 
             val dataSourceSupport = SqlDataSourceSupport(config, StoreConfig.dataDir)
             val dataSource = dataSourceSupport.init(cleanUp)
+            this.dataSource = dataSource
+            cleanUp.push { this.dataSource = null }
 
+            // The module's DataSource is injected into the bootstrap (no global holder): it binds this module's
+            // DSLContext and TransactionService to this DataSource.
+            StoreRepositoryBootstrap.initialize(dataSource, dataSourceSupport.logSql, dataSourceSupport.dialect, cleanUp)
+
+            // Schema: creates what is missing and seeds a new database; database.reset clears the rows and seeds again.
             dataSource.connection.use { connection ->
                 val command = DBCreate().withConnection(connection)
                 if (config.getBoolean("database.reset", false)) {
@@ -82,109 +126,93 @@ class BusinessContext(private val config: AppConfig) {
                 command.run()
             }
 
-            StoreRepositoryBootstrap.initialize(dataSource, dataSourceSupport.logSql, dataSourceSupport.dialect, cleanUp)
+            // The store's actions: what the web server publishes at /api and what the presenters here call
+            val apiRegistry = StoreApiImpls.start(cleanUp)
+            this.apiRegistry = apiRegistry
 
-            // set, or the work directory's own ([requireSecret]): security is always on
-            val jwtSecret = checkNotNull(StoreConfig.jwtSecret) { "security.jwt.secret was neither set nor read" }
-            val maxSessions = config.getInt("server.maxSessions", RemoteApplicationRegistry.UNLIMITED)
-            if (maxSessions >= 1) LOG.info("Remote sessions limited to {} at once", maxSessions)
-            remoteApps = RemoteStoreApplication.registry(RemoteAppSecurity(RemoteSigningKey.from(jwtSecret)), maxSessions)
-            val sessionTtlSeconds = config.getInt("server.sessionTtlSeconds", -1)
-            if (sessionTtlSeconds == 0) {
-                remoteApps.sessionLifeSpan = Duration.ZERO
-                LOG.info("Remote sessions released as their socket closes")
-            } else if (sessionTtlSeconds > 0) {
-                remoteApps.sessionLifeSpan = sessionTtlSeconds.seconds
-                LOG.info("Remote sessions kept {} s without their socket", sessionTtlSeconds)
-            }
+            StoreConfig.Internals.setJwtSecret(jwtSecret)
 
-            // first, so that what the rest counts from its start reaches /metrics
+            // first, so that what the rest counts from its start reaches /metrics; it follows the remote view sessions
             observability = Observability(
                 token = config.get("management.token")?.takeIf { it.isNotBlank() },
                 dataSource = dataSource,
-                remoteApps = remoteApps,
+                remoteApps = remoteHost.configureHosting(),
                 cluster = { cluster },
             )
             observability.start(cleanUp)
 
-            // releases the remote React applications whose client went away
-            val remoteCleanup = remoteApps.startCleanup(scheduledExecutor)
-            cleanUp.push { remoteCleanup.close() }
-
-            val cluster = createCluster(jwtSecret)
+            val cluster = createCluster(jwtSecret, cleanUp)
             StoreRepositoryBootstrap.initializeSecurity(
                 jwtSecret = jwtSecret,
+                scheduler = scheduler,
                 refreshTokenTtlDays = StoreConfig.refreshTokenTtlDays,
                 cleanUp = cleanUp,
                 events = cluster?.sessionEvents,
             )
-            // drops the expired sessions and the unanswered login challenges, even when no one signs in
-            (AuthenticationService.BEAN.getOrNull() as? AuthenticationServiceImpl)?.let { auth ->
-                val cleanup = auth.startCleanup(scheduledExecutor)
-                cleanUp.push { cleanup.close() }
-                // a remote view is signed in as its user with no token to refuse: it is signed out when the
-                // user's sessions are ended, on this instance or on another
-                val remoteUsers = RemoteUserSessions(remoteApps).follow(auth)
-                cleanUp.push { remoteUsers.close() }
+            followUsersFromRemoteViews(cleanUp)
+
+            // an action that reports runs as a task, on the server's scheduler, for a client that prefers one. Made
+            // last, so that it closes first: its tasks are cancelled and waited for while the data source, the
+            // authentication, the mesh and the scheduler they run on are still there
+            val tasks = ApiTasks(scheduler)
+            cleanUp.push { tasks.close() }
+            this.apiDispatcher = ApiDispatcher(apiRegistry, tasks)
+            cleanUp.push {
+                this.apiRegistry = null
+                this.apiDispatcher = null
             }
-
-            LOG.info("WDC Store backend context initialized with database {}", dataSourceSupport.jdbcUrl)
         } catch (e: Exception) {
-            throw IllegalStateException("Failed to initialize the store backend context", e)
+            throw IllegalStateException("Failed to configure store backend context", e)
         }
     }
 
     /**
-     * The key everything the backend proves hangs on: `security.jwt.secret`, which has to be a secret
-     * ([JwtSecretRule]) — too short, or the example's text, and the backend does not start.
-     *
-     * Without it, the backend uses the key of its work directory, `config/jwt.secret` ([JwtSecretRule.ofWorkDirectory]),
-     * made and written there on the first start without one: the sessions outlive a restart, and there is one way to
-     * run, always secure. A key of one work directory is no other instance's, so `cluster.peers` needs the secret set.
+     * Makes the remote views follow their user: when a user's sessions are ended — here or on another instance — the
+     * remote views signed in as that user are signed out, if the user changed; when notices may have been missed, every
+     * remote view checks its user. A remote view holds no session of the API that could be refused instead.
      */
-    internal fun requireSecret() {
-        val jwtSecret = StoreConfig.jwtSecret
-        if (!jwtSecret.isNullOrBlank()) {
-            JwtSecretRule.require(jwtSecret)
-            return
-        }
-        check(peers.isEmpty()) {
-            "cluster.peers needs security.jwt.secret, the same on every instance: the instances prove to each other a " +
-                "key derived from it"
-        }
-        val configDir = checkNotNull(StoreConfig.configDir) { "Work directory not given" }
-        val (secret, made) = JwtSecretRule.ofWorkDirectory(configDir)
-        StoreConfig.Internals.setJwtSecret(secret)
-        if (made) {
-            LOG.warn("No security.jwt.secret: a new key was made and written to {}, which signs the sessions from now on", configDir.resolve(JwtSecretRule.FILE_NAME))
-        } else {
-            LOG.info("No security.jwt.secret: the sessions are signed with the work directory's key ({})", configDir.resolve(JwtSecretRule.FILE_NAME))
-        }
+    private fun followUsersFromRemoteViews(cleanUp: Defer) {
+        val auth = AuthenticationService.BEAN.getOrNull() as? AuthenticationServiceImpl ?: return
+        val ended = auth.onUserSessionsEnded(remoteHost::signOutUser)
+        val missed = auth.onNoticesMissed(remoteHost::signOutChangedUsers)
+        cleanUp.push { ended.close() }
+        cleanUp.push { missed.close() }
     }
 
     /**
-     * The mesh to the other instances, when `cluster.peers` names them. Their proof of being one of them is a key
-     * derived from the JWT secret, so the mesh needs it.
+     * The mesh to the other instances, when `cluster.peers` names them; it tells them, and learns from them, the
+     * sessions and the product images that change. Their proof of being one of them is a key derived from the JWT
+     * secret, so the mesh needs it.
      */
-    private fun createCluster(jwtSecret: String): StoreCluster? {
+    private fun createCluster(jwtSecret: String, cleanUp: Defer): StoreCluster? {
         if (peers.isEmpty()) return null
         val mesh = ClusterMesh(ClusterKey.from(jwtSecret))
         cleanUp.push { mesh.close() }
         val cluster = StoreCluster(mesh)
         val images = cluster.shareImageChanges()
         cleanUp.push { images.close() }
-        val remoteSessions = cluster.shareRemoteSessions(remoteApps)
-        cleanUp.push { remoteSessions.close() }
         this.cluster = cluster
+        cleanUp.push { this.cluster = null }
         return cluster
     }
 
-    /** Connects to the other instances: once this one is up, so that their connections to it find it. */
-    fun startCluster() {
-        cluster?.mesh?.start(peers)
+    /** Adds the mesh's route, and has it tell the remote view sessions made here (once the remote host is configured). */
+    fun configureCluster(config: JavalinConfig, cleanUp: Defer) {
+        val cluster = this.cluster ?: return
+        cluster.mesh.configure(config)
+        val registry = remoteHost.registry()
+        if (registry != null) {
+            val remoteSessions = cluster.shareRemoteSessions(registry)
+            cleanUp.push { remoteSessions.close() }
+        }
     }
 
-    private fun createScheduledExecutor(): ScheduledExecutorService {
-        return Executors.newScheduledThreadPool(1, VirtualThreadFactory.ofVirtual("ScheduledTasks"))
+    fun start(cleanUp: Defer) {
+        remoteHost.start(scheduler!!, cleanUp)
+    }
+
+    /** Connects to the other instances: once this one answers, so that each can reach its own address too. */
+    fun startCluster() {
+        cluster?.mesh?.start(peers)
     }
 }

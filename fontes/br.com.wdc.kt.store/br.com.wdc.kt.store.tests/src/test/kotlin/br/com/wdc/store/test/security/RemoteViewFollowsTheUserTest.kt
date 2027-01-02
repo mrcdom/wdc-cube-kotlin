@@ -1,8 +1,10 @@
 package br.com.wdc.store.test.security
 
+import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor
 import br.com.wdc.framework.api.security.PasswordVerifiers
+import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.StoreTransactions
 import br.com.wdc.framework.domain.security.AuthenticationService
@@ -10,11 +12,12 @@ import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
-import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
+import br.com.wdc.framework.auth.AuthenticationServiceImpl
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.REMOTE_APPS
+import br.com.wdc.store.test.util.REMOTE_HOSTING
 import br.com.wdc.store.test.util.RemoteChannelClient
 import br.com.wdc.store.test.util.RemoteChannelClient.Companion.BROWSER
 import br.com.wdc.store.test.util.RestTestEnvironment
@@ -70,12 +73,16 @@ class RemoteViewFollowsTheUserTest {
         private lateinit var host: Javalin
         private var following: AutoCloseable? = null
 
+        /** The registry's background work, while the host serves. */
+        private val SCHEDULER = ThreadScheduledExecutor.ofVirtualThreads("test-registry")
+        private val registryWork = Defer()
+
         @JvmStatic
         @BeforeAll
         fun startHost() {
             host = Javalin.create { config -> DispatcherController.configure(config, REMOTE_APPS) }.start("127.0.0.1", 0)
-            REMOTE_APPS.startFlushing()
-            following = RemoteUserSessions(REMOTE_APPS).follow(AuthenticationService.BEAN.get() as AuthenticationServiceImpl)
+            REMOTE_APPS.init(SCHEDULER, registryWork)
+            following = RemoteUserSessions(REMOTE_HOSTING).follow(AuthenticationService.BEAN.get() as AuthenticationServiceImpl)
         }
 
         @JvmStatic
@@ -83,7 +90,7 @@ class RemoteViewFollowsTheUserTest {
         fun stopHost() {
             StoreConfig.Internals.setAuthRequestsPerMinute(limitBefore)
             following?.close()
-            REMOTE_APPS.stopFlushing()
+            registryWork.run()
             host.stop()
         }
     }
@@ -180,7 +187,7 @@ class RemoteViewFollowsTheUserTest {
 
         updateUser(
             entity = User().apply { id = DBReset.JOHN_DOE_ID; password = PasswordVerifiers.fromPassword("n3w-password") },
-            projection = User().apply { password = ProjectionValues.str },
+            projection = User().apply { password = PV.str },
         )
 
         val login = assertSignedOut(jdoe)
@@ -207,7 +214,7 @@ class RemoteViewFollowsTheUserTest {
 
         updateUser(
             entity = User().apply { id = DBReset.JOHN_DOE_ID; roles = "CUSTOMER,MANAGER" },
-            projection = User().apply { roles = ProjectionValues.str },
+            projection = User().apply { roles = PV.str },
         )
 
         assertSignedOut(jdoe)
@@ -222,7 +229,7 @@ class RemoteViewFollowsTheUserTest {
         val jdoe = pageOf("jdoe")
         val transactions = StoreTransactions.BEAN.get()
         val newRoles = User().apply { id = DBReset.JOHN_DOE_ID; roles = "CUSTOMER,MANAGER" }
-        val rolesOnly = User().apply { roles = ProjectionValues.str }
+        val rolesOnly = User().apply { roles = PV.str }
 
         // rolled back: the user is what they were, and their page stays
         assertFailsWith<IllegalStateException> {
@@ -257,7 +264,7 @@ class RemoteViewFollowsTheUserTest {
 
         updateUser(
             entity = User().apply { id = DBReset.JANE_ROE_ID; userName = "jane" },
-            projection = User().apply { userName = ProjectionValues.str },
+            projection = User().apply { userName = PV.str },
         )
 
         assertSignedOut(jroe)
@@ -283,13 +290,13 @@ class RemoteViewFollowsTheUserTest {
 
         updateUser(
             entity = User().apply { id = DBReset.JOHN_DOE_ID; name = "John Q. Doe" },
-            projection = User().apply { name = ProjectionValues.str },
+            projection = User().apply { name = PV.str },
         )
         // and a change that does sign someone else out went all the way: what was to reach this page has reached it
         val jroe = pageOf("jroe")
         updateUser(
             entity = User().apply { id = DBReset.JANE_ROE_ID; roles = "MANAGER" },
-            projection = User().apply { roles = ProjectionValues.str },
+            projection = User().apply { roles = PV.str },
         )
         assertSignedOut(jroe)
 
@@ -309,7 +316,7 @@ class RemoteViewFollowsTheUserTest {
 
         updateUser(
             entity = User().apply { id = DBReset.JOHN_DOE_ID; roles = "MANAGER" },
-            projection = User().apply { roles = ProjectionValues.str },
+            projection = User().apply { roles = PV.str },
         )
         runBlocking { withTimeout(10_000) { while (app.subject != null) delay(20) } }
 

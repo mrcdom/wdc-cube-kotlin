@@ -1,5 +1,6 @@
 package br.com.wdc.framework.cube
 
+import br.com.wdc.framework.commons.concurrent.ProgressSink
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -8,16 +9,17 @@ import kotlin.concurrent.atomics.incrementAndFetch
 /**
  * A call that runs off the turn of the actions — a load from the server — and whose answer comes back in a turn of its
  * own, to the presenter that started it. Made by the presenter ([AbstractPresenter.delivery]), once, in a field,
- * and started as often as the screen needs: `purchasesLoad.start { app.fetchPurchases(page, size) }`.
+ * and started as often as the screen needs: `purchasesLoad.start { actions.run(PurchasesPageQuery(page, size)) }`.
  *
  * While the call runs, the screen keeps answering: the other actions, Back, another start. The answer is applied as
  * an action is — guarded, one at a time with the others ([CubeApplication.runAction]), the address republished — and
  * only when it is still wanted:
  *
  * - a start inside a navigation runs once the navigation is accepted ([CubeApplication.afterCommit]): a navigation
- *   that fails starts nothing;
+ *   that fails starts nothing, and leaves a load on its way before it as it was: its answer is still wanted;
  * - a later start, or [cancel], makes the earlier answers stale: only the last start's answer is applied (the page
- *   asked last, not the one that came last);
+ *   asked last, not the one that came last); inside a navigation, once it is accepted, and of several starts there
+ *   only the last one runs its call;
  * - once the presenter is released, no answer is applied.
  *
  * What the call needs of the screen is read when it is started, not inside the call: the call runs off the turn,
@@ -44,7 +46,13 @@ class Delivery<T> internal constructor(
     private val failed: suspend (Exception) -> Unit,
 ) {
 
-    /** The token of the last start: a counter that only goes up, never brought back by a failed navigation. */
+    /**
+     * The token of the last start or cancel asked: a counter that only goes up, never brought back by a failed
+     * navigation, so the token of a start it undid is not given again.
+     */
+    private val asked = AtomicLong(0)
+
+    /** The token of the last start or cancel that took effect: at once, or when its navigation was accepted. */
     private val lastStart = AtomicLong(0)
 
     /** The token of the last start whose answer came: its reports are no longer applied. */
@@ -75,19 +83,48 @@ class Delivery<T> internal constructor(
         return Reporting(this)
     }
 
-    /** Starts [call]; the answer of any earlier start is no longer applied. */
-    fun start(call: suspend () -> T) = run(lastStart.incrementAndFetch(), call)
+    /**
+     * Starts [call]; the answer of any earlier start is no longer applied. While a navigation runs, even one of
+     * another coroutine, both once it is accepted ([CubeApplication.afterCommit]), and neither when it fails.
+     */
+    fun start(call: suspend () -> T) = startWith { call }
 
-    private fun run(token: Long, call: suspend () -> T) {
+    private fun startWith(callOf: (token: Long) -> suspend () -> T) {
         val counted = !complementary
-        owner.app.afterCommit {
-            owner.app.deliver(call, { value, failure -> answer(token, value, failure) }, counted)
+        onceAccepted { token ->
+            owner.app.deliver(callOf(token), { value, failure -> answer(token, value, failure) }, counted)
         }
     }
 
-    /** No answer of the starts so far is applied. */
-    fun cancel() {
-        lastStart.incrementAndFetch()
+    /**
+     * No answer of the starts so far is applied. While a navigation runs, even one of another coroutine, once it is
+     * accepted ([CubeApplication.afterCommit]): one that fails gives up no load, whatever its presenters cancel as they
+     * leave.
+     */
+    fun cancel() = onceAccepted {
+        // making the earlier starts stale is all it does
+    }
+
+    /**
+     * Makes the earlier starts stale and runs [effect] with the token they give way to: at once, or when the
+     * navigation in progress is accepted, unless another start or cancel was asked after this one by then. Nothing on
+     * the way back of a failed navigation: what it made asks nothing of what stays, as it leaves.
+     */
+    private fun onceAccepted(effect: (token: Long) -> Unit) {
+        if (owner.app.navigation?.isGoingBack == true) return
+        val token = asked.incrementAndFetch()
+        owner.app.afterCommit {
+            if (token == asked.load() && takeEffect(token)) effect(token)
+        }
+    }
+
+    /** Makes [token] the last start; `false` when a later one, asked on another thread, already is. */
+    private fun takeEffect(token: Long): Boolean {
+        while (true) {
+            val last = lastStart.load()
+            if (last > token) return false
+            if (lastStart.compareAndSet(last, token)) return true
+        }
     }
 
     /** Waits for a turn of the actions; applies the answer only if it is still wanted. */
@@ -121,10 +158,9 @@ class Delivery<T> internal constructor(
         }
 
         /** Starts [call], which reports through the [Progress] it gets; earlier starts are no longer wanted. */
-        fun start(call: suspend (Progress<P>) -> T) {
-            val token = delivery.lastStart.incrementAndFetch()
+        fun start(call: suspend (Progress<P>) -> T) = delivery.startWith { token ->
             val progress = Progress<P>(delivery, token)
-            delivery.run(token) { call(progress) }
+            suspend { call(progress) }
         }
 
         /** As [Delivery.cancel]: no answer and no report of the starts so far is applied. */
@@ -133,23 +169,26 @@ class Delivery<T> internal constructor(
 
     /**
      * Where a call reports how far it got. A report is applied in a turn of the actions, guarded as the answer is;
-     * reports that come before their turn are merged, the newest wins. Safe to use from any thread.
+     * reports that come before their turn are merged, the newest wins. Safe to use from any thread. It is a
+     * [ProgressSink]: the call hands it to an action that reports (`actions.run(action, progress)`), and the action's
+     * reports come here; [ProgressSink.from] turns them into what the presenter shows.
      *
      * @param P what the call reports
      */
-    class Progress<P> internal constructor(private val delivery: Delivery<*>, private val token: Long) {
+    class Progress<P> internal constructor(private val delivery: Delivery<*>, private val token: Long) :
+        ProgressSink<P> {
 
         /** The newest report not yet applied; set while a turn to apply it is on its way. */
         private val latest = AtomicReference<Report<P>?>(null)
 
         /**
-         * Whether the answer is still wanted: `false` once a later start (even one whose navigation then fails),
+         * Whether the answer is still wanted: `false` once a later start (inside a navigation, once it is accepted),
          * [Delivery.cancel], the answer or the presenter's release made it stale. A long call checks it and stops early.
          */
-        val wanted: Boolean get() = delivery.wanted(token)
+        override val wanted: Boolean get() = delivery.wanted(token)
 
         /** Reports [value]; it replaces a report not yet applied. Nothing is reported once the call is not wanted. */
-        fun report(value: P) {
+        override fun report(value: P) {
             if (!wanted) return
             // a turn is on its way while a report waits: only a report that finds the box empty asks for one
             if (latest.exchange(Report(value)) != null) return

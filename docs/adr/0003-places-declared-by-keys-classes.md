@@ -1,7 +1,7 @@
 # 0003. Places are declared by keys classes, in a tree
 
 - **Date:** 2026-11-22
-- **Status:** Accepted; amended by [0072](0072-the-root-of-the-place-tree-is-a-presenter.md) (the root is a presenter, `CubeTreePlace.root`, and `CubeTreePlace.ROOT` is gone)
+- **Status:** Accepted; amended by [0072](0072-the-root-of-the-place-tree-is-a-presenter.md) (the root is a presenter, `CubeTreePlace.root`, and `CubeTreePlace.ROOT` is gone); amended by [0169](0169-small-forms-settled-by-the-review-of-the-deviations.md): a place is one class, `CubePlace` (`CubePlace.root(...)`, `child(...)`), and `CubeTreePlace` is gone
 
 ## Context
 

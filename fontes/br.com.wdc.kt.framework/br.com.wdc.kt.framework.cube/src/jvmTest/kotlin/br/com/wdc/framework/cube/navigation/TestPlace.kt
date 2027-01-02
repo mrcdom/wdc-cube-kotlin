@@ -1,23 +1,17 @@
 package br.com.wdc.framework.cube.navigation
 
-import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubePlace
-import br.com.wdc.framework.cube.CubePresenter
 
 /**
- * Test places with sequential IDs. Each place creates a TestPresenter via factory.
+ * Test places, made in this order so their ids grow from [ROOT] to [SETTINGS]. Each one's presenter is what the
+ * application makes for it ([TestApp.make]): a [TestPresenter], unless the test says otherwise.
  */
-enum class TestPlace(override val id: Int) : CubePlace {
-    ROOT(1),
-    HOME(2),
-    PRODUCTS(3),
-    PRODUCT_DETAIL(4),
-    CART(5),
-    RECEIPT(6),
-    SETTINGS(7);
-
-    @Suppress("UNCHECKED_CAST")
-    override fun <A : CubeApplication> presenterFactory(): (A) -> CubePresenter = { app ->
-        TestPresenter(app as TestApp, id)
-    }
+object TestPlace {
+    val ROOT: CubePlace = CubePlace.root("root") { app: TestApp -> app.make(TestPlace.ROOT) }
+    val HOME: CubePlace = ROOT.child("home") { app: TestApp -> app.make(TestPlace.HOME) }
+    val PRODUCTS: CubePlace = ROOT.child("products") { app: TestApp -> app.make(TestPlace.PRODUCTS) }
+    val PRODUCT_DETAIL: CubePlace = PRODUCTS.child("detail") { app: TestApp -> app.make(TestPlace.PRODUCT_DETAIL) }
+    val CART: CubePlace = ROOT.child("cart") { app: TestApp -> app.make(TestPlace.CART) }
+    val RECEIPT: CubePlace = ROOT.child("receipt") { app: TestApp -> app.make(TestPlace.RECEIPT) }
+    val SETTINGS: CubePlace = ROOT.child("settings") { app: TestApp -> app.make(TestPlace.SETTINGS) }
 }

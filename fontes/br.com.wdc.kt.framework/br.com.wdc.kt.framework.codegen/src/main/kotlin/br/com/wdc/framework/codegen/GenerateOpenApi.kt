@@ -1,16 +1,16 @@
 package br.com.wdc.framework.codegen
 
-import br.com.wdc.framework.rest.RestApi
+import br.com.wdc.framework.api.server.OpenApiWriter
 import java.nio.file.Path
 
 /**
- * Writes the OpenAPI document of an application's routes ([RestApi.openApiJson], which the `openApi { }` block of
- * the routes configures): the contract of its API, committed, so that every change to it — an action, a field, a
- * failure — shows in a diff and is accepted on purpose. A guard test fails, with [GeneratedFiles.assertFresh], while
- * the file does not match what the code describes.
+ * Writes the OpenAPI document of an application's actions ([OpenApiWriter], the one its server serves): the contract
+ * of its API, committed, so that every change to it — an action, a field, a failure — shows in a diff and is accepted
+ * on purpose. A guard test fails, with [GeneratedFiles.assertFresh], while the file does not match what the code
+ * describes.
  * ```
  * val config = GenerateOpenApi.Config(base)
- *     .withApi(PetShopRoutes.create())
+ *     .withDocument(OpenApiWriter(LibraryApi.ALL).apply { title = "Library API" })
  *     .withTarget(Path.of("docs/openapi.json"))
  * GenerateOpenApi.render(config).write()
  * ```
@@ -20,12 +20,12 @@ object GenerateOpenApi {
     /** What the document describes and where it goes, its path from [base]. */
     class Config(base: Path) {
         val base: Path = base.toAbsolutePath().normalize()
-        var api: RestApi? = null; private set
+        var document: OpenApiWriter? = null; private set
         var target: Path? = null; private set
         var command: String = "GenerateOpenApi"; private set
 
-        /** The routes, whose `openApi { }` block describes them. */
-        fun withApi(api: RestApi) = apply { this.api = api }
+        /** The document: the actions' contracts, and what the application adds to them. */
+        fun withDocument(document: OpenApiWriter) = apply { this.document = document }
 
         /** The document's file. */
         fun withTarget(target: Path) = apply { this.target = target }
@@ -41,8 +41,5 @@ object GenerateOpenApi {
     }
 
     /** The document, as JSON. */
-    fun toJson(config: Config): String {
-        val api = checkNotNull(config.api) { "The API document needs the routes" }
-        return checkNotNull(api.openApiJson) { "The routes describe no API document: configure their openApi { } block" }
-    }
+    fun toJson(config: Config): String = checkNotNull(config.document) { "The API document needs the actions" }.toJson()
 }

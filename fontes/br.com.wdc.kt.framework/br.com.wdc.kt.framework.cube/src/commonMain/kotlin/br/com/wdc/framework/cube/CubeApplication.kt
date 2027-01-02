@@ -39,20 +39,20 @@ import kotlin.time.Clock
 /**
  * The application: the presenters alive and the navigation in progress, over a place tree.
  *
- * @param places every place of the tree, its root ([CubeTreePlace.root]) among them: an address names one of them
+ * @param places every place of the tree, its root ([CubePlace.root]) among them: an address names one of them
  *   ([flip] by address resolves names among them; an unknown name goes to the root). Listed by hand: a place declared
  *   in a keys class is only created when that class is first used, and listing it creates it before the first
  *   navigation.
  */
 @OptIn(ExperimentalAtomicApi::class)
-abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
+abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
 
     /** The places an address can name. */
-    val places: List<CubeTreePlace> = places.toList()
+    val places: List<CubePlace> = places.toList()
 
-    private val placesByName: Map<String, CubeTreePlace> = this.places.associateBy { it.name }
+    private val placesByName: Map<String, CubePlace> = this.places.associateBy { it.name }
 
-    private val root: CubeTreePlace?
+    private val root: CubePlace?
 
     init {
         require(placesByName.size == this.places.size) { "Two places with the same name: ${this.places}" }
@@ -69,7 +69,7 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * The root of the place tree: the first step of every navigation, and where an unknown address goes. An
      * application without places (one that never navigates) has none.
      */
-    val rootPlace: CubeTreePlace get() = root ?: throw IllegalStateException("The application has no places: give CubeApplication its place tree, with its root (CubeTreePlace.root)")
+    val rootPlace: CubePlace get() = root ?: throw IllegalStateException("The application has no places: give CubeApplication its place tree, with its root (CubePlace.root)")
 
     /** The presenters alive. A commit puts a new map in its place at once, so it is read afresh each time. */
     @Volatile
@@ -135,18 +135,37 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * action never sees another one's state halfway. No thread is blocked meanwhile. The actions that wait run in the
      * order they arrived (the lock is fair): a click and then Back run in that order. An action that starts another
      * (directly, or in a coroutine of its own) runs it at once: the lock goes along with the coroutine context.
-     * The guarded actions of [AbstractPresenter] run through here.
+     * The guarded actions of [AbstractPresenter] run through here. The [host][useHost] is told when the action gets
+     * the turn ([ClientHost.turnTaken]) and when it gives it back ([ClientHost.turnGivenBack]), and what the latter
+     * throws is thrown here.
      */
     suspend fun <T> runAction(block: suspend () -> T): T {
         val mark = currentCoroutineContext()[ActionInProgress]
         if (mark?.app === this && mark.holdsTurn) return block()
-        return actionMutex.withLock {
-            val own = ActionInProgress(this)
-            withContext(own) {
-                own.owner = currentCoroutineContext()[Job]
-                block()
+        var hadTurn = false
+        val result = try {
+            actionMutex.withLock {
+                hadTurn = true
+                host?.turnTaken()
+                val own = ActionInProgress(this)
+                withContext(own) {
+                    own.owner = currentCoroutineContext()[Job]
+                    block()
+                }
             }
+        } catch (failed: Throwable) {
+            // cancelled while it waited for the turn: it has none to give back
+            if (!hadTurn) throw failed
+            try {
+                host?.turnGivenBack()
+            } catch (told: Throwable) {
+                if (told !== failed) told.addSuppressed(failed)
+                throw told
+            }
+            throw failed
         }
+        host?.turnGivenBack()
+        return result
     }
 
     /**
@@ -170,7 +189,8 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * returns it. Meanwhile the action lets the others run: the click that answers, Back, a push. Once the answer is
      * given, the action waits for its turn again, behind the ones that arrived before, and goes on. What it read
      * before waiting may have changed by then: the page it asked from may be gone (its presenter released, which
-     * should give the answer that cancels).
+     * should give the answer that cancels). The [host][useHost] is told that the turn is lent, and what it throws is
+     * thrown here ([ClientHost.turnGivenBack]).
      *
      * Only from the action's own coroutine, the one [runAction] runs it in (a nested `runAction` included), directly
      * in its body: a coroutine the action started — `launch`, `async`, and also `coroutineScope` or `withContext` —
@@ -194,19 +214,21 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         mark.holdsTurn = false
         actionMutex.unlock()
         try {
+            host?.turnGivenBack()
             return answer.await()
         } finally {
             // the turn comes back even when the wait was cancelled: the action that holds the lock gives it back
             withContext(NonCancellable) { actionMutex.lock() }
             mark.holdsTurn = true
+            host?.turnTaken()
         }
     }
 
     /**
      * Runs [effect] once the navigation in progress is accepted, after its composition took the place of the old
      * one and the history was written, before the slot is given back; at once when no navigation runs. A navigation
-     * that fails never runs it, so what the journal brings back finds everything outside the scope fields as it was.
-     * For what a navigation starts or stops outside the fields: a timer, a subscription, a load whose answer comes
+     * that fails never runs it, so what the journal brings back finds everything outside the scopes' fields and the
+     * presenters' own state as it was. For what a navigation starts or stops outside them: a timer, a subscription, a load whose answer comes
      * later.
      *
      * The effects run in the order they were asked for, with the navigation accepted: nothing they change is undone,
@@ -333,14 +355,17 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
 
     /**
      * Every counted call started off the turn has had its answer applied (or dropped): a remote host tells its client that
-     * nothing more is coming. Nothing by default.
+     * nothing more is coming. Nothing by default, or the [host][useHost]'s.
      */
-    protected open fun deliveriesSettled() {}
+    protected open fun deliveriesSettled() {
+        host?.deliveriesSettled()
+    }
 
     /**
      * Starts a [Delivery]'s call off the turn of the actions: the call suspends on its I/O, and the answer then waits
      * for its turn ([runAction]). By default, a coroutine of the application's own, on [Dispatchers.Default]; an
-     * application whose presenters run on a scope of their own launches it there, and a test may run it at once
+     * application whose presenters run on a scope of their own launches it there, or its [host][useHost] does, and a
+     * test may run it at once
      * (`launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED)`), so that the answer is applied as soon
      * as the action that started it gives up the turn.
      *
@@ -350,6 +375,11 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * tells its client that more is coming.
      */
     protected open fun startOffTurn(call: suspend () -> Unit) {
+        val installed = host
+        if (installed != null) {
+            installed.startOffTurn(call)
+            return
+        }
         offTurnScope.launch { call() }
     }
 
@@ -469,10 +499,35 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         for (settle in unsettled) settle()
     }
 
+    /**
+     * Asks each presenter alive to write what it shows in [intent], from the root down to the deepest (the last
+     * place's path), each in the order it writes: the address's parameters come in an order that depends on the path
+     * alone, whatever order the map of the presenters keeps.
+     */
     fun publishParameters(intent: CubeIntent) {
-        for (presenter in presenterMap.values) {
+        for (presenter in presentersFromTheRoot()) {
             presenter.publishParameters(intent)
         }
+    }
+
+    /**
+     * The presenters alive, from the root down to the deepest: those of the last place's path in its order, then any
+     * other (none, once a navigation is accepted) by its place's id.
+     */
+    private fun presentersFromTheRoot(): List<CubePresenter> {
+        val alive = presenterMap
+        val ordered = ArrayList<CubePresenter>(alive.size)
+        val onThePath = HashSet<Int>()
+        val path = lastPlace?.path.orEmpty()
+        for (place in path) {
+            val presenter = alive[place.id] ?: continue
+            ordered += presenter
+            onThePath += place.id
+        }
+        if (ordered.size < alive.size) {
+            alive.entries.filter { it.key !in onThePath }.sortedBy { it.key }.mapTo(ordered) { it.value }
+        }
+        return ordered
     }
 
     fun newIntent(): CubeIntent {
@@ -487,26 +542,32 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      *
      * What happens to a running navigation is decided in `execute`: requested from inside it (the presenter, in
      * its own `applyParameters`) it is a redirect and interrupts it; requested from outside (view action, history)
-     * it waits for it to finish. Internal: a navigation always walks a place's whole [path][CubeTreePlace.path]
+     * it waits for it to finish. Internal: a navigation always walks a place's whole [path][CubePlace.path]
      * ([flip]), so that no guard on the way can be left out.
      */
     internal fun <T : CubeApplication> navigate(): CubeNavigation<T> = CubeNavigation(this)
 
     /**
-     * Navigates to [place], stepping through its [path][CubeTreePlace.path] from the root, with [intent] (by default
+     * Navigates to [place], stepping through its [path][CubePlace.path] from the root, with [intent] (by default
      * a new one, from the current state). Applications usually call it through their keys ([CubeKeys.flip]).
      *
      * @return `true` if the whole path was accepted
      */
-    suspend fun flip(place: CubeTreePlace, intent: CubeIntent = newIntent()): Boolean {
+    suspend fun flip(place: CubePlace, intent: CubeIntent = newIntent()): Boolean {
         require(place.root === rootPlace) { "The place '$place' is not of this application's tree" }
         val navigation = navigate<CubeApplication>()
         for (step in place.path) navigation.step(step)
         return navigation.execute(intent)
     }
 
+    /**
+     * The scope of the presenter at the root of the places, from which every scope on show is reached: what a host
+     * draws. `null` before the first navigation is accepted, and once the application is released.
+     */
+    fun rootScope(): Scope? = root?.let { presenterMap[it.id] }?.scope
+
     /** The place named [name] among [places], or [rootPlace] when none has it. */
-    fun placeOf(name: String?): CubeTreePlace = placesByName[name] ?: rootPlace
+    fun placeOf(name: String?): CubePlace = placesByName[name] ?: rootPlace
 
     /** Navigates to an address (`product?pr-id=7`): the place it names, with its parameters. See [placeOf]. */
     suspend fun flip(address: String): Boolean = flip(CubeIntent.parse(address))
@@ -587,11 +648,48 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
         done?.complete(false)
     }
 
-    open fun updateHistory() {}
+    /**
+     * An action ended: publishes the address, which it may have changed. An action that ran inside a navigation, before
+     * its composition was accepted (a presenter's own, in `applyParameters`), publishes nothing: what it would publish
+     * is half made, and the navigation publishes when it ends, accepted or undone.
+     */
+    internal suspend fun actionEnded() {
+        if (!CubeNavigation.isComposing(this)) updateHistory()
+    }
 
-    /** The next address published takes the place of the history's current entry; see [replaceHistoryEntry]. */
+    /** Publishes the address of what the application shows, where its [host][useHost] keeps one; nothing by default. */
+    open fun updateHistory() {
+        host?.updateHistory()
+    }
+
+    /** Where the client is, when one object stands for it ([useHost]); `null`: each hook's default. */
     @Volatile
-    private var historyReplace = false
+    private var host: ClientHost? = null
+
+    /**
+     * The host installed ([useHost]), `null` without one. A subclass that overrides a hook for its own platforms
+     * defers to it here: an override beats the host, so it must hand the hook on when there is one.
+     */
+    protected val clientHost: ClientHost? get() = host
+
+    /**
+     * The client's network address, for what an action counts per address: a remote view's socket's; `null` for an
+     * application with no client elsewhere, or one whose actions go over the network, where the server reads it.
+     */
+    open val clientAddress: String? get() = host?.clientAddress()
+
+    /**
+     * Installs the object that stands for the client ([ClientHost]): from then on the hooks it holds go to it. Once,
+     * in the constructor of the host's application.
+     */
+    protected fun useHost(host: ClientHost) {
+        check(this.host == null) { "The application's host is installed already" }
+        this.host = host
+    }
+
+    /** What the next address published does to the history, `null` for a new entry: see [replaceHistoryEntry]. */
+    @Volatile
+    internal var historyReplace: HistoryReplace? = null
 
     /**
      * The next address the application publishes takes the place of the current entry of the history, instead of
@@ -600,18 +698,40 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * end of the action or of the navigation, a redirect inside it included. Where the host keeps no history, nothing.
      */
     fun replaceHistoryEntry() {
-        historyReplace = true
+        historyReplace = HistoryReplace.CURRENT
     }
 
     /**
-     * Whether the address being published takes the place of the current entry ([replaceHistoryEntry]), and forgets
-     * it: the host's [updateHistory] asks once per publication, whether the address changed or not.
+     * [replaceHistoryEntry], and the next address takes the place of the entries just before the current one whose
+     * place is under [upTo] too (`place in upTo`): an action that ends a place with entries of its own (a record
+     * deleted from a dialog over it, after its tabs or its pages) leaves none of them for Back to return to. The
+     * address lands where the place began; when it is the entry before that one (the list the record was opened
+     * from), the history steps back onto it. With no entry before under [upTo], it is [replaceHistoryEntry].
+     * [CubeKeys.flipReplacing] with a place for a navigation.
+     *
+     * @throws IllegalArgumentException for a place the application does not list
      */
-    fun takeHistoryReplace(): Boolean {
+    fun replaceHistoryEntries(upTo: CubePlace) {
+        require(placesByName[upTo.name] === upTo) { "A place the application does not list: $upTo" }
+        historyReplace = HistoryReplace(upTo, places.filter { it in upTo }.mapTo(mutableSetOf()) { it.name })
+    }
+
+    /**
+     * What the address being published does to the history ([replaceHistoryEntry], [replaceHistoryEntries]), `null`
+     * for a new entry, and forgets it: the host's [updateHistory] asks once per publication, whether the address
+     * changed or not.
+     */
+    fun takeHistoryReplacement(): HistoryReplace? {
         val replace = historyReplace
-        historyReplace = false
+        historyReplace = null
         return replace
     }
+
+    /**
+     * Whether the address being published takes the place of the history's current entry, as
+     * [takeHistoryReplacement], for a host that replaces the current entry alone; and forgets it.
+     */
+    fun takeHistoryReplace(): Boolean = takeHistoryReplacement() != null
 
     /**
      * The language and the time zone the client told: a remote view's browser, the device of a local view.
@@ -643,28 +763,21 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     @Volatile
     private var fixedClock: Clock? = null
 
-    @Volatile
-    private var fixedTimeZone: TimeZone? = null
-
     /** The clock of "now" for the presentation: the one [setClock] fixed, else the system's. */
     val clock: Clock get() = fixedClock ?: Clock.System
 
-    /**
-     * The time zone of "today" for the presentation: the one [setClock] fixed, else the client's, or the system's when
-     * the client told none or one that is no zone.
-     */
-    val timeZone: TimeZone get() = fixedTimeZone ?: clientLocale.zoneOr(TimeZone.currentSystemDefault())
+    /** The time zone of "today" for the presentation: the client's, or the system's when it told none or no zone. */
+    val timeZone: TimeZone get() = clientLocale.zoneOr(TimeZone.currentSystemDefault())
 
     /** The day it is for the client: [clock]'s now, in [timeZone]. */
     fun today(): LocalDate = clock.todayIn(timeZone)
 
     /**
-     * Fixes the clock, and with it the time zone when given (a test's fixed instant and zone); `null` gives back the
-     * system's clock and the client's zone.
+     * Fixes the clock's instant (a test's fixed "now"); the zone is still the client's, as in production, so a test
+     * that needs another zone has the client tell it ([setClientLocale]). `null` gives back the system's clock.
      */
-    fun setClock(clock: Clock?, timeZone: TimeZone? = null) {
+    fun setClock(clock: Clock?) {
         fixedClock = clock
-        fixedTimeZone = if (clock == null) null else timeZone
     }
 
     private val inMemorySession by lazy { InMemoryClientStorage() }
@@ -674,13 +787,13 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * What the application keeps on the client for the session: gone when the client closes (the browser's tab, the
      * app's process). In memory unless the application gives another; a remote view's is kept in the user's browser.
      */
-    open fun clientSessionStore(): ClientStorage = inMemorySession
+    open fun clientSessionStore(): ClientStorage = host?.sessionStore() ?: inMemorySession
 
     /**
      * What the application keeps on the client across runs — through its [ClientStorage.secure] view, what must be
      * ciphered at rest. In memory unless the application gives another: then it lasts as long as the application.
      */
-    open fun clientPersistentStore(): ClientStorage = inMemoryPersistent
+    open fun clientPersistentStore(): ClientStorage = host?.persistentStore() ?: inMemoryPersistent
 
     /**
      * A failure nobody handled (the guard of an action hands it here): the application shows it as it can. By
@@ -751,9 +864,16 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
     /**
      * Asks for the content of a file the user chose — at most [limit] bytes, or the first [limit] with [head] — and
      * answers the call that waits for it; a file read whole is forgotten. By default, from the files a local view kept
-     * ([keepClientFile]); a remote host asks its client.
+     * ([keepClientFile]); a remote host asks its client. A file kept here is read here, with a host or without one.
      */
-    protected open fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray = {
+    protected open fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray {
+        val installed = host
+        // a file kept here is read here, host or not
+        if (installed != null && !keptFiles.containsKey(file.id)) return installed.requestClientFile(file, limit, head)
+        return readKeptFile(file, head)
+    }
+
+    private fun readKeptFile(file: ChosenFile, head: Boolean): suspend () -> ByteArray = {
         val kept = (if (head) keptFiles[file.id] else keptFiles.remove(file.id))
             ?: throw ClientFileException(ClientFileException.Reason.GONE, "${file.name}: not held")
         try {
@@ -778,8 +898,9 @@ abstract class CubeApplication(places: List<CubeTreePlace> = emptyList()) {
      * refuses it by default.
      */
     open fun decipherClientValue(text: String): String =
-        // an application with no remote client never gets a ciphered value: one that does is the server's mistake
-        throw UnsupportedOperationException("This application takes no ciphered values")
+        host?.decipherClientValue(text)
+            // an application with no remote client never gets a ciphered value: one that does is the server's mistake
+            ?: throw UnsupportedOperationException("This application takes no ciphered values")
 
     /** Each live presenter; for the application and its tests, not for a screen. */
     protected fun forEachPresenter(action: (CubePresenter) -> Unit) {

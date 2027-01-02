@@ -8,11 +8,10 @@ import br.com.wdc.framework.api.ApiTiming
 import br.com.wdc.framework.api.Codecs
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.JsonCodec
+import br.com.wdc.framework.api.JsonField
+import br.com.wdc.framework.api.JsonRecord
 import br.com.wdc.framework.api.answer
 import br.com.wdc.framework.api.doc.ApiDoc
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectInput
-import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
-import br.com.wdc.store.api.CodecFields
 import kotlin.reflect.typeOf
 
 /**
@@ -28,34 +27,19 @@ data class PurchaseCreate(val checkout: Checkout) : ApiAction<PurchaseCreate.Out
 
     /** A checkout: what to buy, under an id the client chose for this attempt. */
     @ApiDoc("A checkout: the lines to buy, under an id the client chose for this attempt")
+    @JsonRecord
     data class Checkout(
         @ApiDoc(
             "The client's id of this checkout, 1 to 64 letters, digits, '-' or '_'; the same id is the same purchase",
             pattern = "^[A-Za-z0-9_-]{1,64}$",
         )
+        @JsonField(required = true)
         val checkoutId: String,
         @ApiDoc("What to buy") val lines: List<PurchaseLine>,
     ) {
-        companion object Codec : JsonCodec<Checkout> {
-            private val lineList = Codecs.listOf(PurchaseLine)
-
+        companion object Codec : JsonCodec<Checkout> by PurchaseCreateCheckoutCodec {
             /** What a checkout id may be. */
             val ID = Regex("[A-Za-z0-9_-]{1,64}")
-
-            override fun write(out: ExtensibleObjectOutput, value: Checkout) {
-                out.beginObject()
-                out.name("checkoutId").value(Codecs.required(value.checkoutId, "checkoutId", WHAT))
-                out.name("lines")
-                lineList.write(out, value.lines)
-                out.endObject()
-            }
-
-            override fun read(input: ExtensibleObjectInput): Checkout {
-                val fields = CodecFields(input, WHAT, mapOf("lines" to lineList))
-                return Checkout(fields.requiredString("checkoutId"), fields.nested("lines"))
-            }
-
-            private const val WHAT = "the checkout"
         }
     }
 
@@ -64,23 +48,12 @@ data class PurchaseCreate(val checkout: Checkout) : ApiAction<PurchaseCreate.Out
         "A line of a purchase to record: a product and how many of it. The price is not sent: a product costs what it " +
             "costs when the purchase is recorded",
     )
+    @JsonRecord(what = "a line of the checkout")
     data class PurchaseLine(
-        @ApiDoc("The product") val productId: Long,
-        @ApiDoc("How many, at least 1", minimum = "1") val quantity: Int,
+        @ApiDoc("The product") @JsonField(required = true) val productId: Long,
+        @ApiDoc("How many, at least 1", minimum = "1") @JsonField(required = true) val quantity: Int,
     ) {
-        companion object Codec : JsonCodec<PurchaseLine> {
-            override fun write(out: ExtensibleObjectOutput, value: PurchaseLine) {
-                out.beginObject()
-                out.name("productId").value(value.productId)
-                out.name("quantity").value(value.quantity)
-                out.endObject()
-            }
-
-            override fun read(input: ExtensibleObjectInput): PurchaseLine {
-                val fields = CodecFields(input, "a line of the checkout")
-                return PurchaseLine(fields.long("productId"), fields.int("quantity"))
-            }
-        }
+        companion object Codec : JsonCodec<PurchaseLine> by PurchaseCreatePurchaseLineCodec
     }
 
     companion object Contract : ActionContract<PurchaseCreate, Long, Outcome>(

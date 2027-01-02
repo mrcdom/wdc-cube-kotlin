@@ -6,7 +6,7 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.framework.cube.EmptyScope
 import br.com.wdc.framework.cube.Scope
 import com.google.gson.JsonParser
@@ -122,13 +122,10 @@ internal class SlowApplication(id: String) : CubeApplication(listOf(SLOW_ROOT, S
         super.commitComputedState()
     }
 
-    override fun release() {
-        remote.release()
-        super.release()
-    }
+    override fun release() = remote.release { super.release() }
 }
 
-private val SLOW_ROOT = CubeTreePlace.root("slow") { app: SlowApplication -> SlowApplication.SlowPresenter(app) }
+private val SLOW_ROOT = CubePlace.root("slow") { app: SlowApplication -> SlowApplication.SlowPresenter(app) }
 private val SLOW_NEXT = SLOW_ROOT.child("next") { app: SlowApplication -> SlowApplication.NextPresenter(app) }
 
 /**
@@ -142,12 +139,13 @@ class ProgressFlushTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::SlowApplication)
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id -> SlowApplication(id) }.registry()
+    private val work = RegistryWork(registry)
     private lateinit var app: SlowApplication
 
     @AfterTest
     fun stop() {
-        registry.stopFlushing()
+        work.stop()
         if (::app.isInitialized) {
             app.server.complete(Unit)
             app.loaded.complete(Unit)
@@ -177,7 +175,7 @@ class ProgressFlushTest {
         val sent = connect()
         val view = assertNotNull(app.remote.liveViews().firstOrNull { it.scope === app.page }).instanceId
         // the registry flushes: the progress goes as the scope changes, with no flush asked for here
-        registry.startFlushing()
+        work.start()
 
         val running = thread(isDaemon = true) {
             client.send(mapOf("requestId" to 2.0, "event" to listOf("$view:1")))
@@ -334,7 +332,7 @@ class ProgressFlushTest {
     fun aViewThatChangesWhileAMessageRuns_asksForAFlushAtOnce() {
         val sent = connect()
         val view = assertNotNull(app.remote.liveViews().firstOrNull { it.scope === app.page }).instanceId
-        registry.startFlushing()
+        work.start()
         val before = app.remote.lastFlushSoonNanos
 
         val running = thread(isDaemon = true) {
@@ -351,7 +349,7 @@ class ProgressFlushTest {
     fun aStorageThatChangesWhileAMessageRuns_asksForAFlushAtOnce() {
         val sent = connect()
         val view = assertNotNull(app.remote.liveViews().firstOrNull { it.scope === app.page }).instanceId
-        registry.startFlushing()
+        work.start()
         val before = app.remote.lastFlushSoonNanos
 
         val running = thread(isDaemon = true) {

@@ -4,7 +4,7 @@ package br.com.wdc.framework.api
  * The session the actions of one application are called with: it carries the access token of a sign-in, which every
  * action that is not public goes with. When the server refuses it as expired (`api.SESSION_EXPIRED`), the runner asks
  * [renew] once for another one and makes the call again with what [accessToken] gives then — over REST
- * ([HttpActionRunner]) and in the server's process (`LocalActionRunner`) alike.
+ * ([SessionTransport]) and in the server's process (`LocalActionRunner`) alike.
  */
 interface ApiSession {
 

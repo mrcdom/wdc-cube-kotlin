@@ -1,7 +1,8 @@
 package br.com.wdc.store.view.remote.react.kotlin.util
 
 import br.com.wdc.store.i18n.formatDateUnavailable
-import kotlin.js.Date
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
 
 /**
  * The image of a product. The host serves it at the root (`/image/product/<id>.png`), whatever context served this
@@ -16,13 +17,12 @@ fun formatPrice(value: Double?): String {
 }
 
 /**
- * A date sent as epoch milliseconds, in the page's language (MM/DD/YYYY in en-US, DD/MM/YYYY in pt-BR): the calendar
- * date in UTC, as the other views show it.
+ * A day the scope carries (already the client's day) in the page's language: MM/DD/YYYY in en-US, DD/MM/YYYY in
+ * pt-BR.
  */
-fun formatDate(epochMs: Double?): String {
-    if (epochMs == null) return messages.formatDateUnavailable()
-    val date = Date(epochMs)
-    return messages.date(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate())
+fun formatDate(date: LocalDate?): String {
+    if (date == null) return messages.formatDateUnavailable()
+    return messages.date(date.year, date.month.number, date.day)
 }
 
 /** A product description (HTML) as plain text: line breaks and bullets kept. */

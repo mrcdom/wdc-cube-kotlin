@@ -1,0 +1,5 @@
+{
+  "shelf.title": "Shelves",
+  "shelf.count": "{n, plural, one {# shelf} other {# shelves}}",
+  "shelf.holds": "{name} holds {n, plural, one {# book} other {# books}}"
+}

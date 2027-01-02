@@ -11,6 +11,31 @@ public final class br/com/wdc/framework/commons/concurrent/ConcurrentMutableMapK
 	public static final fun concurrentMutableMapOf ()Ljava/util/Map;
 }
 
+public final class br/com/wdc/framework/commons/concurrent/PerMinuteLimit {
+	public fun <init> (Lkotlin/jvm/functions/Function0;Ljava/time/Clock;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Ljava/time/Clock;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun count (Ljava/lang/String;)J
+	public final fun getSize ()I
+}
+
+public abstract interface class br/com/wdc/framework/commons/concurrent/ProgressSink {
+	public static final field Companion Lbr/com/wdc/framework/commons/concurrent/ProgressSink$Companion;
+	public fun from (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/commons/concurrent/ProgressSink;
+	public fun getListens ()Z
+	public fun getWanted ()Z
+	public abstract fun report (Ljava/lang/Object;)V
+}
+
+public final class br/com/wdc/framework/commons/concurrent/ProgressSink$Companion {
+	public final fun none ()Lbr/com/wdc/framework/commons/concurrent/ProgressSink;
+}
+
+public final class br/com/wdc/framework/commons/concurrent/ProgressSink$DefaultImpls {
+	public static fun from (Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/commons/concurrent/ProgressSink;
+	public static fun getListens (Lbr/com/wdc/framework/commons/concurrent/ProgressSink;)Z
+	public static fun getWanted (Lbr/com/wdc/framework/commons/concurrent/ProgressSink;)Z
+}
+
 public abstract interface class br/com/wdc/framework/commons/concurrent/ScheduledExecutor {
 	public static final field Companion Lbr/com/wdc/framework/commons/concurrent/ScheduledExecutor$Companion;
 	public abstract fun execute (Lkotlin/jvm/functions/Function0;)Lbr/com/wdc/framework/commons/function/Registration;
@@ -28,6 +53,21 @@ public final class br/com/wdc/framework/commons/concurrent/ThreadLocalRef {
 	public final fun get ()Ljava/lang/Object;
 	public final fun remove ()V
 	public final fun set (Ljava/lang/Object;)V
+}
+
+public final class br/com/wdc/framework/commons/concurrent/ThreadScheduledExecutor : br/com/wdc/framework/commons/concurrent/ScheduledExecutor, java/lang/AutoCloseable {
+	public static final field Companion Lbr/com/wdc/framework/commons/concurrent/ThreadScheduledExecutor$Companion;
+	public static final field THREADS I
+	public fun <init> (Ljava/util/concurrent/ScheduledExecutorService;)V
+	public fun close ()V
+	public fun execute (Lkotlin/jvm/functions/Function0;)Lbr/com/wdc/framework/commons/function/Registration;
+	public fun schedule-HG0u8IE (Lkotlin/jvm/functions/Function0;J)Lbr/com/wdc/framework/commons/function/Registration;
+	public fun scheduleAtFixedRate-5qebJ5I (Lkotlin/jvm/functions/Function0;JJ)Lbr/com/wdc/framework/commons/function/Registration;
+	public fun scheduleWithFixedDelay-5qebJ5I (Lkotlin/jvm/functions/Function0;JJ)Lbr/com/wdc/framework/commons/function/Registration;
+}
+
+public final class br/com/wdc/framework/commons/concurrent/ThreadScheduledExecutor$Companion {
+	public final fun ofVirtualThreads (Ljava/lang/String;)Lbr/com/wdc/framework/commons/concurrent/ThreadScheduledExecutor;
 }
 
 public final class br/com/wdc/framework/commons/convert/DateUtil {
@@ -95,6 +135,17 @@ public final class br/com/wdc/framework/commons/gson/JsonReaderHelper {
 	public final fun arrayAsSet (Lkotlin/jvm/functions/Function1;)Ljava/util/LinkedHashSet;
 	public final fun notImplemented ()Ljava/lang/Void;
 	public final fun object (Lkotlin/jvm/functions/Function1;)V
+}
+
+public abstract interface class br/com/wdc/framework/commons/lang/Coded {
+	public static final field Companion Lbr/com/wdc/framework/commons/lang/Coded$Companion;
+	public abstract fun getCode ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/commons/lang/Coded$Companion {
+	public final fun codeOf (Ljava/lang/Enum;)Ljava/lang/String;
+	public final fun lowerCamel (Ljava/lang/String;)Ljava/lang/String;
+	public final fun of (Ljava/util/List;Ljava/lang/String;)Ljava/lang/Enum;
 }
 
 public final class br/com/wdc/framework/commons/lang/CoerceUtils {
@@ -177,6 +228,44 @@ public final class br/com/wdc/framework/commons/lang/CoerceUtilsJvm {
 	public static final fun asJavaZonedDateTime (Lbr/com/wdc/framework/commons/lang/CoerceUtils;Ljava/lang/Object;)Ljava/time/ZonedDateTime;
 	public static final fun asJavaZonedDateTime (Lbr/com/wdc/framework/commons/lang/CoerceUtils;Ljava/lang/Object;Ljava/time/ZonedDateTime;)Ljava/time/ZonedDateTime;
 	public static synthetic fun asJavaZonedDateTime$default (Lbr/com/wdc/framework/commons/lang/CoerceUtils;Ljava/lang/Object;Ljava/time/ZonedDateTime;ILjava/lang/Object;)Ljava/time/ZonedDateTime;
+}
+
+public final class br/com/wdc/framework/commons/lang/IsoText {
+	public static final field INSTANCE Lbr/com/wdc/framework/commons/lang/IsoText;
+	public final fun date (Ljava/lang/String;)Lkotlinx/datetime/LocalDate;
+	public final fun dateTime (Ljava/lang/String;)Lkotlinx/datetime/LocalDateTime;
+	public final fun of (Lkotlinx/datetime/LocalDate;)Ljava/lang/String;
+	public final fun of (Lkotlinx/datetime/LocalDateTime;)Ljava/lang/String;
+	public final fun of (Lkotlinx/datetime/LocalTime;)Ljava/lang/String;
+	public final fun time (Ljava/lang/String;)Lkotlinx/datetime/LocalTime;
+}
+
+public final class br/com/wdc/framework/commons/lang/SortTerm {
+	public static final field Companion Lbr/com/wdc/framework/commons/lang/SortTerm$Companion;
+	public fun <init> (Ljava/lang/Enum;Z)V
+	public synthetic fun <init> (Ljava/lang/Enum;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/Enum;
+	public final fun component2 ()Z
+	public final fun copy (Ljava/lang/Enum;Z)Lbr/com/wdc/framework/commons/lang/SortTerm;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/commons/lang/SortTerm;Ljava/lang/Enum;ZILjava/lang/Object;)Lbr/com/wdc/framework/commons/lang/SortTerm;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode ()Ljava/lang/String;
+	public final fun getDescending ()Z
+	public final fun getField ()Ljava/lang/Enum;
+	public final fun getWire ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/commons/lang/SortTerm$Companion {
+	public final fun asc (Ljava/lang/Enum;)Lbr/com/wdc/framework/commons/lang/SortTerm;
+	public final fun desc (Ljava/lang/Enum;)Lbr/com/wdc/framework/commons/lang/SortTerm;
+	public final fun ofCode (Ljava/lang/String;Ljava/util/List;)Lbr/com/wdc/framework/commons/lang/SortTerm;
+	public final fun ofWire (Ljava/lang/String;Ljava/util/List;)Lbr/com/wdc/framework/commons/lang/SortTerm;
+}
+
+public final class br/com/wdc/framework/commons/lang/SortTermKt {
+	public static final fun asFieldsOf (Ljava/util/List;Ljava/util/List;)Ljava/util/List;
 }
 
 public final class br/com/wdc/framework/commons/locale/ClientLocale {
@@ -572,6 +661,27 @@ public final class br/com/wdc/framework/commons/util/Defer : java/lang/AutoClose
 	public fun close ()V
 	public final fun push (Lkotlin/jvm/functions/Function0;)V
 	public final fun run ()V
+}
+
+public final class br/com/wdc/framework/commons/util/PageCount {
+	public static final field Companion Lbr/com/wdc/framework/commons/util/PageCount$Companion;
+	public fun <init> (JI)V
+	public final fun clamp (I)I
+	public final fun component1 ()J
+	public final fun component2 ()I
+	public final fun copy (JI)Lbr/com/wdc/framework/commons/util/PageCount;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/commons/util/PageCount;JIILjava/lang/Object;)Lbr/com/wdc/framework/commons/util/PageCount;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPages ()I
+	public final fun getSize ()I
+	public final fun getTotal ()J
+	public fun hashCode ()I
+	public final fun offsetOf (I)J
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/commons/util/PageCount$Companion {
+	public final fun pagesOf (JI)I
 }
 
 public final class br/com/wdc/framework/commons/util/TransactionContext : java/lang/AutoCloseable {

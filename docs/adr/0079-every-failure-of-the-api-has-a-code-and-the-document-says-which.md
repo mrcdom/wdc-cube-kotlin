@@ -1,7 +1,7 @@
 # 0079. Every failure of the API has a code, and the document says which
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0065](0065-the-actions-answer-and-record-alike-in-process-and-over-rest.md) on the pipeline's error body. Amended by [0085](0085-one-name-for-each-public-concept.md): the security scheme is `bearer`; amended by [0088](0088-a-405-says-the-methods-the-path-has.md): a 405 says the path's methods in `Allow`.
+- **Status:** Accepted. Amends [0065](0065-the-actions-answer-and-record-alike-in-process-and-over-rest.md) on the pipeline's error body, [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) (every answer of the pipeline has a code too, and a path no action has is `api.NOT_FOUND` or `api.METHOD_NOT_ALLOWED`) and [0066](0066-the-runner-renews-the-session.md) (a write sent again after the renewal keeps its `X-Request-Id`). Amended by [0085](0085-one-name-for-each-public-concept.md): the security scheme is `bearer`; amended by [0088](0088-a-405-says-the-methods-the-path-has.md): a 405 says the path's methods in `Allow`; amended by [0163](0163-every-implementation-is-an-object-made-for-each-call.md): the call as it goes over the wire is `ActionCall`, no longer `ApiCall`.
 
 ## Context
 

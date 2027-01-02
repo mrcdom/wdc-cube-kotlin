@@ -1,9 +1,15 @@
 // Generated from br.com.wdc.kt.store.i18n/catalog/<language>/*.json by ./gradlew :store-scripts:generateMessages: do not edit.
 
+/** The languages of the catalogs, the default first, each by its tag (`Language.PT_BR`). */
+export const Language = {
+  EN_US: 'en-US',
+  PT_BR: 'pt-BR',
+} as const
+export type Language = (typeof Language)[keyof typeof Language]
+
 /** The languages of the catalogs; the first is the default. */
-export const LANGUAGES = ['en-US', 'pt-BR'] as const
-export type Language = (typeof LANGUAGES)[number]
-export const DEFAULT_LANGUAGE: Language = 'en-US'
+export const LANGUAGES: readonly Language[] = Object.values(Language)
+export const DEFAULT_LANGUAGE: Language = Language.EN_US
 
 export type MessageKey =
   | 'alert.ok'
@@ -103,6 +109,11 @@ export type MessageKey =
   | 'home.signOut'
   | 'home.signOutQuestion'
   | 'home.welcome'
+  | 'landing.intro'
+  | 'landing.listError'
+  | 'landing.noContexts'
+  | 'landing.noDescription'
+  | 'landing.title'
   | 'login.demoAccess'
   | 'login.featureFastDelivery'
   | 'login.featureReturns'
@@ -121,6 +132,7 @@ export type MessageKey =
   | 'product.changePrice'
   | 'product.changePriceQuestion'
   | 'product.imageChanged'
+  | 'product.imageChecking'
   | 'product.imageReading'
   | 'product.imageSaving'
   | 'product.loading'
@@ -141,7 +153,8 @@ export type MessageKey =
   | 'receipt.title'
   | 'receipt.total'
 
-const CATALOGS: Record<Language, Record<MessageKey, string>> = {
+/** The texts of each language here: the default's always, another's once [loadLanguage] brought them. */
+const TEXTS: Partial<Record<Language, Record<string, string>>> = {
   'en-US': {
     'alert.ok': 'OK',
     'alert.title': 'Warning!',
@@ -240,6 +253,11 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'home.signOut': 'Sign out',
     'home.signOutQuestion': 'Sign out? Your cart will be emptied.',
     'home.welcome': 'Welcome,',
+    'landing.intro': 'This page showcases rendering technologies that target the browser. These are experiments and proofs of concept exploring different approaches to the remote presentation layer of the Cube MVP framework.',
+    'landing.listError': 'Error listing frontend contexts.',
+    'landing.noContexts': 'No frontend context available.',
+    'landing.noDescription': 'No description available.',
+    'landing.title': 'WeDoCode — Experimental Frontends',
     'login.demoAccess': 'Demo access:',
     'login.featureFastDelivery': 'Fast delivery',
     'login.featureReturns': 'Hassle-free returns',
@@ -258,6 +276,7 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'product.changePrice': 'Change price',
     'product.changePriceQuestion': 'Change the price of {product} from {from} to {to}?',
     'product.imageChanged': 'The image of {product} was replaced.',
+    'product.imageChecking': 'Checking the image...',
     'product.imageReading': 'Reading the image...',
     'product.imageSaving': 'Saving the image...',
     'product.loading': 'Loading product...',
@@ -278,148 +297,37 @@ const CATALOGS: Record<Language, Record<MessageKey, string>> = {
     'receipt.title': 'Purchase Receipt',
     'receipt.total': 'TOTAL:',
   },
-  'pt-BR': {
-    'alert.ok': 'OK',
-    'alert.title': 'Atenção!',
-    'apiError.api.forbidden': 'Você não tem permissão para isso.',
-    'apiError.api.inProgress': 'Esta requisição ainda está sendo executada. Tente de novo em um instante.',
-    'apiError.api.internal': 'Algo deu errado no servidor.',
-    'apiError.api.invalidInput': 'A requisição tem um valor inválido.',
-    'apiError.api.methodNotAllowed': 'O servidor não atende esta requisição desta forma.',
-    'apiError.api.notFound': 'O servidor não conhece esta requisição.',
-    'apiError.api.sessionExpired': 'Sua sessão terminou. Entre de novo para continuar.',
-    'apiError.api.tooManyRequests': 'Muitas requisições. Aguarde um instante e tente de novo.',
-    'apiError.api.unavailable': 'O serviço está indisponível agora. Tente de novo em instantes.',
-    'apiError.product.invalidImage': 'A imagem deve ser um PNG ou um JPEG de até 2 MB.',
-    'apiError.product.invalidPrice': 'O preço deve ser maior que zero, no máximo um milhão de dólares, em centavos inteiros.',
-    'apiError.product.notFound': 'Este produto não existe.',
-    'apiError.purchase.invalidItem': 'Uma compra tem de 1 a 1000 linhas, cada uma com um produto e quantidade de pelo menos 1.',
-    'apiError.purchase.notFound': 'Esta compra não foi encontrada.',
-    'apiError.purchase.productNotFound': 'Um produto da compra não existe.',
-    'apiError.session.invalidCredentials': 'O usuário ou a senha está errado.',
-    'app.byWedocode': 'Por WeDoCode',
-    'app.name': 'WDC Store',
-    'app.store': 'Loja',
-    'app.tagline': 'Sua loja online de confiança.',
-    'cart.checkout': 'Finalizar compra',
-    'cart.continueShopping': 'Continuar comprando',
-    'cart.empty': 'Seu carrinho está vazio',
-    'cart.emptyHint': 'Adicione produtos para começar',
-    'cart.itemPriceTimesQuantity': '{price} × {quantity,number}',
-    'cart.quantity': 'Qtd.:',
-    'cart.remove': 'Remover',
-    'cart.removeQuestion': 'Remover {product} do carrinho?',
-    'cart.subtitle': 'Os produtos que você escolheu',
-    'cart.title': 'Carrinho',
-    'cart.total': 'Total:',
-    'cart.viewProducts': 'Ver produtos',
-    'connection.insecurePage': 'Esta página precisa de uma conexão segura (HTTPS) para funcionar.',
-    'connection.notConnected': 'Sem conexão.',
-    'connection.outdatedApp': 'Este aplicativo está desatualizado. Atualize-o para se conectar ao servidor.',
-    'connection.outdatedPage': 'Esta página está desatualizada. Recarregue-a para continuar.',
-    'connection.reconnectingInMinutes': 'Reconectando em {minutes,number}min {seconds,number}s...',
-    'connection.reconnectingInSeconds': 'Reconectando em {seconds,number}s...',
-    'connection.reconnectingNow': 'Reconectando agora...',
-    'connection.replacedApp': 'Esta sessão foi aberta em outro lugar. Reinicie o aplicativo para continuar aqui.',
-    'connection.replacedPage': 'Esta página foi aberta em outra aba ou janela. Recarregue-a para continuar aqui.',
-    'connection.retryNow': 'Tentar agora',
-    'connection.uriNotReachable': 'O endereço {uri} não está acessível',
-    'dialog.alertTitleError': 'Algo deu errado',
-    'dialog.alertTitleInfo': 'Informação',
-    'dialog.alertTitleSuccess': 'Pronto',
-    'dialog.alertTitleWarning': 'Atenção',
-    'dialog.close': 'OK',
-    'dialog.confirmTitle': 'Confirme',
-    'dialog.no': 'Não',
-    'dialog.yes': 'Sim',
-    'error.accessDenied': 'Acesso negado: {reason}',
-    'error.cart.emptyPurchase': 'O carrinho precisa ter pelo menos um item para concluir a compra.',
-    'error.cart.pricesChanged': 'Os preços mudaram. Confira o novo total e compre de novo para confirmar.',
-    'error.cart.productNotFound': 'Produto não encontrado no banco de dados.',
-    'error.cart.quantityAboveMaximum': 'Um carrinho leva no máximo {max,number} de cada produto: a quantidade ficou nesse valor.',
-    'error.cart.quantityAtLeastOne': 'A quantidade de itens no carrinho deve ser de pelo menos 1 (um).',
-    'error.cart.quantityBelowOne': 'Alguns produtos têm quantidade menor que um item. Não é possível comprar.',
-    'error.cart.quantityMalformed': 'O valor da quantidade está mal formado.',
-    'error.cart.unavailable': 'Carrinho indisponível. Aguarde um momento e tente de novo.',
-    'error.connection': 'Não foi possível falar com o servidor. Verifique sua conexão.',
-    'error.databaseOffline': 'O banco de dados está fora do ar. Aguarde um momento e tente de novo.',
-    'error.home.productNotFound': 'Código de produto não encontrado.',
-    'error.home.productRequired': 'O código do produto é obrigatório.',
-    'error.home.receiptNotFound': 'Código de recibo não encontrado.',
-    'error.home.receiptRequired': 'O código do recibo é obrigatório.',
-    'error.notANumber': 'O valor informado não é um número!',
-    'error.product.imageInvalid': 'Escolha uma imagem PNG ou JPEG de até 2 MB.',
-    'error.product.priceMalformed': 'Informe o preço como número, por exemplo 19.99.',
-    'error.signin.sessionEnded': 'Sua sessão terminou. Entre de novo para continuar.',
-    'error.signin.tooMany': 'Muitas tentativas de entrada sem sucesso. Tente mais tarde.',
-    'error.signin.tooManySeconds': 'Muitas tentativas de entrada sem sucesso. Tente de novo em {seconds,number} s.',
-    'error.signin.unrecognized': 'Usuário ou senha não reconhecidos!',
-    'error.unexpected': 'Ocorreu um erro inesperado',
-    'error.unexpectedWithCause': 'Ocorreu um erro inesperado: {cause}',
-    'format.date': 'dd/MM/yyyy',
-    'format.dateTime': 'dd/MM/yyyy HH:mm',
-    'format.dateUnavailable': 'Data indisponível',
-    'format.decimalSeparator': ',',
-    'format.groupSeparator': '.',
-    'home.cart': 'Carrinho',
-    'home.greeting': 'Olá, {name}',
-    'home.history': 'Histórico',
-    'home.historyHint': 'Toque para ver os detalhes',
-    'home.itemCountOne': '{count,number} item',
-    'home.itemCountOther': '{count,number} itens',
-    'home.loadingProducts': 'Carregando produtos...',
-    'home.missingContent': 'Falta o conteúdo da página inicial',
-    'home.noProducts': 'Nenhum produto disponível',
-    'home.noPurchases': 'Nenhuma compra ainda',
-    'home.pageOf': '{page,number} / {pages,number}',
-    'home.products': 'Produtos',
-    'home.signOut': 'Sair',
-    'home.signOutQuestion': 'Sair? Seu carrinho será esvaziado.',
-    'home.welcome': 'Olá,',
-    'login.demoAccess': 'Acesso de demonstração:',
-    'login.featureFastDelivery': 'Entrega rápida',
-    'login.featureReturns': 'Devolução sem complicação',
-    'login.featureSecureCheckout': 'Pagamento seguro',
-    'login.password': 'Senha',
-    'login.passwordPlaceholder': 'Digite sua senha',
-    'login.signIn': 'Entrar',
-    'login.signingIn': 'Entrando...',
-    'login.subtitle': 'Entre com suas credenciais para continuar',
-    'login.username': 'Usuário',
-    'login.usernamePlaceholder': 'Digite seu usuário',
-    'login.welcome': 'Boas-vindas',
-    'product.addToCart': 'Adicionar ao carrinho',
-    'product.back': 'Voltar',
-    'product.changeImage': 'Trocar imagem',
-    'product.changePrice': 'Alterar preço',
-    'product.changePriceQuestion': 'Mudar o preço de {product} de {from} para {to}?',
-    'product.imageChanged': 'A imagem de {product} foi trocada.',
-    'product.imageReading': 'Lendo a imagem...',
-    'product.imageSaving': 'Salvando a imagem...',
-    'product.loading': 'Carregando produto...',
-    'product.newPrice': 'Novo preço',
-    'product.noDescription': 'Sem descrição.',
-    'product.priceChanged': 'O preço de {product} agora é {price}.',
-    'quantity.decrease': 'Diminuir',
-    'quantity.increase': 'Aumentar',
-    'receipt.backToProducts': 'Voltar aos produtos',
-    'receipt.completed': 'Compra concluída com sucesso!',
-    'receipt.date': 'Data:',
-    'receipt.download': 'Baixar recibo',
-    'receipt.fileTitle': 'Recibo da compra {id,number}',
-    'receipt.item': 'ITEM',
-    'receipt.price': 'PREÇO',
-    'receipt.quantity': 'QTD.',
-    'receipt.quantityTimes': '{quantity,number}x',
-    'receipt.title': 'Recibo da compra',
-    'receipt.total': 'TOTAL:',
-  },
+}
+
+/** Where the texts of each language but the default come from: a file of its own, loaded when asked for. */
+const LOADERS: Partial<Record<Language, () => Promise<{ default: Record<string, string> }>>> = {
+  'pt-BR': () => import('./messages.pt-BR'),
+}
+
+/**
+ * Loads the texts of a language, once: until they come, its keys show in the default language's text. A client awaits
+ * its language before it draws.
+ */
+export async function loadLanguage(language: Language): Promise<void> {
+  if (TEXTS[language]) return
+  const load = LOADERS[language]
+  if (load) TEXTS[language] = (await load()).default
+}
+
+/** Whether the texts of a language are here: the default's always are. */
+export function isLoaded(language: Language): boolean {
+  return TEXTS[language] !== undefined
+}
+
+/** Gives the texts of a language at once, as its file has them: for a test, or a page that has them already. */
+export function addTexts(language: Language, texts: Record<string, string>): void {
+  TEXTS[language] = texts
 }
 
 /** The language of a browser's tag (`pt-BR`, `pt`): the same tag, else the same language, else the default. */
 export function languageOf(tag: string | null | undefined): Language {
   if (!tag) return DEFAULT_LANGUAGE
-  const wanted = tag.replace('_', '-').toLowerCase()
+  const wanted = tag.replace(/_/g, '-').toLowerCase()
   return (
     LANGUAGES.find((it) => it.toLowerCase() === wanted) ??
     LANGUAGES.find((it) => it.split('-')[0].toLowerCase() === wanted.split('-')[0]) ??
@@ -444,7 +352,7 @@ export type MessageArg = string | number | CatalogMessage | null | undefined
  * branch of the exact match, else of the number's plural category in the language (`Intl.PluralRules`), else
  * `other`, its `#` the number; `{x, select, a {…} other {…}}` the branch of the value, else `other`. A value that
  * does not read as its type shows as it is; a placeholder without an argument stays as it is; an argument given as
- * `null` shows as nothing.
+ * `null` shows as nothing. A language whose texts are not loaded yet ([loadLanguage]) shows the default language's.
  */
 export class Messages {
   // a field and an assignment, not a parameter property: Node runs this file by stripping its types
@@ -455,7 +363,7 @@ export class Messages {
   }
 
   private raw(key: string): string {
-    return (CATALOGS[this.language] as Record<string, string>)[key] ?? (CATALOGS[DEFAULT_LANGUAGE] as Record<string, string>)[key] ?? key
+    return TEXTS[this.language]?.[key] ?? TEXTS[DEFAULT_LANGUAGE]?.[key] ?? key
   }
 
   text(key: MessageKey | string, args: Record<string, MessageArg> = {}): string {

@@ -174,3 +174,21 @@ class EventOf3<T, U, V> internal constructor(
         body(read(first, formData), read(second, formData), read(third, formData))
     }
 }
+
+/**
+ * The event a form field that goes at once goes as ([Scope.liveField]): silent, bound to the field for good, with the
+ * value the view wrote. The view contract names it by the field; it is no event of the scope's own.
+ */
+internal class FieldEvent<T>(
+    owner: Scope,
+    code: Int,
+    private val param: FormParam<T>,
+    private val input: suspend (T) -> Unit,
+) : ScopeEvent(owner, code, listOf(param), silent = true) {
+
+    override val isBound: Boolean get() = true
+
+    override suspend fun dispatch(formData: Map<String, Any?>) {
+        input(read(param, formData))
+    }
+}

@@ -1,5 +1,6 @@
 package br.com.wdc.store.nativeui.ios.views
 
+import br.com.wdc.framework.commons.util.PageCount
 import br.com.wdc.store.i18n.*
 import br.com.wdc.store.design.StoreTokens.FontSize
 import br.com.wdc.store.design.StoreTokens.Radius
@@ -19,7 +20,6 @@ import kotlinx.cinterop.useContents
 import platform.UIKit.*
 import platform.objc.sel_registerName
 import platform.darwin.NSObject
-import kotlin.math.ceil
 import kotlin.math.max
 
 /**
@@ -202,7 +202,7 @@ class PurchasesPanelViewIos(app: IosNativeStoreApplication, scope: PurchasesPane
         val page = scope.page
         val totalCount = scope.totalCount
         val pageSize = if (scope.pageSize > 0) scope.pageSize else 5
-        val totalPages = max(1, ceil(totalCount.toDouble() / pageSize).toInt())
+        val totalPages = PageCount(totalCount.toLong(), pageSize).pages
 
         // Sync list with recycling
         if (purchases !== lastPurchases) {
@@ -225,18 +225,18 @@ class PurchasesPanelViewIos(app: IosNativeStoreApplication, scope: PurchasesPane
             lastTotalCount = totalCount
             paginationContainer.hidden = totalPages <= 1
             pageLabel.text = messages.homePageOf(
-                page = page + 1,
+                page = page,
                 pages = totalPages,
             )
-            prevButton.enabled = page > 0
-            nextButton.enabled = page < totalPages - 1
+            prevButton.enabled = page > 1
+            nextButton.enabled = page < totalPages
             headerBadge.text = if (totalCount == 1) messages.homeItemCountOne(count = totalCount) else messages.homeItemCountOther(count = totalCount)
         }
     }
 
     internal fun onPrevPage() {
         safeAction("prevPage") {
-            if (scope.page > 0) {
+            if (scope.page > 1) {
                 scope.onPageChange(scope.page - 1)
             }
         }
@@ -329,10 +329,7 @@ private class PurchaseCardView(app: IosNativeStoreApplication, scope: PurchasesP
             lastItems = null
         }
 
-        val dateStr = ViewUtils.formatDate(
-            epochMs = p.date,
-            messages = messages,
-        )
+        val dateStr = p.date?.let { ViewUtils.formatDate(date = it, messages = messages) }.orEmpty()
         if (dateStr != lastDate) {
             lastDate = dateStr
             dateLabel.text = dateStr

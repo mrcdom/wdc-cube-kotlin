@@ -4,6 +4,7 @@
 package br.com.wdc.store.persistence.scheme.tables
 
 
+import br.com.wdc.framework.jooq.Zoneless.WallClockBinding
 import br.com.wdc.store.persistence.scheme.Public
 import br.com.wdc.store.persistence.scheme.keys.PK_PURCHASE
 import br.com.wdc.store.persistence.scheme.keys.UK_PURCHASE_CHECKOUT
@@ -67,7 +68,7 @@ open class EnPurchase(
 
     val USERID: TableField<Record, Long?> = createField(DSL.name("USERID"), SQLDataType.BIGINT.nullable(false), this, "")
 
-    val BUYDATE: TableField<Record, LocalDateTime?> = createField(DSL.name("BUYDATE"), SQLDataType.LOCALDATETIME(6).nullable(false), this, "")
+    val BUYDATE: TableField<Record, LocalDateTime?> = createField(DSL.name("BUYDATE"), SQLDataType.LOCALDATETIME(6).nullable(false), this, "", WallClockBinding())
 
     val CHECKOUT_ID: TableField<Record, String?> = createField(DSL.name("CHECKOUT_ID"), SQLDataType.VARCHAR(64), this, "")
 

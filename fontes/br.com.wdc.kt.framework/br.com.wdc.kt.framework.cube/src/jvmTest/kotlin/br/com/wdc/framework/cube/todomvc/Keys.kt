@@ -2,12 +2,12 @@ package br.com.wdc.framework.cube.todomvc
 
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeKeys
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeSlot
 
 /** The root ([TodoRoot]): goes on to the lists, or to the login with no session. */
-open class RootKeys protected constructor(app: TodoApp, intent: CubeIntent?, place: CubeTreePlace) :
+open class RootKeys protected constructor(app: TodoApp, intent: CubeIntent?, place: CubePlace) :
     CubeKeys<TodoApp>(app, intent, place) {
 
     constructor(app: TodoApp, intent: CubeIntent? = null) : this(app, intent, PLACE)
@@ -23,7 +23,7 @@ open class RootKeys protected constructor(app: TodoApp, intent: CubeIntent?, pla
     fun withParentSlot(slot: ScopeSlot) = apply { intent.setScopeSlot(PARENT_SLOT, slot) }
 
     companion object {
-        val PLACE: CubeTreePlace = CubeTreePlace.root("start") { app: TodoApp -> TodoRoot(app) }
+        val PLACE: CubePlace = CubePlace.root("start") { app: TodoApp -> TodoRoot(app) }
         private const val PARENT_SLOT = "rt-parent-slot"
     }
 }
@@ -42,7 +42,7 @@ class LoginKeys(app: TodoApp, intent: CubeIntent? = null) : RootKeys(app, intent
 }
 
 /** `lists`: the user's lists; the area every list lives in, which checks the session. */
-open class ListsKeys protected constructor(app: TodoApp, intent: CubeIntent?, place: CubeTreePlace) :
+open class ListsKeys protected constructor(app: TodoApp, intent: CubeIntent?, place: CubePlace) :
     RootKeys(app, intent, place) {
 
     constructor(app: TodoApp, intent: CubeIntent? = null) : this(app, intent, PLACE)
@@ -53,7 +53,7 @@ open class ListsKeys protected constructor(app: TodoApp, intent: CubeIntent?, pl
 }
 
 /** `list?ls-id=…&ls-filter=…`: one presenter serves every list. */
-open class ListKeys protected constructor(app: TodoApp, intent: CubeIntent?, place: CubeTreePlace) :
+open class ListKeys protected constructor(app: TodoApp, intent: CubeIntent?, place: CubePlace) :
     ListsKeys(app, intent, place) {
 
     constructor(app: TodoApp, intent: CubeIntent? = null) : this(app, intent, PLACE)

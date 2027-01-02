@@ -1,0 +1,19 @@
+# WDC Store - Application Configuration
+# The backend reads <work directory>/config/application.toml, then config/application.local.toml over it (its keys
+# win). This file is versioned: it holds no secret and nothing of one machine, and turns no development setting on.
+# Secrets (passwords, security.jwt.secret, tokens), what belongs to one machine, and the development settings
+# (server.devMode, server.cors.allowAll, server.sessionTtlSeconds = 0) go in application.local.toml, which git ignores.
+# Every key, with its default and what it does: application.example.toml. A key left out takes its default.
+
+[database]
+# H2 in data/ by default.
+
+[server]
+
+[security]
+# security.jwt.secret: in application.local.toml. Without it, the first start makes a key and keeps it in
+# config/jwt.secret (ignored by git).
+
+[management]
+
+[cluster]

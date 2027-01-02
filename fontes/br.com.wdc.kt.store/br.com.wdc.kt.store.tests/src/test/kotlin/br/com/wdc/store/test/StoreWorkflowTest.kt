@@ -26,7 +26,7 @@ import br.com.wdc.store.test.mock.viewimpl.PurchasesPanelViewMock
 import br.com.wdc.store.test.mock.viewimpl.ReceiptViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.BasePresentationTest
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
@@ -45,7 +45,7 @@ class StoreWorkflowTest : BasePresentationTest() {
     }
 
     @Test
-    fun unexpectedError_showsTheDetail_onlyWhenThereIsOne() = runBlocking {
+    fun unexpectedError_showsTheDetail_onlyWhenThereIsOne() = runTest {
         gotoRestricted()
         val log = br.com.wdc.framework.commons.log.Log.getLogger("StoreWorkflowTest")
         app.alertUnexpectedError(log, "Unexpected error", IllegalStateException("connection refused"))
@@ -55,7 +55,7 @@ class StoreWorkflowTest : BasePresentationTest() {
     }
 
     @Test
-    fun anActionsFailure_showsTheTextOfItsCode_inTheUsersLanguage() = runBlocking {
+    fun anActionsFailure_showsTheTextOfItsCode_inTheUsersLanguage() = runTest {
         gotoRestricted()
         val log = br.com.wdc.framework.commons.log.Log.getLogger("StoreWorkflowTest")
         // the server's own wording (English, for a log) never reaches the user: the catalog's text of the code does
@@ -70,7 +70,7 @@ class StoreWorkflowTest : BasePresentationTest() {
     }
 
     @Test
-    fun remoteCartRow_changesTheQuantity_byItsEventCode() = runBlocking {
+    fun remoteCartRow_changesTheQuantity_byItsEventCode() = runTest {
         // a row of the React cart sends code 2 with p.quantity (the server ignored the cart's quantity buttons before)
         gotoRestricted().getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID)
         var home = RestrictedViewMock.cast(app.getRootView()!!.contentView)
@@ -88,7 +88,7 @@ class StoreWorkflowTest : BasePresentationTest() {
     }
 
     @Test
-    fun everyProductOfTheSeed_opens() = runBlocking {
+    fun everyProductOfTheSeed_opens() = runTest {
         // the seed started its ids at 0, and the home refuses a non-positive id: the first product never opened
         val home = gotoRestricted()
         val ids = home.getProductsPanelScope().products!!.map { it.id }
@@ -102,7 +102,7 @@ class StoreWorkflowTest : BasePresentationTest() {
     }
 
     @Test
-    fun openingAReceiptThatDoesNotExist_saysSo() = runBlocking {
+    fun openingAReceiptThatDoesNotExist_saysSo() = runTest {
         val restrictedView = gotoRestricted()
         restrictedView.getPurchasesPanelScope().onOpenReceipt(9_999_999L)
         val home = RestrictedViewMock.cast(app.getRootView()!!.contentView)
@@ -111,7 +111,7 @@ class StoreWorkflowTest : BasePresentationTest() {
     }
 
     @Test
-    fun buyingWithAnEmptyCart_saysTheCartIsEmpty() = runBlocking {
+    fun buyingWithAnEmptyCart_saysTheCartIsEmpty() = runTest {
         gotoRestricted()
         CartKeys(app).flip()
         val home = RestrictedViewMock.cast(app.getRootView()!!.contentView)
@@ -122,7 +122,7 @@ class StoreWorkflowTest : BasePresentationTest() {
     }
 
     @Test
-    fun openingWithAnIdThatCannotExist_saysItIsRequired() = runBlocking {
+    fun openingWithAnIdThatCannotExist_saysItIsRequired() = runTest {
         val restrictedView = gotoRestricted()
         restrictedView.getProductsPanelScope().onOpenProduct(Long.MIN_VALUE)
         assertEquals(6, RestrictedViewMock.cast(app.getRootView()!!.contentView).scope.error?.code)
@@ -131,7 +131,7 @@ class StoreWorkflowTest : BasePresentationTest() {
     }
 
     @Test
-    fun receiptItems_keepTheirIds_andComeOrderedByThem() = runBlocking {
+    fun receiptItems_keepTheirIds_andComeOrderedByThem() = runTest {
         val restrictedView = gotoRestricted()
         restrictedView.getPurchasesPanelScope().onOpenReceipt(DBReset.ADMIN_SECOND_PURCHASE_ID)
         val home = RestrictedViewMock.cast(app.getRootView()!!.contentView)
@@ -143,17 +143,17 @@ class StoreWorkflowTest : BasePresentationTest() {
     }
 
     @Test
-    fun purchasesPanel_pagePastTheEnd_showsTheLastPageWithItsItems() = runBlocking {
+    fun purchasesPanel_pagePastTheEnd_showsTheLastPageWithItsItems() = runTest {
         val restrictedView = gotoRestricted()
         val panel = PurchasesPanelViewMock.cast(restrictedView.scope.purchasesPanel?.let(app::viewOf))
         panel.scope.pageSize = 1
         panel.scope.onPageChange(50) // admin has two purchases: page 50 does not exist
-        assertEquals(1, panel.scope.page, "adjusted to the last one")
+        assertEquals(2, panel.scope.page, "adjusted to the last one")
         assertEquals(1, panel.scope.purchases.size, "with the items of the adjusted page")
     }
 
     @Test
-    fun productsPanel_doesNotShowAMadeUpDescription_andComesInAStableOrder() = runBlocking {
+    fun productsPanel_doesNotShowAMadeUpDescription_andComesInAStableOrder() = runTest {
         val restrictedView = gotoRestricted()
         val panel = ProductsPanelViewMock.cast(restrictedView.scope.productsPanel?.let(app::viewOf))
         val products = panel.scope.products!!
@@ -162,7 +162,7 @@ class StoreWorkflowTest : BasePresentationTest() {
     }
 
     @Test
-    fun testViewNonexistentProduct() = runBlocking {
+    fun testViewNonexistentProduct() = runTest {
         var restrictedView = gotoRestricted()
         val rootView = app.getRootView()!!
 
@@ -176,7 +176,7 @@ class StoreWorkflowTest : BasePresentationTest() {
     }
 
     @Test
-    fun testViewProduct() = runBlocking {
+    fun testViewProduct() = runTest {
         var restrictedView = gotoRestricted()
         val rootView = app.getRootView()!!
 
@@ -192,7 +192,7 @@ class StoreWorkflowTest : BasePresentationTest() {
      * not get the list again.
      */
     @Test
-    fun aPurchase_loadsTheProductsAgain_andTheSameProductsAreNoChange() = runBlocking {
+    fun aPurchase_loadsTheProductsAgain_andTheSameProductsAreNoChange() = runTest {
         var homeView = gotoRestricted()
         val rootView = app.getRootView()!!
         val panel = homeView.getProductsPanelScope()
@@ -214,7 +214,7 @@ class StoreWorkflowTest : BasePresentationTest() {
     }
 
     @Test
-    fun testBuyProduct() = runBlocking {
+    fun testBuyProduct() = runTest {
         LoginKeys(app).flip()
 
         val rootView = app.getRootView()!!

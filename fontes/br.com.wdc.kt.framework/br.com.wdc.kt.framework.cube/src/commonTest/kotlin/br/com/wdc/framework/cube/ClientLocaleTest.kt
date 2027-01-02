@@ -67,13 +67,13 @@ class ClientLocaleTest {
         val app = App()
         val fixed = FixedClock(Instant.parse("2026-12-25T23:00:00Z"))
 
-        app.setClock(fixed, TimeZone.UTC)
-        app.setClientLocale(ClientLocale(null, "+09:00"))
+        app.setClock(fixed)
+        app.setClientLocale(ClientLocale(null, "UTC"))
         assertSame(fixed, app.clock)
         assertEquals(LocalDate(2026, 12, 25), app.today())
 
-        app.setClock(fixed)
-        assertEquals(LocalDate(2026, 12, 26), app.today(), "in the client's zone")
+        app.setClientLocale(ClientLocale(null, "+09:00"))
+        assertEquals(LocalDate(2026, 12, 26), app.today(), "the zone is always the client's")
 
         app.setClock(null)
         assertSame(Clock.System, app.clock)

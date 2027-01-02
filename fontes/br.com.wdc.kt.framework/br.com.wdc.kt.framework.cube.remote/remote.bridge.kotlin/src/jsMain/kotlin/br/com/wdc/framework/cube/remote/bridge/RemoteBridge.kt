@@ -48,7 +48,7 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
         const val BROWSER_VSID = "$BROWSER_VID:0"
 
         /** The version of the remote protocol this client speaks: it goes in the handshake (`protocol`). */
-        const val PROTOCOL_VERSION = 2
+        const val PROTOCOL_VERSION = 3
 
         /** What the user is told when the host does not speak this client's version. */
         const val OUTDATED_MESSAGE = "This page is out of date. Reload it to continue."
@@ -117,6 +117,12 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
      */
     internal var firstAddressDue = true
 
+    /**
+     * Whether the browser's address changed while the page was not connected (a Back or Forward): the host was told
+     * nothing, and the next address it gives takes the place of the entry the browser is at, so the two agree again.
+     */
+    internal var addressMovedWhileDown = false
+
     internal val collector = ViewGarbageCollector(this)
 
     /** The files the user chose, until the host reads them. */
@@ -125,8 +131,11 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
     internal val channel: RequestChannel
     internal val reconnect: ReconnectController
 
-    private var formMap: dynamic = js("({})")
-    private var hashListener: ((dynamic) -> Unit)? = null
+    /** The form data of each view for the next request, by vsid. */
+    internal var formMap: dynamic = js("({})")
+        private set
+    /** Listens to the browser's Back and Forward while the page is started (`popstate`). */
+    private var historyListener: ((dynamic) -> Unit)? = null
 
     /** The tab's storage and the site's, read as the bridge is made (their secure views decipher what they keep). */
     @OptIn(DelicateCoroutinesApi::class)
@@ -284,25 +293,36 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
             if (start != starts) return@launch
             ensureConnected()
 
-            hashListener?.let { window.removeEventListener("hashchange", it) }
-            val listener: (dynamic) -> Unit = {
+            // the browser's Back and Forward (pushState and replaceState fire no popstate: no loop)
+            historyListener?.let { window.removeEventListener("popstate", it) }
+            BrowserHistory.reset()
+            val listener: (dynamic) -> Unit = listener@{
+                // the bridge's own step back over the entries an address took the place of
+                if (BrowserHistory.landed()) return@listener
                 val newPath = currentHash()
-                if (newPath != path) onHistoryChange(newPath)
+                when {
+                    newPath == path -> {}
+                    // not connected: the Back goes nowhere, and the host's address, once it answers, takes the entry
+                    channel.down -> addressMovedWhileDown = true
+                    else -> onHistoryChange(newPath)
+                }
             }
-            hashListener = listener
-            window.addEventListener("hashchange", listener)
+            historyListener = listener
+            window.addEventListener("popstate", listener)
 
             path = currentHash()
             firstAddressDue = true
-            setFormField(BROWSER_VSID, "p.path", path)
+            addressMovedWhileDown = false
+            // the page's own request: it goes also while the page is not connected, with its field
+            formDataOf(BROWSER_VSID)["p.path"] = path
             submit(BROWSER_VSID, -1)
         }
     }
 
     fun stop() {
         starts++
-        hashListener?.let { window.removeEventListener("hashchange", it) }
-        hashListener = null
+        historyListener?.let { window.removeEventListener("popstate", it) }
+        historyListener = null
     }
 
     /** Connects now, if not connected. */
@@ -347,16 +367,43 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
 
     // :: Events
 
-    /** Sets what the user typed in a field of [vsid]'s form; it goes with the next event. */
+    /**
+     * The page went down: the form fields its views set for an event that has not gone are dropped, with the files they
+     * name, and none is kept until a handshake is answered ([submit]).
+     */
+    internal fun dropForm() {
+        clientFiles.forgetIn(formMap)
+        formMap = js("({})")
+    }
+
+    /**
+     * Sets what the user typed in a field of [vsid]'s form; it goes with the next event. While the page is not
+     * connected, none is kept ([submit]).
+     */
     fun setFormField(vsid: String, fieldName: String, fieldValue: Any?) {
+        if (channel.down) return
         formDataOf(vsid)[fieldName] = fieldValue
     }
 
     /**
+     * What the user typed in a field of [vsid]'s form (a generated emitter's writer): the value goes in the view's form
+     * data and the view's scope holds it, both under the field's name ([name]), so the view shows what was typed and
+     * a value the host writes back is a change it sees; `null` takes it out of the scope. While the page is not
+     * connected neither is kept ([submit]).
+     */
+    fun setField(vsid: String, name: String, value: Any?) {
+        if (channel.down) return
+        formDataOf(vsid)[name] = value
+        val binding = viewMap[vsid] ?: return
+        if (value == null) binding.remove(name) else binding.set(name, value)
+    }
+
+    /**
      * Sets a secret field of [vsid]'s form (a password); it goes with the next event, ciphered with the session's key
-     * when its request goes out, with the key of that socket.
+     * when its request goes out, with the key of that socket. While the page is not connected, none is kept.
      */
     fun setSecretFormField(vsid: String, fieldName: String, fieldValue: String) {
+        if (channel.down) return
         formDataOf(vsid)[fieldName] = SecretValue(fieldValue)
     }
 
@@ -365,8 +412,10 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
     /**
      * Keeps the files the user chose (a `File` or a `Blob` each), for the host to read when its presenter asks for
      * them, and tells what an event sends of them (each one's id, name, size and type); a generated sender sends them so.
+     * While the page is not connected, none is kept, and the list is empty ([submit]).
      */
-    fun chooseFiles(files: List<Blob>): Array<ChosenFile> = clientFiles.choose(files)
+    fun chooseFiles(files: List<Blob>): Array<ChosenFile> =
+        if (channel.down) emptyArray() else clientFiles.choose(files)
 
     /** Tells [listener] how each file the host reads goes out; returns what stops telling it. */
     fun onFileProgress(listener: (FileProgress) -> Unit): () -> Unit = clientFiles.onProgress(listener)
@@ -404,21 +453,33 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
         return formMap[vsid]
     }
 
-    /** Sends the event [eventId] of [vsid], with the form data set since the last one; the browser's are silent. */
-    fun submit(vsid: String, eventId: Int) = send(vsid, eventId, silent = vsid == BROWSER_VSID)
+    /**
+     * Sends the event [eventId] of [vsid], with the form data set since the last one (the browser's are silent), and
+     * says whether it went. Refused while the page is not connected (from a drop until a handshake is answered): no
+     * request is made, nothing waits for the connection, and the fields set for it are dropped, so nothing the user did
+     * meanwhile runs later; the page shows the connection's state from the browser's scope (`error`). The page's own
+     * requests (its start, the keep-alive) are not refused.
+     */
+    fun submit(vsid: String, eventId: Int): Boolean = send(vsid, eventId, silent = vsid == BROWSER_VSID)
 
-    /** Sends an event that does not show the `submitting` flag. */
-    fun submitSilent(vsid: String, eventId: Int) = send(vsid, eventId, silent = true)
+    /** As [submit], without the `submitting` flag. Whether it went. */
+    fun submitSilent(vsid: String, eventId: Int): Boolean = send(vsid, eventId, silent = true)
 
-    private fun send(vsid: String, eventId: Int, silent: Boolean) {
+    private fun send(vsid: String, eventId: Int, silent: Boolean): Boolean {
         if (outdated) {
             // the alert's OK: a new page brings a client the host speaks to
             if (vsid == BROWSER_VSID && eventId == 1) reloadPage()
-            return
+            return false
         }
+        val own = vsid == BROWSER_VSID && (eventId == -1 || eventId == 2)
         val form = formMap
         formMap = js("({})")
+        if (channel.down && !own) {
+            clientFiles.forgetIn(form)
+            return false
+        }
         channel.submit(form, vsid, eventId, silent)
+        return true
     }
 
     /**
@@ -462,6 +523,7 @@ class RemoteBridge internal constructor(private val storageNamespace: String, ch
         // no keep-alive, no activity indicator, and no reconnection (with its `error`) any more
         channel.halt()
         reconnect.reset()
+        clientFiles.clear()
         val browser = viewMap[BROWSER_VSID] ?: return
         val alert: dynamic = js("({ id: -1 })")
         alert.args = arrayOf(message)

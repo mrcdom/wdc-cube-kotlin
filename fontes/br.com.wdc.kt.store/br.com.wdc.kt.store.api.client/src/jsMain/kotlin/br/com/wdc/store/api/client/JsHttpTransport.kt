@@ -1,5 +1,7 @@
 package br.com.wdc.store.api.client
 
+import br.com.wdc.framework.api.ApiAnswer
+import br.com.wdc.framework.api.ApiTransport
 import br.com.wdc.framework.domain.exception.BusinessException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.await
@@ -7,10 +9,14 @@ import org.khronos.webgl.ArrayBuffer
 import org.khronos.webgl.Int8Array
 import kotlin.js.Promise
 
-/** The [HttpTransport] of Kotlin/JS: the browser's `fetch`, awaited without blocking the page; cancelling the call aborts it. */
-class JsHttpTransport(baseUrl: String) : BaseHttpTransport(baseUrl) {
+/**
+ * The [ApiTransport] of Kotlin/JS, to the server at `baseUrl`: the browser's `fetch`, awaited without blocking the
+ * page; cancelling the call aborts it.
+ */
+class JsHttpTransport(private val baseUrl: String) : ApiTransport {
 
-    override suspend fun exchange(method: String, url: String, headers: Map<String, String>, body: ByteArray?): Answer {
+    override suspend fun send(method: String, path: String, headers: Map<String, String>, body: ByteArray?): ApiAnswer {
+        val url = baseUrl + path
         val init: dynamic = js("({})")
         init.method = method
         val headerObject: dynamic = js("({})")
@@ -34,7 +40,7 @@ class JsHttpTransport(baseUrl: String) : BaseHttpTransport(baseUrl) {
             val buffer = response.arrayBuffer().unsafeCast<Promise<ArrayBuffer>>().await()
             val headerLines: dynamic = js("(function (h) { var out = []; h.forEach(function (v, k) { out.push(k + ': ' + v); }); return out.join('\\n'); })")
             val headers = headersOfLines(headerLines(response.headers).unsafeCast<String>())
-            return Answer(response.status.unsafeCast<Int>(), Int8Array(buffer).unsafeCast<ByteArray>(), headers)
+            return ApiAnswer(response.status.unsafeCast<Int>(), Int8Array(buffer).unsafeCast<ByteArray>(), headers)
         } catch (e: CancellationException) {
             controller.abort()
             throw e

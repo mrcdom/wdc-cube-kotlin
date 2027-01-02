@@ -1,7 +1,7 @@
 # 0014. The backend runs from an explicit work directory
 
 - **Date:** 2026-10-06
-- **Status:** Accepted. Since [0044](0044-the-store-calls-actions.md), a fresh clone needs `security.jwt.secret`, or `security.insecure = true` for a local run with a key made at startup: the backend no longer runs without security. Amended by [0067](0067-a-work-directory-keeps-its-own-key.md): `security.insecure` is gone, and without `security.jwt.secret` the backend makes a key once and keeps it in `config/jwt.secret`
+- **Status:** Accepted. Since [0044](0044-the-store-calls-actions.md), a fresh clone needs `security.jwt.secret`, or `security.insecure = true` for a local run with a key made at startup: the backend no longer runs without security. Amended by [0067](0067-a-work-directory-keeps-its-own-key.md): `security.insecure` is gone, and without `security.jwt.secret` the backend makes a key once and keeps it in `config/jwt.secret`. Amended by [0180](0180-the-work-directory-is-the-frameworks.md): the work directory and its folders are the framework's `WorkDir`. Amended by [0184](0184-the-configuration-is-versioned-and-the-secrets-are-local.md): `application.toml` is versioned, and the secrets go in `application.local.toml`.
 
 ## Context
 

@@ -198,8 +198,8 @@ class BrowseOnlyScenario(private val credentials: UserCredentials) : ActionScena
         val capacityLatency = client.sendEvent(panelViewId, 3, mapOf("p.capacity" to 5))
         if (!recordAction(metrics, "capacityChange", capacityLatency)) return false
 
-        // 3. Paginate purchases (pages 0..2)
-        for (page in 0..2) {
+        // 3. Paginate purchases (pages 1..3, counted from 1)
+        for (page in 1..3) {
             val purchasesViewId = resolveView(client, Vid.PURCHASES_PANEL) ?: return false
             val latency = client.sendEvent(purchasesViewId, 2, mapOf("p.page" to page))
             if (!recordAction(metrics, "pageChange", latency)) return false

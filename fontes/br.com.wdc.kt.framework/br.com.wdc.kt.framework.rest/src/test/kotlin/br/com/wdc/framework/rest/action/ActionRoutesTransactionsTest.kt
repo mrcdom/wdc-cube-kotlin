@@ -7,13 +7,12 @@ import br.com.wdc.framework.api.ApiReply
 import br.com.wdc.framework.api.Codecs
 import br.com.wdc.framework.api.HttpMethod
 import br.com.wdc.framework.api.answer
-import br.com.wdc.framework.api.server.ApiInvoker
+import br.com.wdc.framework.api.server.ApiCall
 import br.com.wdc.framework.api.server.ApiRegistry
+import br.com.wdc.framework.api.server.Customers
 import br.com.wdc.framework.domain.transaction.TransactionContext
 import br.com.wdc.framework.domain.transaction.TransactionService
-import br.com.wdc.framework.rest.RestApi
-import br.com.wdc.framework.rest.security.BearerAuthenticator
-import br.com.wdc.framework.rest.security.SimplePrincipal
+import br.com.wdc.framework.api.server.ApiDispatcher
 import br.com.wdc.framework.rest.testing.RestTestServer
 import com.google.gson.JsonParser
 import java.sql.SQLTransientConnectionException
@@ -111,27 +110,30 @@ class ActionRoutesTransactionsTest {
         override suspend fun afterCommit(task: suspend () -> Unit) = task()
     }
 
-    private val registry = ApiRegistry<String>().apply {
-        register(Count) { depths += depth; ++counted }
-        register(Mint) { ++counted }
-        register(Touch) { depths += depth; ++counted }
-        register(OwnTouch, ownTransactions = true) { depths += depth; ++counted }
-        requireExactly(contracts)
-    }
-
     /** Set: reading the token's session fails as a database out of reach does. */
     private var sessionsDown = false
 
-    private val server = RestTestServer(RestApi {
-        security {
-            authenticator = BearerAuthenticator { token ->
-                if (sessionsDown) throw IllegalStateException("Failed to open/join transaction", SQLTransientConnectionException("Connection is not available"))
-                SimplePrincipal(token.removePrefix("user-")).takeIf { token.startsWith("user-") }
-            }
+    /** The token `user-<name>` names the customer of that name, while the sessions can be read. */
+    private val registry = ApiRegistry({ this@ActionRoutesTransactionsTest.service }) { token ->
+        if (sessionsDown) throw IllegalStateException("Failed to open/join transaction", SQLTransientConnectionException("Connection is not available"))
+        Customers.resolve(token)
+    }.apply {
+        register(Count, { Counting(keepsDepth = true) })
+        register(Mint, { Counting(keepsDepth = false) })
+        register(Touch, { Counting(keepsDepth = true) })
+        registerOwnTransactions(OwnTouch, { Counting(keepsDepth = true) })
+        requireExactly(contracts)
+    }
+
+    /** The implementation of each action here: counts one, and keeps the depth of transactions it ran in. */
+    private inner class Counting(private val keepsDepth: Boolean) : ApiCall<Any?, Long> {
+        override suspend fun run(action: Any?): Long {
+            if (keepsDepth) depths += depth
+            return ++counted
         }
-        transactions { service = this@ActionRoutesTransactionsTest.service }
-        actions(ApiInvoker(registry) { this@ActionRoutesTransactionsTest.service }, contracts) { call -> call.principal?.id }
-    })
+    }
+
+    private val server = RestTestServer(registry)
 
     @AfterTest
     fun stop() {
@@ -192,7 +194,7 @@ class ActionRoutesTransactionsTest {
     fun theDataOutOfReach_whileTheTokensSessionIsRead_isUnavailable_notTheServersMistake() {
         sessionsDown = true
         val response = server.client().bearer("user-jane").post("/api/touches", "")
-        // the pipeline's failure has a code too
+        // the token's failure has a code too
         assertEquals(503, response.status)
         assertEquals("api.UNAVAILABLE", JsonParser.parseString(response.body).asJsonObject["code"].asString, response.body)
         assertEquals(0L, counted)

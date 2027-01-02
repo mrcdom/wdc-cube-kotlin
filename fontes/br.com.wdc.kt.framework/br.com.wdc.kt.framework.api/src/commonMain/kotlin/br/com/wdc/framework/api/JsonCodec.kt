@@ -6,7 +6,8 @@ import br.com.wdc.framework.commons.serialization.SerializationToken
 
 /**
  * Writes and reads one value of an action, the same on every platform: the streaming API of `framework-commons`,
- * without reflection. Each structure of an action writes its own, by hand, in its companion object.
+ * without reflection. A structure of an action is its own codec, through its companion object: generated from its
+ * constructor when the class is a [JsonRecord], or written by hand when its wire cannot be said so ([ApiErrorBody]).
  */
 interface JsonCodec<T> {
 
@@ -95,6 +96,35 @@ object Codecs {
             val list = ArrayList<T>()
             input.beginArray()
             while (input.hasNext()) list.add(codec.read(input))
+            input.endArray()
+            return list
+        }
+    }
+
+    /**
+     * A JSON array of values, as a field [name] of [what] holds it: `null` reads and writes as `null`, and a `null`
+     * item is the field missing ([Api.Error.INVALID_INPUT], "The field '[name]' of [what] is required"). The lists of
+     * a [JsonRecord] are read and written by it.
+     */
+    fun <T : Any> listOf(codec: JsonCodec<T>, name: String, what: String): JsonCodec<List<T>?> = object : JsonCodec<List<T>?> {
+        override fun write(out: ExtensibleObjectOutput, value: List<T>?) {
+            if (value == null) {
+                out.nullValue()
+                return
+            }
+            out.beginArray()
+            value.forEach { codec.write(out, it) }
+            out.endArray()
+        }
+
+        override fun read(input: ExtensibleObjectInput): List<T>? {
+            if (isNull(input)) return null
+            val list = ArrayList<T>()
+            input.beginArray()
+            while (input.hasNext()) {
+                if (isNull(input)) required(null, name, what)
+                list.add(codec.read(input))
+            }
             input.endArray()
             return list
         }

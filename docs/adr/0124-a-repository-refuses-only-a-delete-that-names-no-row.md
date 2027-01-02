@@ -1,7 +1,7 @@
 # 0124. A repository refuses only a delete that names no row, and one limit says how long a login is
 
 - **Date:** 2026-12-25
-- **Status:** Accepted
+- **Status:** Accepted; withdraws the rule of [0106](0106-small-forms-take-the-clearest-shape.md) that a user is deleted only by its key, the rule of [0113](0113-small-choices-settled-by-the-better-form.md) that a product is deleted by its key, and the two refusals of a delete by its key of [0117](0117-the-stores-small-forms-and-what-stays-as-it-is.md)
 
 ## Context
 

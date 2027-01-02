@@ -4,6 +4,7 @@
 package br.com.wdc.store.persistence.scheme.tables
 
 
+import br.com.wdc.framework.jooq.Binary.BytesBinding
 import br.com.wdc.store.persistence.scheme.Public
 import br.com.wdc.store.persistence.scheme.keys.PK_PRODUCT
 
@@ -69,7 +70,7 @@ open class EnProduct(
 
     val DESCRIPTION: TableField<Record, String?> = createField(DSL.name("DESCRIPTION"), SQLDataType.VARCHAR(1000000).nullable(false), this, "")
 
-    val IMAGE: TableField<Record, ByteArray?> = createField(DSL.name("IMAGE"), SQLDataType.VARBINARY(1000000), this, "")
+    val IMAGE: TableField<Record, ByteArray?> = createField(DSL.name("IMAGE"), SQLDataType.VARBINARY(1000000), this, "", BytesBinding())
 
     private constructor(alias: Name, aliased: Table<Record>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<Record>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)

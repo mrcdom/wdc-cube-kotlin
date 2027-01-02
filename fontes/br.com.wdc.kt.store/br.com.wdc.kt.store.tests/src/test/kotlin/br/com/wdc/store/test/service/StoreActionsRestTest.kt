@@ -19,6 +19,7 @@ import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TEST_JWT_SECRET
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -56,7 +57,7 @@ class StoreActionsRestTest {
     )
 
     @Test
-    fun theShoppingWorkflow_overHttp() = runBlocking {
+    fun theShoppingWorkflow_overHttp() = runTest {
         StoreServiceTestAlgorithm.testFullShoppingWorkflow(admin = env.actionsAs("admin"), other = env.actionsAs("jdoe"))
     }
 
@@ -70,9 +71,33 @@ class StoreActionsRestTest {
         )
     }
 
+    /**
+     * A checkout body whose `lines` is missing or `null` reads as no lines, and the action refuses an empty checkout:
+     * what any HTTP client sees is 400 `purchase.INVALID_ITEM`, not a refusal of the body.
+     */
+    @Test
+    fun aCheckoutWithoutLines_missingOrNull_isAnInvalidItem() {
+        env.loginAs("jdoe")
+        val token = env.session!!.accessToken
+        fun post(body: String): HttpResponse<String> = HttpClient.newHttpClient().send(
+            HttpRequest.newBuilder(URI.create("http://127.0.0.1:${env.port}/api/purchases"))
+                .header("Authorization", "Bearer $token")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+            HttpResponse.BodyHandlers.ofString(),
+        )
+        val missing = post("""{"checkoutId":"no-lines-missing"}""")
+        val asNull = post("""{"checkoutId":"no-lines-null","lines":null}""")
+        env.logout()
+        for (refused in listOf(missing, asNull)) {
+            assertEquals(400, refused.statusCode(), refused.body())
+            assertTrue(refused.body().contains("\"code\":\"purchase.INVALID_ITEM\""), refused.body())
+        }
+    }
+
     /** The answer of a checkout is lost and the client sends it again: over HTTP too, one purchase. */
     @Test
-    fun theSameCheckoutTwice_isOnePurchase() = runBlocking {
+    fun theSameCheckoutTwice_isOnePurchase() = runTest {
         val jdoe = env.actionsAs("jdoe")
         val checkout = PurchaseCreate(Checkout("lost-answer", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1))))
         val first = jdoe.run(checkout).purchaseId
@@ -80,7 +105,7 @@ class StoreActionsRestTest {
     }
 
     @Test
-    fun theOutcome_carriesTheServersTime_andTheWholeCall() = runBlocking {
+    fun theOutcome_carriesTheServersTime_andTheWholeCall() = runTest {
         val timing = env.actionsAs("jdoe").run(ProductListQuery()).timing
         assertTrue(timing.server > Duration.ZERO, "$timing: the server says its time (Server-Timing)")
         assertTrue(timing.total >= timing.server, "$timing: the whole call takes at least what the server took")
@@ -98,7 +123,7 @@ class StoreActionsRestTest {
 
     /** Only ADMIN or MANAGER change a price: over HTTP, the role comes from the session the token names. */
     @Test
-    fun aPrice_isChangedByAnAdmin_andRefusedToACustomer() = runBlocking {
+    fun aPrice_isChangedByAnAdmin_andRefusedToACustomer() = runTest {
         val changed = env.actionsAs("admin").run(ProductPriceUpdate(DBReset.WILSON_BALL_ID, 49.90)).product
         assertEquals(49.90, changed.price, 1e-9)
         assertSame(Api.Error.FORBIDDEN, errorOf(env.actionsAs("jdoe"), ProductPriceUpdate(DBReset.WILSON_BALL_ID, 1.0)))
@@ -143,11 +168,11 @@ class StoreActionsRestTest {
         env.loginAs("jdoe")
         val token = env.session!!.accessToken
         val refused = mapOf(
-            "/api/purchases?page=-1" to "page is at least 0",
+            "/api/purchases?page=0" to "page is at least 1",
             "/api/purchases?pageSize=0" to "pageSize is at least 1",
             "/api/purchases?pageSize=${RowCap.MAX_ROWS + 1}" to "pageSize is at most ${RowCap.MAX_ROWS}",
         ).mapValues { (path, detail) -> get(path, token) to detail }
-        val atTheCap = listOf("/api/products?limit=${RowCap.MAX_ROWS}", "/api/purchases?page=0&pageSize=${RowCap.MAX_ROWS}")
+        val atTheCap = listOf("/api/products?limit=${RowCap.MAX_ROWS}", "/api/purchases?page=1&pageSize=${RowCap.MAX_ROWS}")
             .associateWith { get(it, token) }
         env.logout()
         for ((path, answer) in refused) {

@@ -25,6 +25,22 @@ class RemoteAppSecurityTest {
     }
 
     @Test
+    fun aRoute_isTheIdsPartBeforeTheDot_andOpensNothingWithoutTheSignature() {
+        val id = security.newSessionId()
+        val route = RemoteAppSecurity.routeOf(id)
+        assertEquals(id.substringBefore('.'), route)
+        assertFalse(security.isSessionId(route!!), "a route alone is no session id")
+        assertEquals(id, security.sessionIdOfRoute(route), "the host signs the route again for a lookup")
+
+        assertEquals(null, RemoteAppSecurity.routeOf("no-dot"))
+        assertEquals(null, RemoteAppSecurity.routeOf("a.b.c"))
+        assertEquals(null, RemoteAppSecurity.routeOf(".sig"))
+        assertEquals(null, RemoteAppSecurity.routeOf("not/base62.sig"))
+        assertFalse(RemoteAppSecurity.isRoute("x".repeat(65)), "longer than any route")
+        assertEquals(null, security.sessionIdOfRoute("../x"))
+    }
+
+    @Test
     fun anIdWithNoRandomPart_orWithAPartTooMany_isNoSessionId_evenWithTheHostsSignature() {
         assertFalse(security.isSessionId("." + security.signAddress("")))
         assertFalse(security.isSessionId(""))

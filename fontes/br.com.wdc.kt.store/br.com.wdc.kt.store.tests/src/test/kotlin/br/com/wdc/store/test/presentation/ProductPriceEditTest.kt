@@ -15,7 +15,7 @@ import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.BasePresentationTest
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -40,7 +40,7 @@ class ProductPriceEditTest : BasePresentationTest() {
     private suspend fun recordedPrice(): Double = ProductRepository.BEAN.get().fetchById(DBReset.WILSON_BALL_ID, null)!!.price!!
 
     @Test
-    fun anAdmin_isOfferedTheEditor_andChangesThePrice() = runBlocking {
+    fun anAdmin_isOfferedTheEditor_andChangesThePrice() = runTest {
         val product = openTheBall("admin")
         assertTrue(product.priceEditable)
 
@@ -55,7 +55,7 @@ class ProductPriceEditTest : BasePresentationTest() {
     }
 
     @Test
-    fun aPriceThatIsNotANumber_orThatTheServerRefuses_saysSo() = runBlocking {
+    fun aPriceThatIsNotANumber_orThatTheServerRefuses_saysSo() = runTest {
         val product = openTheBall("admin")
 
         product.dispatch(3, mapOf("p.price" to "twelve"))
@@ -70,7 +70,7 @@ class ProductPriceEditTest : BasePresentationTest() {
     }
 
     @Test
-    fun aCustomer_isNotOffered_andIsRefusedWhenAskingAnyway() = runBlocking {
+    fun aCustomer_isNotOffered_andIsRefusedWhenAskingAnyway() = runTest {
         val product = openTheBall("jdoe")
         assertFalse(product.priceEditable, "a customer is not offered the editor")
 
@@ -85,7 +85,7 @@ class ProductPriceEditTest : BasePresentationTest() {
     }
 
     @Test
-    fun anOfferTheServerRefuses_isNotMadeAgain() = runBlocking {
+    fun anOfferTheServerRefuses_isNotMadeAgain() = runTest {
         openTheBall("jdoe")
         // the screen believes the user is an admin (roles changed without ending the session); the server does not
         app.subject!!.roles = setOf("CUSTOMER", "ADMIN")
@@ -105,7 +105,7 @@ class ProductPriceEditTest : BasePresentationTest() {
     }
 
     @Test
-    fun aPriceTheUserDoesNotConfirm_isNotChanged() = runBlocking {
+    fun aPriceTheUserDoesNotConfirm_isNotChanged() = runTest {
         val product = openTheBall("admin")
 
         product.dispatch(3, mapOf("p.price" to "49.90"))
@@ -117,7 +117,7 @@ class ProductPriceEditTest : BasePresentationTest() {
     }
 
     @Test
-    fun aPriceAskedAbout_goesAwayWhenTheUserGoesToAnotherProduct() = runBlocking {
+    fun aPriceAskedAbout_goesAwayWhenTheUserGoesToAnotherProduct() = runTest {
         val product = openTheBall("admin")
         product.dispatch(3, mapOf("p.price" to "49.90"))
         assertTrue(app.viewOf(app.question) is ConfirmViewMock)
@@ -129,7 +129,7 @@ class ProductPriceEditTest : BasePresentationTest() {
     }
 
     @Test
-    fun aNumberThatIsNotFinite_isMalformed() = runBlocking {
+    fun aNumberThatIsNotFinite_isMalformed() = runTest {
         val product = openTheBall("admin")
         for (typed in listOf("NaN", "Infinity", "1e400")) {
             product.dispatch(3, mapOf("p.price" to typed))
@@ -139,7 +139,7 @@ class ProductPriceEditTest : BasePresentationTest() {
     }
 
     @Test
-    fun aPriceWithNoBreakSpacesAround_isReadAsThePrice() = runBlocking {
+    fun aPriceWithNoBreakSpacesAround_isReadAsThePrice() = runTest {
         val product = openTheBall("admin")
         // U+00A0 and U+202F, as a number copied from a formatted page may carry them
         product.dispatch(3, mapOf("p.price" to "\u00A049.90\u202F"))

@@ -1,17 +1,21 @@
 package br.com.wdc.framework.jooq
 
+import br.com.wdc.framework.domain.criteria.ComparableCriterion
 import br.com.wdc.framework.domain.criteria.Criteria
 import br.com.wdc.framework.domain.criteria.Criterion
+import br.com.wdc.framework.domain.criteria.Operator
 import br.com.wdc.framework.domain.criteria.TextCriterion
+import br.com.wdc.framework.domain.exception.InvalidRequestException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import org.jooq.Condition
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
 
-/** The translation of a field that applies to several columns. */
+/** The translation of a criterion field: over several columns, in alternatives, and what it refuses. */
 class CriterionTranslatorTest {
 
     private class Search : Criteria {
@@ -109,6 +113,34 @@ class CriterionTranslatorTest {
         assertEquals(
             sql(DSL.and(name.ne("z"), DSL.or(name.eq("a"), DSL.and(name.eq("b"), name.eq("c"))))),
             sql(conditions(criteria)),
+        )
+    }
+
+    /** A criterion that takes a request as a subclass could make it, `null` operands included. */
+    private class Rank : ComparableCriterion<Unit, Int>(Unit, "rank") {
+        fun request(operator: Operator, vararg values: Int?) = add(operator, *values)
+    }
+
+    private val rank = DSL.field(DSL.name("rank"), SQLDataType.INTEGER)
+
+    @Test
+    fun aNullInAComparisonByOrder_isRefused_ratherThanMatchingNoRow() {
+        for (op in listOf(Operator.GT, Operator.GE, Operator.LT, Operator.LE)) {
+            val refused = assertFailsWith<InvalidRequestException> {
+                CriterionTranslator.translate(rank, Rank().apply { request(op, null) })
+            }
+            assertEquals("criterion: $op needs a value", refused.message)
+        }
+        for (bounds in listOf(arrayOf(null, 2), arrayOf(1, null), arrayOf<Int?>(null, null))) {
+            assertFailsWith<InvalidRequestException> {
+                CriterionTranslator.translate(rank, Rank().apply { request(Operator.BETWEEN, *bounds) })
+            }
+        }
+        // with a value, the same requests translate as they always did
+        assertEquals(sql(rank.gt(1)), sql(CriterionTranslator.translate(rank, Rank().apply { request(Operator.GT, 1) })))
+        assertEquals(
+            sql(rank.between(1, 2)),
+            sql(CriterionTranslator.translate(rank, Rank().apply { request(Operator.BETWEEN, 1, 2) })),
         )
     }
 }

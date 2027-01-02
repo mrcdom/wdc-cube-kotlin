@@ -5,8 +5,8 @@ public final class br/com/wdc/framework/cube/remote/javalin/DispatcherController
 }
 
 public final class br/com/wdc/framework/cube/remote/javalin/DispatcherController$Companion {
-	public final fun configure (Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;[Ljava/lang/String;Lbr/com/wdc/framework/commons/net/TrustedProxies;)V
-	public static synthetic fun configure$default (Lbr/com/wdc/framework/cube/remote/javalin/DispatcherController$Companion;Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;[Ljava/lang/String;Lbr/com/wdc/framework/commons/net/TrustedProxies;ILjava/lang/Object;)V
+	public final fun configure (Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;[Ljava/lang/String;Lbr/com/wdc/framework/commons/net/TrustedProxies;Lkotlin/jvm/functions/Function1;Z)V
+	public static synthetic fun configure$default (Lbr/com/wdc/framework/cube/remote/javalin/DispatcherController$Companion;Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;[Ljava/lang/String;Lbr/com/wdc/framework/commons/net/TrustedProxies;Lkotlin/jvm/functions/Function1;ZILjava/lang/Object;)V
 }
 
 public final class br/com/wdc/framework/cube/remote/javalin/DownloadController {
@@ -19,9 +19,26 @@ public final class br/com/wdc/framework/cube/remote/javalin/IndexHtmlController 
 	public final fun configure (Lio/javalin/config/JavalinConfig;[Ljava/lang/String;)V
 }
 
+public final class br/com/wdc/framework/cube/remote/javalin/RemoteHostModule {
+	public static final field Companion Lbr/com/wdc/framework/cube/remote/javalin/RemoteHostModule$Companion;
+	public fun <init> (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;Lbr/com/wdc/framework/commons/net/TrustedProxies;[Ljava/lang/String;)V
+	public fun <init> (Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;[Ljava/lang/String;)V
+	public final fun configure (Lio/javalin/config/JavalinConfig;)V
+	public final fun getRegistry ()Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;
+	public final fun getSecurity ()Lbr/com/wdc/framework/cube/remote/RemoteAppSecurity;
+	public final fun start (Lbr/com/wdc/framework/commons/concurrent/ScheduledExecutor;Lbr/com/wdc/framework/commons/util/Defer;)V
+	public final fun withAllowedOrigins (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/remote/javalin/RemoteHostModule;
+	public final fun withTlsRequired (Z)Lbr/com/wdc/framework/cube/remote/javalin/RemoteHostModule;
+}
+
+public final class br/com/wdc/framework/cube/remote/javalin/RemoteHostModule$Companion {
+	public final fun contextPathsUnder (Ljava/nio/file/Path;Ljava/lang/String;)[Ljava/lang/String;
+}
+
 public final class br/com/wdc/framework/cube/remote/javalin/SessionInitController {
 	public static final field INSTANCE Lbr/com/wdc/framework/cube/remote/javalin/SessionInitController;
 	public static final field PATH Ljava/lang/String;
-	public final fun configure (Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;[Ljava/lang/String;)V
+	public final fun configure (Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;[Ljava/lang/String;Lbr/com/wdc/framework/commons/net/TrustedProxies;)V
+	public static synthetic fun configure$default (Lbr/com/wdc/framework/cube/remote/javalin/SessionInitController;Lio/javalin/config/JavalinConfig;Lbr/com/wdc/framework/cube/remote/RemoteApplicationRegistry;[Ljava/lang/String;Lbr/com/wdc/framework/commons/net/TrustedProxies;ILjava/lang/Object;)V
 }
 

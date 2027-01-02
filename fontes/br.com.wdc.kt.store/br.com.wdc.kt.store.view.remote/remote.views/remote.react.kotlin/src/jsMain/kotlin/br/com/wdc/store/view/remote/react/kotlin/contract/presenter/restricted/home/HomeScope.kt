@@ -77,6 +77,7 @@ fun useProductsPanelScope(props: RemoteViewProps): Pair<ProductsPanelState, Prod
 /** The home's purchases panel: one page of the user's statement. */
 class PurchasesPanelState(val scope: RemoteScope) {
     val purchases: List<PurchaseInfo> get() = scope.objects("purchases").map(::PurchaseInfo)
+    /** The page shown, counted from 1 as a person counts: what the view shows, and what it sends to change it. */
     val page: Int? get() = scope.int("page")
     val pageSize: Int? get() = scope.int("pageSize")
     val totalCount: Int? get() = scope.int("totalCount")
@@ -93,6 +94,7 @@ class PurchasesPanelEmitter(private val bridge: RemoteBridge, private val vsid: 
         bridge.submit(vsid, 1)
     }
 
+    /** Shows a page, counted from 1; one past the last shows the last. */
     fun onPageChange(page: Int) {
         bridge.setFormField(vsid, "p.page", page)
         bridge.submit(vsid, 2)

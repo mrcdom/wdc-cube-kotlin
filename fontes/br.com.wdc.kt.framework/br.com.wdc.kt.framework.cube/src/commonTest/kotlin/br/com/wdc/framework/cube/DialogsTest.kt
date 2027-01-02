@@ -65,7 +65,7 @@ class DialogsTest {
     }
 
     private companion object {
-        val ROOT = CubeTreePlace.root("dialogs") { app: App -> TestRoot(app, app.scope) }
+        val ROOT = CubePlace.root("dialogs") { app: App -> TestRoot(app, app.scope) }
         val PAGE = ROOT.child("dialogs-page") { app: App -> Page(app) }
         val OTHER = ROOT.child("dialogs-other") { app: App -> Other(app) }
     }

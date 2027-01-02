@@ -60,8 +60,24 @@ object Api {
     const val SERVER_TIMING_HEADER = "Server-Timing"
 
     /**
+     * The header a client sends, [RESPOND_ASYNC], to ask that an action that reports how far it got
+     * ([ApiAction.Reporting]) answer at once with a task to follow, instead of when it is done (RFC 7240).
+     */
+    const val PREFER_HEADER = "Prefer"
+
+    /** The preference of [PREFER_HEADER] that asks for a task. */
+    const val RESPOND_ASYNC = "respond-async"
+
+    /**
+     * Where the tasks are followed, under the API's base: `GET /tasks/{task}` answers `202` with the last report while
+     * it runs, then the action's own answer; `DELETE /tasks/{task}` says it is no longer wanted. No action's route
+     * starts with it.
+     */
+    const val TASKS_ROUTE = "/tasks"
+
+    /**
      * The failures every application shares. A client takes any of them from any action: the framework answers them
-     * around the action too (no such route, a per-minute limit). An implementation answers one of
+     * around the action too (no such route, a body past the server's limit, a user past its tasks). An implementation answers one of
      * [declaredByTheAction] only when its action declares it: otherwise the server answers [INTERNAL].
      */
     enum class Error(override val status: Int, override val message: String, val declaredByTheAction: Boolean = false) : ApiError {
@@ -100,20 +116,12 @@ object Api {
 
         companion object {
             /**
-             * The failure a status answered around an action means: what the framework's pipeline answers with no
-             * failure of its own to give (no such route, a refused credential); [INTERNAL] for a status none means.
+             * The failure a status with no failure body means, the same for the server and for a client: the one
+             * answered with that status, [UNAVAILABLE] for a gateway's answer when the server is out of reach (502,
+             * 504), [INTERNAL] for any other.
              */
-            fun ofStatus(status: Int): Error = when (status) {
-                400, 413 -> INVALID_INPUT
-                401 -> SESSION_EXPIRED
-                403 -> FORBIDDEN
-                404 -> NOT_FOUND
-                405 -> METHOD_NOT_ALLOWED
-                409 -> IN_PROGRESS
-                429 -> TOO_MANY_REQUESTS
-                502, 503, 504 -> UNAVAILABLE
-                else -> INTERNAL
-            }
+            fun ofStatus(status: Int): Error =
+                entries.firstOrNull { it.status == status } ?: if (status == 502 || status == 504) UNAVAILABLE else INTERNAL
         }
     }
 }

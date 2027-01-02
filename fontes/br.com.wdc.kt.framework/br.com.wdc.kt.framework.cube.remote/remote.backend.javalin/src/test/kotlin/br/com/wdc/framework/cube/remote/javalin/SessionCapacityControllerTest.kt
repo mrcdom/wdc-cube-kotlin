@@ -5,9 +5,10 @@ import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.Scope
+import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplication
-import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
+import br.com.wdc.framework.cube.remote.RemoteHosting
 import br.com.wdc.framework.cube.remote.RemoteProtocol
 import io.javalin.Javalin
 import java.net.URI
@@ -53,13 +54,10 @@ class SessionCapacityControllerTest {
 
         override fun updateHistory() = remote.updateHistory()
 
-        override fun release() {
-            remote.release()
-            super.release()
-        }
+        override fun release() = remote.release { super.release() }
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, 1, ::PageApplication)
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id -> PageApplication(id) }.withLimits(1, -1).registry()
 
     private val server: Javalin = Javalin.create { config ->
         DispatcherController.configure(config, registry)
@@ -80,12 +78,13 @@ class SessionCapacityControllerTest {
     )
 
     /** A client's socket: what the host sent it, and the code it closed it with. */
-    private inner class Client(id: String) : WebSocket.Listener {
+    private inner class Client(private val id: String) : WebSocket.Listener {
         val received = LinkedBlockingQueue<String>()
         val closed = LinkedBlockingQueue<Int>()
         private val text = StringBuilder()
         val socket: WebSocket = http.newWebSocketBuilder()
-            .buildAsync(URI("ws://127.0.0.1:${server.port()}/dispatcher/$id"), this).get(5, TimeUnit.SECONDS)
+            .buildAsync(URI("ws://127.0.0.1:${server.port()}/dispatcher/${RemoteAppSecurity.routeOf(id)}"), this)
+            .get(5, TimeUnit.SECONDS)
 
         override fun onText(webSocket: WebSocket, data: CharSequence, last: Boolean): CompletionStage<*>? {
             text.append(data)
@@ -105,7 +104,8 @@ class SessionCapacityControllerTest {
         fun hello() {
             val key = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
             val clientKey = Base64.getEncoder().encodeToString(key.public.encoded)
-            socket.sendText("""{"requestId":-1,"clientKey":"$clientKey","protocol":2,"newPage":true}""", true)
+            val hello = """{"requestId":-1,"clientKey":"$clientKey","appId":"$id","protocol":3,"newPage":true}"""
+            socket.sendText(hello, true)
                 .get(5, TimeUnit.SECONDS)
         }
 

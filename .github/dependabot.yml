@@ -32,6 +32,7 @@ updates:
       - dependency-name: "@noble/*"
         update-types: ["version-update:semver-major"]
 
+  # the workflows pin each action by the commit of its release, with the tag in a comment: Dependabot moves both
   - package-ecosystem: github-actions
     directory: /
     schedule:

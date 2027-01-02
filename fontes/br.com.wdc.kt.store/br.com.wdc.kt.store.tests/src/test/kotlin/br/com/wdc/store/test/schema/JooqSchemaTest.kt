@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.extension.RegisterExtension
 
 /** The versioned jOOQ classes match the schema, and the module's `DSLContext` works with them. */
@@ -52,7 +52,7 @@ class JooqSchemaTest {
     }
 
     @Test
-    fun moduleTransactionService_rollsBackWritesMadeThroughTheDslContext() = runBlocking {
+    fun moduleTransactionService_rollsBackWritesMadeThroughTheDslContext() = runTest {
         val dsl = StoreDSLContext.BEAN.get()
         val tx = StoreTransactions.BEAN.get()
 

@@ -1,5 +1,6 @@
 package br.com.wdc.store.view.remote.react.kotlin.views.home
 
+import br.com.wdc.framework.commons.util.PageCount
 import br.com.wdc.framework.cube.remote.bridge.react.RemoteViewProps
 import br.com.wdc.framework.cube.remote.bridge.react.useView
 import br.com.wdc.store.design.StoreTokens
@@ -9,7 +10,6 @@ import br.com.wdc.store.view.remote.react.kotlin.theme.StoreColors
 import br.com.wdc.store.view.remote.react.kotlin.util.formatDate
 import br.com.wdc.store.view.remote.react.kotlin.util.formatPrice
 import br.com.wdc.store.view.remote.react.kotlin.util.messages
-import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlinx.browser.window
@@ -85,10 +85,11 @@ val PurchasesPanelView = FC<RemoteViewProps> { props ->
     }
 
     val purchases = state.purchases
-    val page = state.page ?: 0
+    val page = state.page ?: 1
     val pageSize = state.pageSize ?: -1
     val totalCount = state.totalCount ?: 0
-    val totalPages = max(1, ceil(totalCount.toDouble() / max(1, pageSize)).toInt())
+    // the page size is unknown (-1) until the panel measured itself: one page meanwhile
+    val totalPages = PageCount.pagesOf(totalCount.toLong(), pageSize)
 
     val changePage = { newPage: Int -> send.onPageChange(newPage) }
 
@@ -184,7 +185,7 @@ val PurchasesPanelView = FC<RemoteViewProps> { props ->
                                             Typography {
                                                 variant = TypographyVariant.caption
                                                 sx { color = StoreColors.OnSurfaceVariant.unsafeCast<Color>() }
-                                                +formatDate(purchase.date.toDouble())
+                                                +formatDate(purchase.date)
                                             }
                                             Typography {
                                                 variant = TypographyVariant.body2
@@ -220,17 +221,17 @@ val PurchasesPanelView = FC<RemoteViewProps> { props ->
                 spacing = responsive(2)
                 sx { justifyContent = JustifyContent.center; alignItems = AlignItems.center; marginTop = StoreTokens.Spacing.Sm.px }
                 IconButton {
-                    disabled = page <= 0
+                    disabled = page <= 1
                     onClick = { changePage(page - 1) }
                     ChevronLeft()
                 }
                 Typography {
                     variant = TypographyVariant.body2
                     sx { fontWeight = FontWeight.bold }
-                    +messages.homePageOf(page + 1, totalPages)
+                    +messages.homePageOf(page, totalPages)
                 }
                 IconButton {
-                    disabled = page >= totalPages - 1
+                    disabled = page >= totalPages
                     onClick = { changePage(page + 1) }
                     ChevronRight()
                 }

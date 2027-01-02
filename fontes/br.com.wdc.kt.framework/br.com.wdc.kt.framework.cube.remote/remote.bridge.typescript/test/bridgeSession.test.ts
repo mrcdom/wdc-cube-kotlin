@@ -1,5 +1,5 @@
 /**
- * The bridge's connection lifecycle around the handshake (protocol version 2), driven through a fake host.
+ * The bridge's connection lifecycle around the handshake (protocol version 3), driven through a fake host.
  */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -50,7 +50,7 @@ function newApp() {
 
 /** Answers a hello as the host does: the last request it ran (none new), and its key. */
 function answerHello(socket: FakeWebSocket, host: HostKeys, hello: Record<string, unknown>) {
-  socket.hostSend({ requestId: hello.requestId, serverKey: host.serverKey, protocol: 2 })
+  socket.hostSend({ requestId: hello.requestId, serverKey: host.serverKey, protocol: 3 })
 }
 
 /** Opens a connection to the host and answers its handshake; returns the connection key. */
@@ -80,9 +80,9 @@ test('requests made before the handshake answer wait, and go out after it in ord
   app.submit('aaaaaaaaaaaa:1', 4)
   await new Promise((resolve) => setTimeout(resolve, 50))
   expect(socket.sent.map((message) => Object.keys(message).sort())).toEqual([
-    ['clientKey', 'newPage', 'path', 'protocol', 'requestId'],
+    ['appId', 'clientKey', 'newPage', 'path', 'protocol', 'requestId'],
   ])
-  expect(socket.sent[0]).toMatchObject({ requestId: -1, newPage: true, protocol: 2 })
+  expect(socket.sent[0]).toMatchObject({ requestId: -1, newPage: true, protocol: 3 })
 
   const hello = socket.sent[0]
   const host = new HostKeys()
@@ -159,23 +159,25 @@ test('no keep-alive goes out before the handshake answer', async () => {
     await waitFor(() => socket.sent[0])
     await vi.advanceTimersByTimeAsync(60_000)
     expect(socket.sent).toHaveLength(1)
-    expect(socket.sent[0].protocol).toBe(2)
+    expect(socket.sent[0].protocol).toBe(3)
   } finally {
     vi.useRealTimers()
   }
 })
 
-test("a secret typed while the connection is down goes out ciphered with the next connection's key", async () => {
+test("a secret sent again after a drop goes out ciphered with the next connection's key", async () => {
   const app = newApp()
   app.onStart()
   const first = await waitFor(() => FakeWebSocket.latest())
   const firstKey = await connect(app, first)
   await waitFor(() => sentAfterHandshake(first).length > 0)
 
-  first.hostClose(1006) // the connection drops; the user signs in meanwhile
+  // the user signs in, and the connection drops before the host answers
   app.setFormField('c677cda52d14:2', 'p.userName', 'admin')
   app.setSecretFormField('c677cda52d14:2', 'p.password', 's3cret')
-  app.submit('c677cda52d14:2', 1)
+  expect(app.submit('c677cda52d14:2', 1)).toBe(true)
+  await waitFor(() => sentAfterHandshake(first).find((message) => 'c677cda52d14:2' in message))
+  first.hostClose(1006)
 
   app.connect()
   const second = await waitFor(() => (FakeWebSocket.instances.length === 2 ? FakeWebSocket.latest() : null))
@@ -186,6 +188,139 @@ test("a secret typed while the connection is down goes out ciphered with the nex
   expect(form['p.userName']).toBe('admin')
   expect(hostDecipher(secondKey, form['p.password'])).toBe('s3cret')
   expect(() => hostDecipher(firstKey, form['p.password'])).toThrow()
+})
+
+// overlaps the client fixture 29-no-event-while-the-connection-is-down.json
+test('an event while the connection is down is refused, with what was typed for it', async () => {
+  const app = newApp()
+  app.onStart()
+  const first = await waitFor(() => FakeWebSocket.latest())
+  await connect(app, first)
+  await waitFor(() => sentAfterHandshake(first).length > 0)
+
+  first.hostClose(1006)
+  expect(app.contextExchanger.down).toBe(true)
+  app.setFormField('c677cda52d14:2', 'p.userName', 'admin')
+  app.setSecretFormField('c677cda52d14:2', 'p.password', 's3cret')
+  expect(app.formMap).toEqual({})
+  expect(app.submit('c677cda52d14:2', 1)).toBe(false)
+  expect(app.submitSilent('c677cda52d14:2', 1)).toBe(false)
+  expect(app.formMap).toEqual({})
+
+  app.connect()
+  const second = await waitFor(() => (FakeWebSocket.instances.length === 2 ? FakeWebSocket.latest() : null))
+  await connect(app, second)
+  await waitFor(() => !app.contextExchanger.down) // the handshake's answer is read
+  expect(app.submit('c677cda52d14:2', 1)).toBe(true)
+  const sent = await waitFor(() =>
+    sentAfterHandshake(second).find(
+      (message) => 'event' in message && (message.event as string[]).includes('c677cda52d14:2:1'),
+    ),
+  )
+  expect(sent['c677cda52d14:2']).toBeUndefined()
+})
+
+test('a page whose socket drops before any handshake is answered is not down: its events wait', async () => {
+  const app = newApp()
+  app.onStart()
+  const first = await waitFor(() => FakeWebSocket.latest())
+  first.hostClose(1006)
+
+  expect(app.contextExchanger.down).toBe(false)
+  app.setFormField('c677cda52d14:2', 'p.userName', 'admin')
+  expect(app.submit('c677cda52d14:2', 1)).toBe(true)
+
+  app.connect()
+  const second = await waitFor(() => (FakeWebSocket.instances.length === 2 ? FakeWebSocket.latest() : null))
+  await connect(app, second)
+  const sent = await waitFor(() => sentAfterHandshake(second).find((message) => 'c677cda52d14:2' in message))
+  expect(sent['c677cda52d14:2']).toEqual({ 'p.userName': 'admin' })
+})
+
+test('a field set before the drop goes with no event after it, nor does a newer one set while down', async () => {
+  const app = newApp()
+  app.onStart()
+  const first = await waitFor(() => FakeWebSocket.latest())
+  await connect(app, first)
+  await waitFor(() => sentAfterHandshake(first).length > 0)
+
+  app.setFormField('c677cda52d14:2', 'p.userName', 'before')
+  first.hostClose(1006)
+  app.setFormField('c677cda52d14:2', 'p.userName', 'while down')
+
+  app.connect()
+  const second = await waitFor(() => (FakeWebSocket.instances.length === 2 ? FakeWebSocket.latest() : null))
+  await connect(app, second)
+  await waitFor(() => !app.contextExchanger.down)
+  expect(app.submit('c677cda52d14:2', 1)).toBe(true)
+  const sent = await waitFor(() =>
+    sentAfterHandshake(second).find(
+      (message) => 'event' in message && (message.event as string[]).includes('c677cda52d14:2:1'),
+    ),
+  )
+  expect(sent['c677cda52d14:2']).toBeUndefined()
+})
+
+test('the attempt stays shown until the handshake is answered, as long as events are refused', async () => {
+  const app = newApp()
+  app.onStart()
+  const first = await waitFor(() => FakeWebSocket.latest())
+  await connect(app, first)
+  await waitFor(() => sentAfterHandshake(first).length > 0)
+
+  first.hostClose(1006)
+  app.connect()
+  const second = await waitFor(() => (FakeWebSocket.instances.length === 2 ? FakeWebSocket.latest() : null))
+  second.hostOpen()
+  const hello = await waitFor(() => second.sent[0])
+  // the countdown's next tick, within a second, finds the socket open: it stops, and the attempt stays
+  await new Promise((resolve) => setTimeout(resolve, 1200))
+  expect(app.reconnectController.reconnectHandler).toBe(0)
+  expect(browserScope(app).error).toEqual({ numAttempt: 1, delay: 0 })
+  expect(app.submit('c677cda52d14:2', 1)).toBe(false)
+
+  answerHello(second, new HostKeys(), hello)
+  await waitFor(() => !app.contextExchanger.down)
+  expect(browserScope(app)).not.toHaveProperty('error')
+  expect(app.submit('c677cda52d14:2', 1)).toBe(true)
+})
+
+/** What the page answers when the host asks for the file `id`: the header of its first frame. */
+async function askFor(app: ScopeCoordinator, id: string) {
+  const frames: ArrayBuffer[] = []
+  await app.clientFiles.answer([{ request: 1, id, limit: 1024 }], (frame) => frames.push(frame) > 0)
+  const view = new DataView(frames[0])
+  return JSON.parse(new TextDecoder().decode(new Uint8Array(frames[0], 4, view.getUint32(0)))) as Record<
+    string,
+    unknown
+  >
+}
+
+test('files chosen for an event that has not gone are forgotten at the drop, and none is kept while down', async () => {
+  const app = newApp()
+  app.onStart()
+  const first = await waitFor(() => FakeWebSocket.latest())
+  await connect(app, first)
+  await waitFor(() => sentAfterHandshake(first).length > 0)
+
+  const sent = app.chooseFiles([new File(['sent'], 'sent.txt')])
+  app.setFormField('c677cda52d14:2', 'p.files', sent)
+  expect(app.submit('c677cda52d14:2', 1)).toBe(true)
+  const pending = app.chooseFiles([new File(['pending'], 'pending.txt')])
+  app.setFormField('c677cda52d14:2', 'p.files', pending)
+  first.hostClose(1006)
+
+  expect(app.chooseFiles([new File(['down'], 'down.txt')])).toEqual([])
+  expect(await askFor(app, pending[0].id)).toEqual({ request: 1, failed: 'gone' })
+  // the event that went before the drop goes again: its file stays
+  expect(await askFor(app, sent[0].id)).toEqual({ request: 1, last: true })
+})
+
+test('a page that stops forgets the files the user chose', async () => {
+  const app = newApp()
+  const chosen = app.chooseFiles([new File(['x'], 'x.txt')])
+  app.stop('outdated')
+  expect(await askFor(app, chosen[0].id)).toEqual({ request: 1, failed: 'gone' })
 })
 
 test('a secret never goes out as typed', () => {
@@ -357,7 +492,9 @@ function heldSessionIds() {
   vi.stubGlobal('fetch', (url: string) =>
     String(url).endsWith('/api/session/init')
       ? new Promise<Response>((resolve) =>
-          waiting.push(() => resolve(new Response(JSON.stringify({ appId: `held-${++ids}` }), { status: 200 }))),
+          waiting.push(() =>
+            resolve(new Response(JSON.stringify({ appId: `held-${++ids}.sig${ids}` }), { status: 200 })),
+          ),
         )
       : Promise.resolve(new Response('', { status: 404 })),
   )
@@ -380,7 +517,7 @@ test('a page stopped while its session id is on its way neither connects nor lis
   app.onStop()
   await host.answer()
 
-  expect(app.id).toBe('held-1')
+  expect(app.id).toBe('held-1.sig1')
   expect(FakeWebSocket.instances).toHaveLength(0)
   expect(listen).not.toHaveBeenCalledWith('popstate', expect.anything())
 })
@@ -397,7 +534,10 @@ test('a connection asked for before the session id comes opens nothing; the star
 
   await host.answer()
   const socket = await waitFor(() => FakeWebSocket.latest())
-  expect(socket.url).toContain('/dispatcher/held-1')
+  expect(socket.url).toMatch(/\/dispatcher\/held-1$/)
+  socket.hostOpen()
+  const hello = await waitFor(() => socket.sent[0] ?? null)
+  expect(hello).toMatchObject({ appId: 'held-1.sig1', protocol: 3 })
 })
 
 test('a host that answers no session id is told in the console, and asked again', async () => {
@@ -490,7 +630,7 @@ test('a first message that is no answer to the hello closes the socket, and noth
   await waitFor(() => socket.sent[0])
 
   // no key: no host this page can talk to
-  socket.hostSend({ requestId: -1, protocol: 2 })
+  socket.hostSend({ requestId: -1, protocol: 3 })
   await new Promise((resolve) => setTimeout(resolve, 50))
   expect(socket.readyState).toBe(FakeWebSocket.CLOSED)
   expect(sentAfterHandshake(socket)).toEqual([])
@@ -501,7 +641,7 @@ test('a page stops once: the first reason stays, and the activity indicator and 
   const browser = app.viewMap.get(BROWSER_VSID)!
   const scope = browser.getScope() as BrowserScope
   scope.submitting = true
-  scope.error = { delay: 2000, cause: 'dropped', numAttempt: 1 }
+  scope.error = { delay: 2000, numAttempt: 1 }
 
   app.stop('takenOver')
   app.stop('outdated')

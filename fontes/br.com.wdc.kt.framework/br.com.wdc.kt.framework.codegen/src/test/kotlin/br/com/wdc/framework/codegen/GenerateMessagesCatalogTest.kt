@@ -82,7 +82,7 @@ class GenerateMessagesCatalogTest {
 
     @Test
     fun aPluralOrASelectWithoutOther_isRefused() {
-        assertMentions(problems("en-US" to mapOf("pets" to "{n, plural, one {# pet}}")), "en-US", "pets", "other")
+        assertMentions(problems("en-US" to mapOf("books" to "{n, plural, one {# book}}")), "en-US", "books", "other")
         assertMentions(problems("en-US" to mapOf("owner" to "{g, select, female {Her} male {His}}")), "en-US", "owner", "other")
     }
 
@@ -90,10 +90,10 @@ class GenerateMessagesCatalogTest {
     fun branchesWhosePlaceholdersDifferAcrossLanguages_areRefused() {
         assertMentions(
             problems(
-                "en-US" to mapOf("pets" to "{n, plural, one {# pet of {owner}} other {# pets of {owner}}}"),
-                "pt-BR" to mapOf("pets" to "{n, plural, one {# pet} other {# pets}}"),
+                "en-US" to mapOf("books" to "{n, plural, one {# book of {owner}} other {# books of {owner}}}"),
+                "pt-BR" to mapOf("books" to "{n, plural, one {# book} other {# books}}"),
             ),
-            "pt-BR", "pets", "owner",
+            "pt-BR", "books", "owner",
         )
     }
 
@@ -101,20 +101,20 @@ class GenerateMessagesCatalogTest {
     fun aPlaceholderOfAnotherTypeInABranch_isRefused() {
         assertMentions(
             problems(
-                "en-US" to mapOf("pets" to "{n, plural, one {# pet, {d,date}} other {# pets, {d,date}}}"),
-                "pt-BR" to mapOf("pets" to "{n, plural, one {# pet, {d,number}} other {# pets, {d,number}}}"),
+                "en-US" to mapOf("books" to "{n, plural, one {# book, {d,date}} other {# books, {d,date}}}"),
+                "pt-BR" to mapOf("books" to "{n, plural, one {# book, {d,number}} other {# books, {d,number}}}"),
             ),
-            "pt-BR", "pets",
+            "pt-BR", "books",
         )
     }
 
     @Test
     fun anUnknownCategory_aSelectorTwice_anUnclosedBrace_orBranchesOnAnotherType_areRefused() {
-        assertMentions(problems("en-US" to mapOf("pets" to "{n, plural, single {# pet} other {# pets}}")), "pets", "single")
-        assertMentions(problems("en-US" to mapOf("pets" to "{n, plural, one {a} one {b} other {c}}")), "pets", "twice")
-        assertMentions(problems("en-US" to mapOf("pets" to "{n, plural, one {# pet} other {# pets}")), "pets", "does not close")
-        assertMentions(problems("en-US" to mapOf("pets" to "a } b")), "pets", "closes no placeholder")
-        assertMentions(problems("en-US" to mapOf("pets" to "{n, number, one {a} other {b}}")), "pets", "after its type")
+        assertMentions(problems("en-US" to mapOf("books" to "{n, plural, single {# book} other {# books}}")), "books", "single")
+        assertMentions(problems("en-US" to mapOf("books" to "{n, plural, one {a} one {b} other {c}}")), "books", "twice")
+        assertMentions(problems("en-US" to mapOf("books" to "{n, plural, one {# book} other {# books}")), "books", "does not close")
+        assertMentions(problems("en-US" to mapOf("books" to "a } b")), "books", "closes no placeholder")
+        assertMentions(problems("en-US" to mapOf("books" to "{n, number, one {a} other {b}}")), "books", "after its type")
     }
 
     @Test
@@ -126,12 +126,26 @@ class GenerateMessagesCatalogTest {
     }
 
     @Test
+    fun aTagThatMakesNoConstant_orTwoTagsThatMakeTheSame_areRefused() {
+        val portuguese = mapOf("hi" to "Oi")
+        assertMentions(
+            problems("en-US" to mapOf("hi" to "Hi"), "pt-BR" to portuguese, "pt_BR" to portuguese),
+            "pt-BR and pt_BR",
+            "PT_BR",
+        )
+        assertEquals(
+            listOf("en US: not a language tag (en-US, pt-BR, pt)"),
+            problems("en-US" to mapOf("hi" to "Hi"), "en US" to mapOf("hi" to "Hi")).filter { "plural" !in it },
+        )
+    }
+
+    @Test
     fun eachLanguageMayHaveBranchesOfItsOwn() {
         assertEquals(
             emptyList(),
             problems(
-                "en-US" to mapOf("pets" to "{n, plural, one {# pet} other {# pets}}"),
-                "pt-BR" to mapOf("pets" to "{n, plural, =0 {Nenhum} one {# pet} many {# de pets} other {# pets}}"),
+                "en-US" to mapOf("books" to "{n, plural, one {# book} other {# books}}"),
+                "pt-BR" to mapOf("books" to "{n, plural, =0 {Nenhum} one {# book} many {# de books} other {# books}}"),
             ),
         )
     }
@@ -140,7 +154,7 @@ class GenerateMessagesCatalogTest {
     fun thePlaceholdersOfAText_includeThoseInItsBranches() {
         assertEquals(
             mapOf("g" to "select", "n" to "plural", "name" to ""),
-            GenerateMessages.placeholders("{g, select, female {She has {n, plural, one {# pet} other {# pets}}} other {They have}}, {name}"),
+            GenerateMessages.placeholders("{g, select, female {She has {n, plural, one {# book} other {# books}}} other {They have}}, {name}"),
         )
     }
 
@@ -168,7 +182,7 @@ class GenerateMessagesCatalogTest {
     @Test
     fun aCatalogWithProblems_isNotGenerated(@TempDir dir: Path) {
         Files.createDirectories(dir.resolve("catalog/en-US"))
-        Files.writeString(dir.resolve("catalog/en-US/texts.json"), Gson().toJson(format + ("pets" to "{n, plural, one {# pet}}")))
+        Files.writeString(dir.resolve("catalog/en-US/texts.json"), Gson().toJson(format + ("books" to "{n, plural, one {# book}}")))
         val refused = assertFailsWith<IllegalArgumentException> {
             GenerateMessages.render(GenerateMessages.Config(dir).withCatalog(Path.of("catalog")).withTypeScript(Path.of("messages.ts")))
         }

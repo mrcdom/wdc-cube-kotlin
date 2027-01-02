@@ -5,8 +5,8 @@ import br.com.wdc.framework.api.ApiAction
 import br.com.wdc.framework.api.ApiError
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.server.LocalActionRunner
-import br.com.wdc.store.api.impl.StoreApiImpls
-import br.com.wdc.store.api.impl.StoreCaller
+import br.com.wdc.framework.commons.concurrent.ProgressSink
+import br.com.wdc.store.test.util.TestCallers
 import br.com.wdc.store.api.product.ProductImageUpdate
 import br.com.wdc.store.api.product.ProductStructs
 import br.com.wdc.store.domain.product.ProductRepository
@@ -14,7 +14,9 @@ import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
@@ -22,7 +24,7 @@ import org.junit.jupiter.api.extension.RegisterExtension
 
 /**
  * A product's image is replaced by an administrator or a manager, and refused to a customer, through the codecs. The
- * image is judged by its bytes: a PNG or a JPEG, of at most 2 MB.
+ * image is judged by its bytes: a PNG or a JPEG, of at most 2 MB. It reports the step it reached.
  */
 class ProductImageUpdateTest {
 
@@ -38,19 +40,19 @@ class ProductImageUpdateTest {
     }
 
     private fun runnerOf(vararg roles: String, userId: () -> Long = { DBReset.ADMIN_ID }) =
-        LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { StoreCaller(userId(), roles.toSet()) }
+        TestCallers.runnerOf(roles.toSet(), userId = userId)
 
     private val admin = runnerOf("ADMIN")
     private val manager = runnerOf("MANAGER", "CUSTOMER")
     private val customer = runnerOf("CUSTOMER") { DBReset.JOHN_DOE_ID }
 
-    private fun errorOf(runner: LocalActionRunner<StoreCaller>, action: ApiAction<*>): ApiError =
+    private fun errorOf(runner: LocalActionRunner, action: ApiAction<*>): ApiError =
         assertThrows(ApiException::class.java) { runBlocking { runner.run(action) } }.error
 
     private fun imageOf(productId: Long): ByteArray? = runBlocking { ProductRepository.BEAN.get().fetchImage(productId) }
 
     @Test
-    fun anAdministrator_andAManager_replaceTheImage() = runBlocking {
+    fun anAdministrator_andAManager_replaceTheImage() = runTest {
         admin.run(ProductImageUpdate(DBReset.FLASH_DRIVE_2GB_ID, PNG))
         assertArrayEquals(PNG, imageOf(DBReset.FLASH_DRIVE_2GB_ID))
 
@@ -85,5 +87,26 @@ class ProductImageUpdateTest {
     @Test
     fun anAdministrator_findsNoProductThatDoesNotExist() {
         assertSame(ProductStructs.Error.NOT_FOUND, errorOf(admin, ProductImageUpdate(987_654L, PNG)))
+    }
+
+    @Test
+    fun theChange_reportsTheStepsItReached_andAnImageRefused_onlyTheCheck() = runTest {
+        val steps = mutableListOf<ProductImageUpdate.Step>()
+        val sink = ProgressSink<ProductImageUpdate.Step> { steps += it }
+        admin.run(ProductImageUpdate(DBReset.FLASH_DRIVE_2GB_ID, PNG), sink)
+        assertEquals(listOf(ProductImageUpdate.Step.CHECKING, ProductImageUpdate.Step.SAVING), steps)
+
+        steps.clear()
+        val refused = assertThrows(ApiException::class.java) {
+            runBlocking { admin.run(ProductImageUpdate(DBReset.FLASH_DRIVE_2GB_ID, ByteArray(0)), sink) }
+        }
+        assertSame(ProductStructs.Error.INVALID_IMAGE, refused.error)
+        assertEquals(listOf(ProductImageUpdate.Step.CHECKING), steps)
+
+        steps.clear()
+        assertThrows(ApiException::class.java) {
+            runBlocking { customer.run(ProductImageUpdate(DBReset.FLASH_DRIVE_2GB_ID, PNG), sink) }
+        }
+        assertEquals(emptyList<ProductImageUpdate.Step>(), steps, "a caller who may not is refused before any step")
     }
 }

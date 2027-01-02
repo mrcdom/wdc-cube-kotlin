@@ -5,11 +5,12 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * The product images this instance already served, original and resized, so that each is read from the database and
- * resized once. An image saved here is dropped by [changed] — [ProductRepositoryImpl] calls it once a write of the
- * image, or a delete of the product, commits —, which also tells the [listeners][onChanged]: with several backend
- * instances, the ones that pass it on to the others, which drop it with [evict]. Whoever writes the products without
- * the repository (the database reset) calls [changedAll], which the listeners then installed pass on as a [clear].
+ * The product images this instance already read, original and resized, so that each is read from the database and
+ * resized once. [ProductRepositoryImpl] fills it and reads it ([ProductRepositoryImpl.fetchImage], outside a
+ * transaction), and drops an image with [changed] once a write of the image, or a delete of the product, commits;
+ * [changed] also tells the [listeners][onChanged]: with several backend instances, the ones that pass it on to the
+ * others, which drop it with [evict]. Whoever writes the products without the repository (the database reset) calls
+ * [changedAll], which the listeners then installed pass on as a [clear].
  */
 object ProductImageCache {
 
@@ -17,16 +18,16 @@ object ProductImageCache {
 
     private const val MAX_SIZE = 200
 
-    // Key: "id" for the original, "id_size" for a resized one. In the order they were last asked for: when full, the
-    // one asked for longest ago goes (least recently used)
+    // Key: "id" for the original, "id_size" for a resized one ([keyOf]). In the order they were last asked for: when
+    // full, the one asked for longest ago goes (least recently used)
     private val images = object : LinkedHashMap<String, ByteArray>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteArray>): Boolean = size > MAX_SIZE
     }
 
     private val listeners = CopyOnWriteArrayList<(productId: Long?) -> Unit>()
 
-    /** The image kept under [key]: `"id"` for the original, `"id_size"` for a resized one. */
-    operator fun get(key: String): ByteArray? = synchronized(images) { images[key] }
+    /** The image of [productId] kept: the original, or with [size] the one resized to it. */
+    operator fun get(productId: Long, size: Int? = null): ByteArray? = synchronized(images) { images[keyOf(productId, size)] }
 
     /**
      * Counts every drop. A read takes it before the database ([generation]) and keeps what it read only if no drop
@@ -38,17 +39,22 @@ object ProductImageCache {
     /** Taken before reading an image from the database, and given back to [put]. */
     fun generation(): Long = drops.get()
 
-    /** Keeps the image read, unless a drop came after [generation] — then what was read may be the old one. */
-    fun put(key: String, bytes: ByteArray, generation: Long) {
+    /**
+     * Keeps the image of [productId] read (the original, or with [size] the one resized to it), unless a drop came
+     * after [generation] — then what was read may be the old one.
+     */
+    fun put(productId: Long, size: Int?, bytes: ByteArray, generation: Long) {
         // under the lock a drop takes too: none comes between the check and the put
         synchronized(images) {
             if (drops.get() != generation) return
             // full: the one asked for longest ago goes, so that what is asked for now is still kept. (It used to stop
             // keeping anything: the size of an image is the caller's to choose, and two hundred sizes asked once left
             // every later request to be read and resized again.)
-            images[key] = bytes
+            images[keyOf(productId, size)] = bytes
         }
     }
+
+    private fun keyOf(productId: Long, size: Int?): String = if (size == null) "$productId" else "${productId}_$size"
 
     /** The image of [productId] changed here: drops it and tells the listeners. */
     internal fun changed(productId: Long) {

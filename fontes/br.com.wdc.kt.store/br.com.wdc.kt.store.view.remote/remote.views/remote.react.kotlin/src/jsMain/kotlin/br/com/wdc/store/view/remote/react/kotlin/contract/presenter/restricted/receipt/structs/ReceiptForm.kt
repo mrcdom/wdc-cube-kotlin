@@ -2,12 +2,14 @@
 package br.com.wdc.store.view.remote.react.kotlin.contract.presenter.restricted.receipt.structs
 
 import br.com.wdc.framework.cube.remote.bridge.RemoteScope
+import kotlinx.datetime.LocalDate
 
 /** A receipt as its screen shows it. Equal by value: the same receipt loaded again is no change. */
 class ReceiptForm(val scope: RemoteScope) {
     /** The purchase this is the receipt of: kept with it in the scope, so a navigation undone gives both back. */
     val purchaseId: Long? get() = scope.long("purchaseId")
-    val date: Long? get() = scope.long("date")
+    /** The day of the purchase, in the client's time zone. */
+    val date: LocalDate? get() = scope.date("date")
     val items: List<ReceiptItem> get() = scope.objects("items").map(::ReceiptItem)
     val total: Double? get() = scope.double("total")
 }

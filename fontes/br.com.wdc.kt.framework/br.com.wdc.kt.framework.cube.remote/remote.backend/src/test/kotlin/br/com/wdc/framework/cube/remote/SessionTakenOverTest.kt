@@ -22,7 +22,7 @@ class SessionTakenOverTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::TestRemoteApplication)
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id -> TestRemoteApplication(id) }.registry()
 
     private val ids = mutableListOf<String>()
 
@@ -100,7 +100,7 @@ class RegistryMessagesTest {
 
     @Test
     fun eachMessageHandled_isToldToTheListeners_untilTheyStop() {
-        val registry = RemoteApplicationRegistry(TEST_SECURITY, ::TestRemoteApplication)
+        val registry = RemoteHosting(TEST_SECURITY) { _, id -> TestRemoteApplication(id) }.registry()
         val told = ArrayList<Pair<Long, Boolean>>()
         val listening = registry.onMessage { nanos, failed -> told += nanos to failed }
 

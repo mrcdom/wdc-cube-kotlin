@@ -1,7 +1,7 @@
 package br.com.wdc.framework.codegen
 
-import br.com.wdc.framework.codegen.pets.Language
-import br.com.wdc.framework.codegen.pets.Messages
+import br.com.wdc.framework.codegen.books.Language
+import br.com.wdc.framework.codegen.books.Messages
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import java.io.File
@@ -10,12 +10,14 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
 
 /**
  * Plural and select as each runtime the texts generator writes shows them — Kotlin (generated for the test catalog,
- * `src/test/catalog`, and committed in the `pets` package) and TypeScript (run by Node) — in en-US, pt-BR and it-IT,
+ * `src/test/catalog`, and committed in the `books` package) and TypeScript (run by Node) — in en-US, pt-BR and it-IT,
  * from one catalog and one table of cases.
  */
 class PluralSelectRuntimesTest {
@@ -24,12 +26,24 @@ class PluralSelectRuntimesTest {
     data class Case(val language: String, val key: String, val args: Map<String, String>, val expected: String)
 
     companion object {
-        /** The generator's configuration for the test catalog, from the module's folder (where the tests run). */
+        /**
+         * The generator's configuration for the test catalog, from the module's folder (where the tests run): blocks of
+         * four keys, so its nine keys span three blocks in each language.
+         */
         fun config(base: Path = Path.of("")): GenerateMessages.Config = GenerateMessages.Config(base)
             .withCatalog(Path.of("src/test/catalog"))
-            .withPrefix("Pets")
-            .withKotlin(Path.of("src/test/kotlin/br/com/wdc/framework/codegen/pets"), "br.com.wdc.framework.codegen.pets")
+            .withPrefix("Books")
+            .withKotlin(Path.of("src/test/kotlin/br/com/wdc/framework/codegen/books"), "br.com.wdc.framework.codegen.books")
+            .withBlockKeys(4)
             .withCommand("the test catalog's generation (PluralSelectRuntimesTest.config)")
+
+        /** The generator's configuration for the test catalog's module, `shelf` (`src/test/catalog-shelf`). */
+        fun shelfConfig(base: Path = Path.of("")): GenerateMessages.Config = GenerateMessages.Config(base)
+            .withCatalog(Path.of("src/test/catalog-shelf"))
+            .withPrefix("Shelf")
+            .withKotlin(Path.of("src/test/kotlin/br/com/wdc/framework/codegen/books/shelf"), "br.com.wdc.framework.codegen.books.shelf")
+            .withModuleOf("br.com.wdc.framework.codegen.books", "shelf")
+            .withCommand("the test module catalog's generation (PluralSelectRuntimesTest.shelfConfig)")
 
         private val CASES = ArrayList<Case>()
 
@@ -40,82 +54,142 @@ class PluralSelectRuntimesTest {
 
         init {
             // an exact match comes before the category
-            expect("en-US", "pets.count", "No pets", "n", "0")
-            expect("pt-BR", "pets.count", "Nenhum pet", "n", "0")
-            expect("it-IT", "pets.count", "Nessun animale", "n", "0")
-            expect("en-US", "pets.exactOne", "Just one", "n", "1")
-            expect("en-US", "pets.exactOne", "2 of them", "n", "2")
+            expect("en-US", "books.count", "No books", "n", "0")
+            expect("pt-BR", "books.count", "Nenhum livro", "n", "0")
+            expect("it-IT", "books.count", "Nessun libro", "n", "0")
+            expect("en-US", "books.exactOne", "Just one", "n", "1")
+            expect("en-US", "books.exactOne", "2 of them", "n", "2")
 
             // one: in en-US and it-IT only 1; in pt-BR 0 and 1, fractions of 1 included
-            expect("en-US", "pets.count", "1 pet", "n", "1")
-            expect("pt-BR", "pets.count", "1 pet", "n", "1")
-            expect("it-IT", "pets.count", "1 animale", "n", "1")
-            expect("en-US", "pets.plain", "0 pets", "n", "0")
-            expect("pt-BR", "pets.plain", "0 pet", "n", "0")
-            expect("it-IT", "pets.plain", "0 animali", "n", "0")
-            expect("en-US", "pets.count", "1.5 pets", "n", "1.5")
-            expect("pt-BR", "pets.count", "1,5 pet", "n", "1.5")
-            expect("it-IT", "pets.count", "1,5 animali", "n", "1.5")
+            expect("en-US", "books.count", "1 book", "n", "1")
+            expect("pt-BR", "books.count", "1 livro", "n", "1")
+            expect("it-IT", "books.count", "1 libro", "n", "1")
+            expect("en-US", "books.plain", "0 books", "n", "0")
+            expect("pt-BR", "books.plain", "0 livro", "n", "0")
+            expect("it-IT", "books.plain", "0 libri", "n", "0")
+            expect("en-US", "books.count", "1.5 books", "n", "1.5")
+            expect("pt-BR", "books.count", "1,5 livro", "n", "1.5")
+            expect("it-IT", "books.count", "1,5 libri", "n", "1.5")
 
             // other, and # formatted like {n,number} in the language
-            expect("en-US", "pets.count", "2 pets", "n", "2")
-            expect("pt-BR", "pets.count", "1.234 pets", "n", "1234")
-            expect("it-IT", "pets.count", "2 animali", "n", "2")
+            expect("en-US", "books.count", "2 books", "n", "2")
+            expect("pt-BR", "books.count", "1.234 livros", "n", "1234")
+            expect("it-IT", "books.count", "2 libri", "n", "2")
 
             // many: the millions, in pt-BR and it-IT; en-US has no such category
-            expect("en-US", "pets.count", "1,000,000 pets", "n", "1000000")
-            expect("pt-BR", "pets.count", "1.000.000 de pets", "n", "1000000")
-            expect("it-IT", "pets.count", "1.000.000 di animali", "n", "1000000")
+            expect("en-US", "books.count", "1,000,000 books", "n", "1000000")
+            expect("pt-BR", "books.count", "1.000.000 de livros", "n", "1000000")
+            expect("it-IT", "books.count", "1.000.000 di libri", "n", "1000000")
 
             // select: the branch the value names, else other
-            expect("en-US", "pets.owner", "Her pets", "g", "female")
-            expect("en-US", "pets.owner", "His pets", "g", "male")
-            expect("en-US", "pets.owner", "Their pets", "g", "unknown")
-            expect("pt-BR", "pets.owner", "Os pets dela", "g", "female")
-            expect("it-IT", "pets.owner", "I loro animali", "g", "x")
+            expect("en-US", "books.owner", "Her books", "g", "female")
+            expect("en-US", "books.owner", "His books", "g", "male")
+            expect("en-US", "books.owner", "Their books", "g", "unknown")
+            expect("pt-BR", "books.owner", "Os livros dela", "g", "female")
+            expect("it-IT", "books.owner", "I loro libri", "g", "x")
 
             // nesting: a plural inside a select, with a placeholder of its own
-            expect("en-US", "pets.summary", "She has 1 pet, Rex", "g", "female", "n", "1", "name", "Rex")
-            expect("en-US", "pets.summary", "They have 3 pets, Rex", "g", "x", "n", "3", "name", "Rex")
-            expect("pt-BR", "pets.summary", "Ela tem 0 pet, Rex", "g", "female", "n", "0", "name", "Rex")
-            expect("it-IT", "pets.summary", "Hanno 1.000.000 di animali, Rex", "g", "x", "n", "1000000", "name", "Rex")
+            expect("en-US", "books.summary", "She has 1 book, Ana", "g", "female", "n", "1", "name", "Ana")
+            expect("en-US", "books.summary", "They have 3 books, Ana", "g", "x", "n", "3", "name", "Ana")
+            expect("pt-BR", "books.summary", "Ela tem 0 livro, Ana", "g", "female", "n", "0", "name", "Ana")
+            expect("it-IT", "books.summary", "Hanno 1.000.000 di libri, Ana", "g", "x", "n", "1000000", "name", "Ana")
         }
     }
 
     @Test
     fun theCommittedKotlinRuntime_isWhatTheGeneratorWrites() {
         GenerateMessages.render(config()).assertFresh()
+        GenerateMessages.render(shelfConfig()).assertFresh()
     }
 
     @Test
     fun kotlin_showsEachCase() {
-        assertShown(CASES.map { Messages(Language.of(it.language)).text(it.key, it.args) })
+        assertShown(CASES.map { Messages(Language.match(it.language)).text(it.key, it.args) })
     }
 
     @Test
     fun kotlin_takesANumber_asItsPlainDecimal() {
-        val english = Messages(Language.of("en-US"))
-        assertEquals("1.5 pets", english.text("pets.count", "n" to 1.5))
-        assertEquals("1 pet", english.text("pets.count", "n" to 1.0))
-        assertEquals("1,000,000 pets", english.text("pets.count", "n" to 1_000_000L))
+        val english = Messages(Language.EN_US)
+        assertEquals("1.5 books", english.text("books.count", "n" to 1.5))
+        assertEquals("1 book", english.text("books.count", "n" to 1.0))
+        assertEquals("1,000,000 books", english.text("books.count", "n" to 1_000_000L))
     }
 
     @Test
     fun typeScript_showsEachCase(@TempDir dir: Path) {
         val node = tool("node", "/opt/homebrew/bin/node")
         assumeTrue(node != null, "node is not installed")
-        GeneratedFiles.write(dir.resolve("messages.ts"), GenerateMessages.render(config().withTypeScript(dir.resolve("messages.ts"))).content("messages.ts"))
+        writeTypeScript(dir)
         Files.writeString(dir.resolve("cases.json"), Gson().toJson(CASES))
         Files.writeString(
             dir.resolve("run.ts"),
             """
             import { readFileSync } from "node:fs"
-            import { Messages, languageOf } from "./messages.ts"
+            import { Messages, addTexts, isLoaded, languageOf } from "./messages.ts"
+            import ptBR from "./messages.pt-BR.ts"
+            import itIT from "./messages.it-IT.ts"
+            // what a client loads before it draws
+            if (!isLoaded("en-US") || isLoaded("pt-BR")) throw new Error("only the default language is there at first")
+            addTexts("pt-BR", ptBR)
+            addTexts("it-IT", itIT)
             const cases = JSON.parse(readFileSync(process.argv[2], "utf8"))
             console.log(JSON.stringify(cases.map((c: any) => new Messages(languageOf(c.language)).text(c.key, c.args))))
             """.trimIndent(),
         )
         assertShown(run(node!!, "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", dir.resolve("run.ts").toString(), dir.resolve("cases.json").toString()))
+    }
+
+    @Test
+    fun typeScript_keepsEachLanguageButTheDefault_inAFileOfItsOwn() {
+        val files = GenerateMessages.render(config().withTypeScript(Path.of("web/messages.ts"))).files
+        assertEquals(
+            listOf("web/messages.ts", "web/messages.it-IT.ts", "web/messages.pt-BR.ts").map(Path::of),
+            files.keys.filter { it.startsWith("web") },
+        )
+        val main = files.getValue(Path.of("web/messages.ts"))
+        assertTrue("'books.count': '{n, plural, =0 {No books}" in main)
+        assertFalse("Nenhum livro" in main, "the other languages' texts are in their files")
+        assertTrue("'pt-BR': () => import('./messages.pt-BR')" in main)
+        assertTrue("Nenhum livro" in files.getValue(Path.of("web/messages.pt-BR.ts")))
+    }
+
+    /** The TypeScript of the test catalog in [dir]: `messages.ts` and a file for each language but the default. */
+    private fun writeTypeScript(dir: Path) {
+        val files = GenerateMessages.render(config().withTypeScript(dir.resolve("messages.ts"))).files
+        for ((path, content) in files) if (path.startsWith(dir)) GeneratedFiles.write(path, content)
+    }
+
+    /** Tags as platforms and browsers give them, and the catalog's language each matches. */
+    private val TAGS = listOf(
+        "pt-BR" to "pt-BR", "PT-br" to "pt-BR", "pt_BR" to "pt-BR", "pt" to "pt-BR", "it_CH" to "it-IT",
+        "en_US_POSIX" to "en-US", "it-CH, pt-BR;q=0.8" to "it-IT", "ja-JP" to "en-US", "*" to "en-US", "" to "en-US",
+    )
+
+    @Test
+    fun kotlin_matchesATag_asTheTypeScriptDoes() {
+        assertEquals(TAGS.map { it.second }, TAGS.map { Language.match(it.first).tag })
+        assertEquals(Language.EN_US, Language.match(null))
+    }
+
+    @Test
+    fun typeScript_matchesATag_asTheKotlinDoes(@TempDir dir: Path) {
+        val node = tool("node", "/opt/homebrew/bin/node")
+        assumeTrue(node != null, "node is not installed")
+        writeTypeScript(dir)
+        Files.writeString(dir.resolve("tags.json"), Gson().toJson(TAGS.map { it.first }))
+        Files.writeString(
+            dir.resolve("run.ts"),
+            """
+            import { readFileSync } from "node:fs"
+            import { languageOf } from "./messages.ts"
+            const tags = JSON.parse(readFileSync(process.argv[2], "utf8"))
+            console.log(JSON.stringify([...tags.map((t: string) => languageOf(t)), languageOf(null)]))
+            """.trimIndent(),
+        )
+        val script = dir.resolve("run.ts").toString()
+        val tags = dir.resolve("tags.json").toString()
+        val shown = run(node!!, "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", script, tags)
+        assertEquals(TAGS.map { it.second } + "en-US", shown)
     }
 
     private fun assertShown(shown: List<String>) {

@@ -135,7 +135,6 @@ class ScopeTest {
         var title: String? by prop("Cart")
         var blank: String? by prop("  ")
         var missing: String? by prop(null)
-        var secret: String? by prop("s3cret", sent = false)
         var count: Int by prop(0)
         var price: Double by prop(2.5)
         var open: Boolean by prop(false)
@@ -159,7 +158,52 @@ class ScopeTest {
             var thing: Any? by prop(Any())
         }
         val e = assertFailsWith<IllegalStateException> { Odd().toJson("v:1") }
-        assertTrue("thing" in e.message!!, e.message)
+        assertEquals("Odd.thing cannot be written: a Any can't be written as JSON; make it a ScopeValue", e.message)
+    }
+
+    /** A tab's presenter, which no client is sent. */
+    private class TabPresenter : PresenterBase {
+        override val app: CubeApplication get() = error("made for no application")
+        override val scope: Scope = TestScope()
+    }
+
+    private class AnyScope : Scope() {
+        var value: Any? by prop(null)
+    }
+
+    private fun failureOf(value: Any): String? {
+        val scope = AnyScope()
+        scope.value = value
+        return assertFailsWith<IllegalStateException> { scope.toJson("v1") }.message
+    }
+
+    @Test
+    fun whatIsNoData_failsNamingTheProp_atAnyDepth() {
+        assertEquals(
+            "AnyScope.value cannot be written: it holds a TabPresenter, which is no data",
+            failureOf(mapOf("data" to listOf(TabPresenter()))),
+        )
+        assertEquals(
+            "AnyScope.value cannot be written: it holds a TestScope, which is no data",
+            failureOf(mapOf("data" to TestScope())),
+        )
+    }
+
+    @Test
+    fun aValueThatLeadsBackToItself_failsNamingTheProp() {
+        val node = ArrayList<Any>()
+        node.add(listOf(mapOf("again" to node)))
+        val message = failureOf(listOf(node)).orEmpty()
+        assertTrue(message.startsWith("AnyScope.value cannot be written: a "), message)
+        assertTrue(message.endsWith(" leads back to itself"), message)
+    }
+
+    @Test
+    fun theSameValueTwice_sideBySide_isWrittenTwice() {
+        val line = listOf(1, 2)
+        val scope = AnyScope()
+        scope.value = listOf(line, line)
+        assertEquals("""{"#":"v1","value":[[1,2],[1,2]]}""", scope.toJson("v1"))
     }
 
     private class ChildHolder : Scope() {

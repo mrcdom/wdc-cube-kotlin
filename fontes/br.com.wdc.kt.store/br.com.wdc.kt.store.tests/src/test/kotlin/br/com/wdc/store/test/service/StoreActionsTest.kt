@@ -7,7 +7,7 @@ import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.api.server.LocalActionRunner
 import br.com.wdc.store.api.StoreApi
 import br.com.wdc.store.api.impl.StoreApiImpls
-import br.com.wdc.store.api.impl.StoreCaller
+import br.com.wdc.store.test.util.TestCallers
 import br.com.wdc.store.api.product.ProductListQuery
 import br.com.wdc.store.api.product.ProductPricesQuery
 import br.com.wdc.store.api.product.ProductQuery
@@ -19,7 +19,8 @@ import br.com.wdc.store.api.purchase.PurchaseStructs
 import br.com.wdc.store.api.purchase.PurchasesPageQuery
 import br.com.wdc.store.api.purchase.ReceiptQuery
 import br.com.wdc.store.domain.purchaseitem.PurchaseItemCriteria
-import br.com.wdc.store.presentation.presenter.StoreSession
+import br.com.wdc.framework.api.session.SessionStructs
+import br.com.wdc.framework.api.session.UserSession
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
@@ -27,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -50,35 +52,36 @@ class StoreActionsTest {
         val envExtension = TestEnvironmentExtension(env)
     }
 
-    private fun actionsOf(userId: Long?) = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { userId?.let { StoreCaller(it, setOf("CUSTOMER")) } }
+    private fun actionsOf(userId: Long?) = TestCallers.runnerOf { userId }
 
     // the id read at each call: the database, and on PostgreSQL its ids, are made again before each test
-    private val jdoe = LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { StoreCaller(DBReset.JOHN_DOE_ID, setOf("CUSTOMER")) }
+    private val jdoe = TestCallers.runnerOf { DBReset.JOHN_DOE_ID }
 
-    private fun purchasesOf(runner: LocalActionRunner<StoreCaller>) =
-        runBlocking { runner.run(PurchasesPageQuery(page = 0, pageSize = 10)).page }
+    private fun purchasesOf(runner: LocalActionRunner) =
+        runBlocking { runner.run(PurchasesPageQuery(page = 1, pageSize = 10)).page }
 
     /** The error [action] answers; fails if it answers anything else. */
-    private fun errorOf(runner: LocalActionRunner<StoreCaller>, action: ApiAction<*>): ApiError =
+    private fun errorOf(runner: LocalActionRunner, action: ApiAction<*>): ApiError =
         assertThrows(ApiException::class.java) { runBlocking { runner.run(action) } }.error
 
     @Test
     fun theImplementations_areExactlyTheDeclaredActions() {
-        StoreApiImpls.registry().requireExactly(StoreApi.ALL)
+        StoreApiImpls.registry { null }.requireExactly(StoreApi.ALL)
     }
 
     @Test
-    fun theSignIn_knowsTheUser_andRefusesAWrongPassword() = runBlocking {
-        val session = StoreSession { LocalActionRunner(StoreApiImpls.invoker, throughCodecs = true) { null } }
-        val user = session.signIn(userName = "admin", password = "admin")!!.user
+    fun theSignIn_knowsTheUser_andRefusesAWrongPassword() = runTest {
+        val session = UserSession { LocalActionRunner(StoreApiImpls.REGISTRY.get()!!.invoker(), throughCodecs = true) }
+        val user = session.signIn(userName = "admin", password = "admin").user
         assertEquals(DBReset.ADMIN_ID, user.id)
         assertEquals("John Smith", user.name, "the sign-in answers the name the user goes by")
         assertEquals(listOf("ADMIN"), user.roles)
-        assertEquals(null, session.signIn(userName = "admin", password = "wrong"))
+        val wrong = assertThrows(ApiException::class.java) { runBlocking { session.signIn(userName = "admin", password = "wrong") } }
+        assertEquals(SessionStructs.Error.INVALID_CREDENTIALS, wrong.error)
     }
 
     @Test
-    fun theCatalog_bringsOneProduct_andTheListWithoutDescriptions() = runBlocking {
+    fun theCatalog_bringsOneProduct_andTheListWithoutDescriptions() = runTest {
         val ball = jdoe.run(ProductQuery(DBReset.WILSON_BALL_ID)).product
         assertEquals("Wilson Ball", ball.name)
         assertFalse(ball.description.isNullOrBlank())
@@ -94,13 +97,13 @@ class StoreActionsTest {
     }
 
     @Test
-    fun prices_leaveOutAProductThatIsGone() = runBlocking {
+    fun prices_leaveOutAProductThatIsGone() = runTest {
         val prices = jdoe.run(ProductPricesQuery(listOf(DBReset.WILSON_BALL_ID, 987_654L))).prices
         assertEquals(listOf(DBReset.WILSON_BALL_ID to 45.30), prices.map { it.productId to it.price })
     }
 
     @Test
-    fun checkout_recordsThePurchaseAtTheProductsPrices_forTheCaller() = runBlocking {
+    fun checkout_recordsThePurchaseAtTheProductsPrices_forTheCaller() = runTest {
         val lines = listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 2), PurchaseLine(DBReset.FLASH_DRIVE_2GB_ID, 1))
         val purchaseId = jdoe.run(PurchaseCreate(Checkout("c1", lines))).purchaseId
 
@@ -140,10 +143,10 @@ class StoreActionsTest {
 
     /** The answer of a checkout was lost, and the client sends it again: the purchase it made, and nothing bought twice. */
     @Test
-    fun theSameCheckoutAgain_answersThePurchaseItMade() = runBlocking {
+    fun theSameCheckoutAgain_answersThePurchaseItMade() = runTest {
         val before = purchasesOf(jdoe).totalItems
         val checkout = Checkout("lost-answer", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1)))
-        suspend fun buy(runner: LocalActionRunner<StoreCaller>, it: Checkout) = runner.run(PurchaseCreate(it)).purchaseId
+        suspend fun buy(runner: LocalActionRunner, it: Checkout) = runner.run(PurchaseCreate(it)).purchaseId
         val first = buy(jdoe, checkout)
         assertEquals(first, buy(jdoe, checkout))
         // the id names the attempt, not its lines: the lines of a repeat are not read again
@@ -161,7 +164,7 @@ class StoreActionsTest {
      * first and answers its purchase, instead of failing on the unique id or buying again.
      */
     @Test
-    fun theSameCheckoutTwiceAtOnce_isOnePurchase() = runBlocking {
+    fun theSameCheckoutTwiceAtOnce_isOnePurchase() = runTest {
         val before = purchasesOf(jdoe).totalItems
         repeat(10) { round ->
             val checkout = PurchaseCreate(Checkout("at-once-$round", listOf(PurchaseLine(DBReset.WILSON_BALL_ID, 1))))
@@ -173,7 +176,7 @@ class StoreActionsTest {
 
     @Test
     fun aPageOutsideTheCap_isTheRequestsFault() {
-        for (request in listOf(PurchasesPageQuery(-1, 10), PurchasesPageQuery(0, 0), PurchasesPageQuery(0, 1001))) {
+        for (request in listOf(PurchasesPageQuery(0, 10), PurchasesPageQuery(1, 0), PurchasesPageQuery(1, 1001))) {
             assertSame(Api.Error.INVALID_INPUT, errorOf(jdoe, request), "$request")
         }
     }

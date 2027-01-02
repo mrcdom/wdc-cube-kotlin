@@ -1,80 +1,67 @@
 package br.com.wdc.store.api.rest
 
-import br.com.wdc.framework.api.server.ApiInvoker
-import br.com.wdc.framework.domain.security.AuthenticationService
-import br.com.wdc.framework.rest.RestApi
-import br.com.wdc.framework.rest.action.actions
-import br.com.wdc.framework.rest.security.BearerAuthenticator
+import br.com.wdc.framework.api.server.ApiDispatcher
+import br.com.wdc.framework.api.server.ApiRegistry
+import br.com.wdc.framework.api.server.ApiTasks
+import br.com.wdc.framework.api.server.OpenApiWriter
+import br.com.wdc.framework.rest.JavalinApiRoutes
 import br.com.wdc.store.api.StoreApi
 import br.com.wdc.store.api.impl.StoreApiImpls
-import br.com.wdc.store.api.impl.StoreCaller
-import br.com.wdc.store.api.product.ProductImageUpdate
 import br.com.wdc.store.api.rest.doc.StoreApiDocs
 import br.com.wdc.store.domain.StoreTransactions
 import io.javalin.config.JavalinConfig
 
 /**
- * The Store's HTTP API, built on `framework-rest`: the actions ([StoreApi]), each at its own route under `/api`
- * (`GET /api/products/{productId}`, `POST /api/purchases`, …), and the products' images ([ProductImageRoute]).
+ * The Store's HTTP API, on Javalin: the actions ([StoreApi]), each at its own route under `/api`
+ * (`GET /api/products/{productId}`, `POST /api/purchases`, …), answered by the framework's [ApiDispatcher] through
+ * [JavalinApiRoutes]; and the API's document at `/openapi.json` ([StoreApiDocs]). The products' images are
+ * the backend's `ImageController`'s, which the server registers once, for the root and every context.
  *
- * An action runs for the user the token (`Authorization: Bearer`) names, resolved by the [AuthenticationService];
- * one that is not public is refused (401, `api.SESSION_EXPIRED`) without one. The routes pass the pipeline without a
- * token — each action decides whether it needs a user: the session's (sign-in, renewal…) do not —, and so do the
- * image and `/openapi.json`. A write runs in one transaction of [StoreTransactions], which the invoker opens, and is
- * carried out once per call, public or not.
+ * An action runs for the user the token (`Authorization: Bearer`) names, told by the registry's authenticator (the
+ * `AuthenticationService`'s, [StoreApiImpls.start]), as for the remote views; one that is not public is
+ * refused (401, `api.SESSION_EXPIRED`) without one. Each action decides whether it needs a user: the session's
+ * (sign-in, renewal…) do not, nor do the image and `/openapi.json`. A write runs in one transaction of
+ * [StoreTransactions], which the invoker opens, and is carried out once per call, public or not.
+ *
+ * With [ApiTasks], an action that reports how far it got (the image's change) asked with `Prefer: respond-async` is
+ * answered at once with a task, which its client follows under `/api/tasks` (ADR 0146).
  *
  * The repositories are not served: what a client may do with the data is what an action does, for the use it was
  * made for (ADR 0047).
  *
- * The backend serves it at the root and under each deployed context too (`/<context>/api/…`, `/<context>/image/…`,
+ * The backend serves it at the root and under each deployed context too (`/<context>/api/…`,
  * `/<context>/openapi.json`): a page published there reaches them by a relative address, behind a proxy that forwards
  * only its prefix as well.
  */
 object StoreApiRoutes {
 
-    /**
-     * The largest request body, in bytes; above it, 413. It fits the largest image ([ProductImageUpdate.MAX_IMAGE]) in
-     * Base64, which grows it by a third, and the rest of its JSON. A proxy in front takes as much
-     * (`client_max_body_size` in the Docker's `nginx.conf`).
-     */
-    const val MAX_REQUEST_SIZE: Long = ProductImageUpdate.MAX_IMAGE * 4L / 3 + 64 * 1024
+    /** The API's OpenAPI document, as it is served under [context] (at the root without one). */
+    fun openApi(context: String? = null): OpenApiWriter = StoreApiDocs.writer(rootOf(context))
 
     /**
-     * Builds the API from what is registered in the holders now: the authentication service is required. With a
-     * [context], every route is under `/<context>`. The actions run in [invoker], the server's by default, the one its
-     * remote views run in too, so a client address has one count of sign-ins either way.
+     * Registers the API on the Javalin being configured, under `/<context>` when there is one. The actions are
+     * [registry]'s, the server's by default ([StoreApiImpls.REGISTRY]), the one its remote views run in too, so a
+     * client address has one count of sign-ins either way. With [tasks], the server's, a client may follow the action
+     * that reports how far it got as a task; without, it answers when it is done. Used by the tests.
      */
-    fun create(context: String? = null, invoker: ApiInvoker<StoreCaller> = StoreApiImpls.invoker): RestApi {
-        val authService = AuthenticationService.BEAN.get()
-        val root = context?.let { "/$it" } ?: ""
-        return RestApi {
-            security {
-                authenticator = BearerAuthenticator { token -> authService.resolveToken(token)?.let(::StorePrincipal) }
-                permitAll("GET $root${ProductImageRoute.PATH}", "GET $root/openapi.json")
-            }
-            openApi {
-                StoreApiDocs.configure(this)
-                path = "$root/openapi.json"
-                basePath = "$root/api"
-            }
-            securityHeaders()
-            serverTiming()
-            maxRequestSize = MAX_REQUEST_SIZE
-
-            // the server's invoker: a client address has one count of sign-ins, over REST or a remote view
-            group(root) {
-                actions(invoker, StoreApi.ALL) { call ->
-                    StoreCaller.of((call.principal as? StorePrincipal)?.context)
-                }
-                ProductImageRoute.register(this)
-            }
-        }
+    fun configure(
+        config: JavalinConfig,
+        context: String? = null,
+        registry: ApiRegistry = checkNotNull(StoreApiImpls.REGISTRY.get()) { "The store's actions have not started" },
+        tasks: ApiTasks? = null,
+    ) {
+        configure(config, context, registry, ApiDispatcher(registry, tasks))
     }
 
     /**
-     * Registers the API on the Javalin being configured, under `/<context>` when there is one. Used by the backend
-     * and the tests.
+     * Registers the API on the Javalin being configured, under `/<context>` when there is one: [registry]'s actions,
+     * answered by [dispatcher], the server's: [configure], with the dispatcher the server keeps.
      */
-    fun configure(config: JavalinConfig, context: String? = null, invoker: ApiInvoker<StoreCaller> = StoreApiImpls.invoker): RestApi =
-        create(context, invoker).also { it.install(config) }
+    fun configure(config: JavalinConfig, context: String?, registry: ApiRegistry, dispatcher: ApiDispatcher) {
+        val root = rootOf(context)
+        JavalinApiRoutes.configure(config, root, registry, dispatcher)
+        JavalinApiRoutes.document(config, "$root/openapi.json", openApi(context).toJson())
+    }
+
+    private fun rootOf(context: String?): String = context?.let { "/$it" } ?: ""
 }

@@ -64,7 +64,7 @@ class ApiHostileInputProperties {
 
         /** Every operation the API documents: the method and the path, under its server (the document's, or its own). */
         private val OPERATIONS: List<Pair<String, String>> by lazy {
-            val document = JsonParser.parseString(StoreApiRoutes.create().openApiJson!!).asJsonObject
+            val document = JsonParser.parseString(StoreApiRoutes.openApi().toJson()).asJsonObject
             fun serverOf(servers: com.google.gson.JsonArray?) =
                 servers?.firstOrNull()?.asJsonObject?.get("url")?.asString?.trimEnd('/').orEmpty()
             val base = serverOf(document.getAsJsonArray("servers"))

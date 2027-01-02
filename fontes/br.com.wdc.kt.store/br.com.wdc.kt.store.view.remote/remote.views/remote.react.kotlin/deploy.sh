@@ -5,14 +5,14 @@
 # Usage: ./deploy.sh
 #
 # This script builds the production bundle and copies it to the
-# fontes/work/deployment/remote-kotlin/ directory. The backend serves it at the /remote-kotlin/ context path.
+# fontes/work/deployment/remote.react.kotlin/ directory. The backend serves it at the /remote.react.kotlin/ context path.
 #
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 FONTES_DIR="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
-BACKEND_DEPLOY_DIR="$FONTES_DIR/work/deployment/remote-kotlin"
+BACKEND_DEPLOY_DIR="$FONTES_DIR/work/deployment/remote.react.kotlin"
 BUILD_OUTPUT_DIR="$SCRIPT_DIR/build/dist/js/productionExecutable"
 
 echo "=== Remote Kotlin client (React/JS) Deploy ==="
@@ -29,7 +29,7 @@ if [ ! -d "$BUILD_OUTPUT_DIR" ]; then
 fi
 
 # Step 2: Copy to backend deploy directory
-echo "[2/3] Publishing to backend /remote-kotlin/ context..."
+echo "[2/3] Publishing to backend /remote.react.kotlin/ context..."
 rm -rf "$BACKEND_DEPLOY_DIR"
 mkdir -p "$BACKEND_DEPLOY_DIR"
 cp -r "$BUILD_OUTPUT_DIR/"* "$BACKEND_DEPLOY_DIR/"
@@ -43,7 +43,7 @@ done
 
 echo ""
 echo "Done! Files published to: $BACKEND_DEPLOY_DIR"
-echo "Access at: http://localhost:8080/remote-kotlin/"
+echo "Access at: http://localhost:8080/remote.react.kotlin/"
 echo ""
 echo "Contents:"
 ls -lh "$BACKEND_DEPLOY_DIR/"

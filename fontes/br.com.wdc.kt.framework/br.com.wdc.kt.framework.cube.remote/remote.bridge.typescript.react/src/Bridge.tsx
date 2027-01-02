@@ -70,17 +70,30 @@ const bridge = new (class {
     return coordinator().outdated
   }
 
-  submit(vsid: string, eventId: number) {
-    coordinator().submit(vsid, eventId)
+  /**
+   * Sends a view's event, with the form fields set since the last one; whether it went. While the page is not
+   * connected it is refused, and the fields set for it are dropped: nothing the user did meanwhile runs later.
+   */
+  submit(vsid: string, eventId: number): boolean {
+    return coordinator().submit(vsid, eventId)
   }
 
-  submitSilent(vsid: string, eventId: number) {
-    coordinator().submitSilent(vsid, eventId)
+  /** As `submit`, without the activity indicator. Whether it went. */
+  submitSilent(vsid: string, eventId: number): boolean {
+    return coordinator().submitSilent(vsid, eventId)
   }
 
   /** Sets a form field of a view for the next request. */
   setFormField(vsid: string, fieldName: string, fieldValue: unknown) {
     coordinator().setFormField(vsid, fieldName, fieldValue)
+  }
+
+  /**
+   * What the user typed in a field of a view's form (the generated emitters' writers call it): it goes in the form data
+   * and the view's scope holds it, so a view binds the field directly (`value={scope.street}`).
+   */
+  setField(vsid: string, name: string, value: unknown) {
+    coordinator().setField(vsid, name, value)
   }
 
   /** Sets a secret form field of a view (a password): it travels ciphered with the session's key. */

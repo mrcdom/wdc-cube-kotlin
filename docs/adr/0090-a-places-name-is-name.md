@@ -1,7 +1,7 @@
 # 0090. A place's name is `name`
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0169](0169-small-forms-settled-by-the-review-of-the-deviations.md): `CubePlace` is one class and `CubeTreePlace` is gone, so a place is no longer an enum or a class of the application's; amends [0085](0085-one-name-for-each-public-concept.md) (the place's name is `name`, not `placeName`)
 
 ## Context
 

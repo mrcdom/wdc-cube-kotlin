@@ -1,178 +1,180 @@
 package br.com.wdc.framework.rest
 
+import br.com.wdc.framework.api.Api
 import io.javalin.config.JavalinConfig
 import io.javalin.http.Context
 import io.javalin.http.HandlerType
-import io.javalin.http.HttpStatus
 import java.net.URI
+import java.net.URISyntaxException
 
 /**
- * CORS on a Javalin server, as [CorsOptions] describes it. Javalin's bundled plugin does the same, with two
- * differences that matter:
+ * A server's CORS: a page of an allowed origin gets the headers that let it read the answers; one of another origin
+ * gets none — its browser then keeps the answer from it — but the request is served, as the specification has it,
+ * rather than refused (Javalin's own plugin answers 400 to an origin it does not list).
  *
- * - **A request from the server's own origin is not a CORS request.** Browsers send `Origin` on same-origin requests
- *   too (module scripts, `fetch` with a body): those pass untouched, whatever the allowed origins are. The plugin
- *   refused them with 400 unless the server's own origin was listed, so a server on another host or port broke its
- *   own pages. The server's origin is the request's `Host`.
- * - **A request from an origin not allowed is answered without the CORS headers**, as the CORS specification has it:
- *   the browser hides the answer from the page. The plugin answered 400, which hid the request from the server's
- *   logic too, and from same-origin callers that happened to send `Origin`.
+ * A request whose `Origin` is the server's own — the host and port it was sent to, its `Host` header, as a proxy in
+ * front passes it — is not cross-origin: a page served from here loads its scripts and calls its API at whatever
+ * address the server is reached, without that address among the allowed ones.
  *
- * The preflight (`OPTIONS`) is answered before the routes and security: it names the methods the server takes
- * ([CorsOptions.allowMethods]) and accepts the headers the browser asks for, and an `OPTIONS` without a route answers
- * 204.
+ * The allowed origins ([CorsSettings.allowedHosts]) are compared by their parts, the scheme's default port filled in
+ * (`https://x:443` is `https://x`): an origin as the browser sends it (`scheme://host[:port]`, `tauri://localhost`); a
+ * host without a scheme means `https`; `*.example.org` (or the same after `https://`) allows the subdomains of
+ * `example.org` on https at its default port, not the domain itself. The preflight (`OPTIONS` with
+ * `Access-Control-Request-Method`) is answered here, 204, for any path, before routing.
  *
  * ```kotlin
  * Javalin.create { config ->
- *     Cors.install(config) { allowOrigins("https://app.example"); allowCredentials = true }
+ *     Cors(CorsSettings(allowAll = false, allowedHosts = listOf("https://app.example"), allowCredentials = true))
+ *         .configure(config)
  * }
  * ```
- * A [RestApi] with `cors { }` installs it on its own.
  */
-class Cors private constructor(private val options: CorsOptions, private val exposedHeaders: List<String>) {
+class Cors(private val settings: CorsSettings) {
+
+    fun configure(config: JavalinConfig) {
+        config.routes.before { ctx -> addHeaders(ctx) }
+        // the preflight: answered here, for any path, before routing (which would answer 404 to an OPTIONS)
+        config.routes.before { ctx ->
+            if (ctx.method() == HandlerType.OPTIONS && ctx.header("Access-Control-Request-Method") != null) {
+                ctx.status(204)
+                ctx.skipRemainingHandlers()
+            }
+        }
+    }
+
+    private fun addHeaders(ctx: Context) {
+        if (!settings.allowAll) {
+            // the answer depends on the Origin, which a cache must tell apart: also an answer to a request with none,
+            // or with one refused
+            addVary(ctx, "Origin")
+        }
+        val origin = ctx.header("Origin")
+        if (origin == null || isSameOrigin(origin, ctx.header("Host")) ||
+            !(settings.allowAll || allows(origin, settings.allowedHosts))
+        ) {
+            return
+        }
+        ctx.header("Access-Control-Allow-Origin", if (settings.allowAll) "*" else origin)
+        // an action's answer says what the server took: unless exposed, a page of another origin cannot read it
+        ctx.header("Access-Control-Expose-Headers", Api.SERVER_TIMING_HEADER)
+        if (settings.allowCredentials) {
+            ctx.header("Access-Control-Allow-Credentials", "true")
+        }
+        if (ctx.method() == HandlerType.OPTIONS) {
+            ctx.header("Access-Control-Allow-Methods", ALLOWED_METHODS)
+            ctx.header("Access-Control-Request-Headers")?.let { ctx.header("Access-Control-Allow-Headers", it) }
+            ctx.header("Access-Control-Max-Age", "600")
+        }
+    }
 
     companion object {
-        /** Installs CORS on [config], configured by [block]. */
-        fun install(config: JavalinConfig, block: CorsOptions.() -> Unit) = install(config, CorsOptions().apply(block))
 
-        /** Installs CORS on [config] as [options] says, exposing also [extraExposedHeaders]. */
-        fun install(config: JavalinConfig, options: CorsOptions, extraExposedHeaders: List<String> = emptyList()) {
-            Cors(options, (options.exposedHeaders + extraExposedHeaders).distinct()).register(config)
+        private const val ALLOWED_METHODS = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+
+        /**
+         * Adds [header] to the answer's `Vary`, after what it holds already, once: a `Vary` put on an answer goes
+         * through here, so none takes another's place.
+         */
+        fun addVary(ctx: Context, header: String) {
+            val res = ctx.res()
+            val vary = res.getHeader("Vary")
+            if (vary.isNullOrBlank()) {
+                res.setHeader("Vary", header)
+                return
+            }
+            for (listed in vary.split(",")) {
+                if (listed.trim().equals(header, ignoreCase = true) || listed.trim() == "*") return
+            }
+            res.setHeader("Vary", "$vary, $header")
         }
 
         /**
-         * Adds [name] to the response's `Vary`, after what is already there and once only, whatever its case: CORS
-         * writes `Origin` there, and a route that varies by another header (`Accept-Encoding`, say) must not take it
-         * away, or a shared cache serves one origin's copy to another.
+         * Whether [origin], a request's `Origin`, is one of [allowed] (see the class for their forms): for what else a
+         * page of another site may reach, such as a remote view's socket. An entry that is no origin allows nothing.
          */
-        fun addVary(ctx: Context, name: String) {
-            ctx.header("Vary", varyWith(ctx.res().getHeader("Vary"), name))
+        fun allows(origin: String?, allowed: List<String>): Boolean {
+            val sent = Origin.parse(origin, asEntry = false) ?: return false
+            return allowed.any { entry -> Origin.parse(withScheme(entry), asEntry = true)?.matches(sent) == true }
         }
-
-        internal fun varyWith(vary: String?, name: String): String =
-            if (vary.isNullOrBlank()) name
-            else if (vary.split(',').any { it.trim().equals(name, ignoreCase = true) }) vary
-            else "$vary, $name"
-
-        private val DEFAULT_PORTS = mapOf("http" to 80, "https" to 443)
 
         /**
-         * Why [entry] cannot be an allowed origin, or null when it can. An entry is an origin, `scheme://host[:port]`,
-         * or a host alone, taken as https; `*.` before the host stands for its subdomains, on https at its default
-         * port. A path, a query, a fragment or a user is refused: the browser's `Origin` never has them, so such an
-         * entry would match nothing, and `https://x/admin` would read as narrower than the whole origin it allows.
+         * Whether [origin] (`scheme://host[:port]`) names the address the request was sent to ([host], its `Host`
+         * header, `host[:port]`): the same host, and the same port, either one's own or the origin scheme's default.
          */
-        fun refusalOf(entry: String): String? {
-            val withScheme = if ("://" in entry) entry else "https://$entry"
-            if (parse(withScheme, asEntry = true) != null) return null
-            // read leniently, it is an origin with something after it: that is what is wrong, wildcard or not
-            return if ("://*." in withScheme && parse(withScheme) == null) {
-                "Not a valid origin: '$entry' (a wildcard is only for https, with no port written)"
-            } else {
-                "Not a valid origin: '$entry' (an origin is scheme://host[:port], with no path, query, fragment or user)"
+        internal fun isSameOrigin(origin: String?, host: String?): Boolean {
+            val sent = Origin.parse(origin, asEntry = false)
+            if (sent == null || sent.port < 0 || host.isNullOrBlank()) return false
+            val requested = try {
+                URI("//" + host.trim())
+            } catch (_: URISyntaxException) {
+                return false
             }
+            val requestedHost = requested.host ?: return false
+            val port = if (requested.port >= 0) requested.port else defaultPortOf(sent.scheme)
+            return sent.host.equals(requestedHost, ignoreCase = true) && sent.port == port
         }
 
-        private fun parse(text: String, asEntry: Boolean = false): Origin? {
-            if (text == "null") return null
-            // "*." is not a valid host for URI: parse a stand-in and put the wildcard back
-            val wildcard = "://*." in text
-            val uri = runCatching { URI(if (wildcard) text.replace("://*.", "://wildcard.") else text) }.getOrNull()
-                ?: return null
-            val scheme = uri.scheme?.lowercase() ?: return null
-            val host = uri.host?.lowercase() ?: return null
-            if (asEntry && (!uri.rawPath.isNullOrEmpty() || uri.rawQuery != null || uri.rawFragment != null ||
-                    uri.rawUserInfo != null)
-            ) {
-                return null
-            }
-            // a scheme with no default port (an app's own, like tauri://) and no port written: -1, compared as is
-            val port = if (uri.port >= 0) uri.port else DEFAULT_PORTS[scheme] ?: -1
-            // a wildcard stands for subdomains on https, at its default port: "http://*.x" would let anyone on the
-            // network answer as one of them, and a port pins what the wildcard leaves open
-            if (wildcard && (scheme != "https" || uri.port >= 0)) return null
-            return Origin(scheme, if (wildcard) "*." + host.removePrefix("wildcard.") else host, port)
+        /** Why [entry] cannot be an allowed origin, or `null` when it can. */
+        internal fun refusalOf(entry: String?): String? {
+            if (entry != null && Origin.parse(withScheme(entry), asEntry = true) != null) return null
+            if (entry != null && "*" in entry) return "Not a valid origin: '$entry' (a wildcard is only for https, with no port written)"
+            return "Not a valid origin: '$entry' (scheme://host[:port], or a host for https)"
+        }
+
+        private fun withScheme(entry: String): String {
+            val listed = entry.trim()
+            return if ("://" in listed) listed else "https://$listed"
+        }
+
+        private fun defaultPortOf(scheme: String): Int = when (scheme) {
+            "https" -> 443
+            "http" -> 80
+            else -> -1
         }
     }
 
-    /** An origin as its parts; [host] may start with `*.` (any subdomain) in an allowed origin. */
+    /**
+     * An origin by its parts: the scheme and the host in lower case, and the port, the scheme's default when none is
+     * written (`-1` for a scheme with none, an application's own such as `tauri`); the host starts with `*.` in an
+     * allowed origin that stands for subdomains.
+     */
     private data class Origin(val scheme: String, val host: String, val port: Int) {
-        fun matches(other: Origin): Boolean {
-            if (scheme != other.scheme || port != other.port) return false
-            if (!host.startsWith("*.")) return host == other.host
-            return other.host.endsWith(host.substring(1))
-        }
-    }
 
-    private val allowed: List<Origin> = options.origins.map { entry ->
-        refusalOf(entry)?.let { throw IllegalArgumentException(it) }
-        parse(if ("://" in entry) entry else "https://$entry", asEntry = true)!!
-    }
-
-    init {
-        require(options.anyOrigin || allowed.isNotEmpty() || options.reflectClientOrigin) {
-            "CORS needs allowed origins, anyOrigin() or reflectClientOrigin"
+        fun matches(sent: Origin): Boolean {
+            if (scheme != sent.scheme || port != sent.port) return false
+            if (!host.startsWith("*.")) return host == sent.host
+            val domain = host.substring(1) // ".example.org"
+            return sent.host.endsWith(domain) && sent.host.length > domain.length
         }
-        require(!(options.anyOrigin && options.allowCredentials)) {
-            "anyOrigin() does not combine with allowCredentials (browsers refuse it): use reflectClientOrigin"
-        }
-    }
 
-    private fun register(config: JavalinConfig) {
-        config.routes.before(options.path) { ctx -> handle(ctx) }
-        config.routes.after(options.path) { ctx ->
-            // CORS is on: an OPTIONS with no route of its own is a preflight, and it is answered
-            if (ctx.method() == HandlerType.OPTIONS &&
-                (ctx.status() == HttpStatus.NOT_FOUND || ctx.status() == HttpStatus.METHOD_NOT_ALLOWED)
-            ) {
-                ctx.result("").status(HttpStatus.NO_CONTENT)
+        companion object {
+            fun parse(text: String?, asEntry: Boolean): Origin? {
+                if (text.isNullOrBlank() || text == "null" || text.any(Character::isWhitespace)) return null
+                val wildcard = asEntry && "://*." in text
+                if ("*" in text && !wildcard) return null
+                val uri = try {
+                    // "*." is no valid host for URI: a stand-in, put back after
+                    URI(if (wildcard) text.replace("://*.", "://wildcard.") else text)
+                } catch (_: URISyntaxException) {
+                    return null
+                }
+                if (uri.scheme == null || uri.host == null || uri.rawUserInfo != null ||
+                    !uri.rawPath.isNullOrEmpty() || uri.rawQuery != null || uri.rawFragment != null
+                ) {
+                    return null
+                }
+                val scheme = uri.scheme.lowercase()
+                var host = uri.host.lowercase()
+                if (wildcard) {
+                    // a wildcard stands for subdomains on https, at its default port: http://*.x would let anyone on
+                    // the network answer as one of them, and a port pins what the wildcard leaves open
+                    if (scheme != "https" || uri.port >= 0) return null
+                    val domain = host.substring("wildcard.".length)
+                    if (domain.isEmpty() || domain.startsWith(".") || domain.endsWith(".")) return null
+                    host = "*.$domain"
+                }
+                return Origin(scheme, host, if (uri.port >= 0) uri.port else defaultPortOf(scheme))
             }
-        }
-    }
-
-    private fun handle(ctx: Context) {
-        // the answer depends on the Origin, unless any origin may read it: a shared cache keeps one copy per Origin,
-        // the copy for a request without one included, which another page's request must not be served
-        if (!options.anyOrigin) addVary(ctx, "Origin")
-        val originHeader = ctx.header("Origin") ?: return
-        val origin = parse(originHeader) ?: return
-        if (isSameOrigin(ctx, origin)) return
-
-        val allowOrigin = when {
-            options.anyOrigin -> "*"
-            options.reflectClientOrigin -> originHeader
-            allowed.any { it.matches(origin) } -> originHeader
-            // not allowed: no CORS headers, and the browser hides the answer from the page
-            else -> return
-        }
-
-        if (ctx.method() == HandlerType.OPTIONS) {
-            var requested = false
-            ctx.header("Access-Control-Request-Headers")?.let { ctx.header("Access-Control-Allow-Headers", it); requested = true }
-            if (ctx.header("Access-Control-Request-Method") != null) {
-                ctx.header("Access-Control-Allow-Methods", options.allowMethods.joinToString(", "))
-                requested = true
-            }
-            if (requested && options.maxAge >= 0) ctx.header("Access-Control-Max-Age", options.maxAge.toString())
-        }
-        ctx.header("Access-Control-Allow-Origin", allowOrigin)
-        if (options.allowCredentials) ctx.header("Access-Control-Allow-Credentials", "true")
-        if (exposedHeaders.isNotEmpty()) ctx.header("Access-Control-Expose-Headers", exposedHeaders.joinToString(","))
-    }
-
-    /** Whether [origin] is the server's own: its host and port are the ones the request was sent to. */
-    private fun isSameOrigin(ctx: Context, origin: Origin): Boolean {
-        val (host, port) = splitAuthority(ctx.header("Host") ?: return false) ?: return false
-        return host.equals(origin.host, ignoreCase = true) && (port ?: DEFAULT_PORTS[origin.scheme]) == origin.port
-    }
-
-    private fun splitAuthority(authority: String): Pair<String, Int?>? {
-        val bracket = authority.lastIndexOf(']')
-        val colon = authority.lastIndexOf(':')
-        return if (colon > bracket) {
-            authority.substring(0, colon) to (authority.substring(colon + 1).toIntOrNull() ?: return null)
-        } else {
-            authority to null
         }
     }
 }

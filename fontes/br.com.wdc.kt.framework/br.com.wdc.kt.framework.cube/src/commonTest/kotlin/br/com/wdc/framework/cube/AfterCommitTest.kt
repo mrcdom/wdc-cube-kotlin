@@ -105,7 +105,7 @@ class AfterCommitTest {
     }
 
     private companion object {
-        val ROOT = CubeTreePlace.root("commit") { app: App ->
+        val ROOT = CubePlace.root("commit") { app: App ->
             TestRoot(app, app.scope) { _, initialization, _ ->
                 app.initializations += initialization
                 app.onApply("root")
@@ -119,7 +119,7 @@ class AfterCommitTest {
 
     private val App.home: Home get() = getPresenter(HOME.id) as Home
 
-    private suspend fun appAt(place: CubeTreePlace): App {
+    private suspend fun appAt(place: CubePlace): App {
         val app = App()
         assertTrue(app.flip(place))
         app.log.clear()

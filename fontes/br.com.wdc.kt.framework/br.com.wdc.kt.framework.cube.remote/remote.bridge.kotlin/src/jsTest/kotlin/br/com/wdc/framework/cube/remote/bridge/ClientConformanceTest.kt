@@ -9,6 +9,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.promise
 import org.khronos.webgl.ArrayBuffer
 import org.khronos.webgl.Int8Array
+import org.khronos.webgl.Uint8Array
+import org.w3c.files.Blob
 import kotlin.io.encoding.Base64
 import kotlin.js.Promise
 import kotlin.test.AfterTest
@@ -23,6 +25,11 @@ import kotlin.test.fail
  */
 class ClientConformanceTest {
 
+    private companion object {
+        /** The fixtures' content view. */
+        const val VIEW = "c0ffee000001:1"
+    }
+
     @BeforeTest
     fun installFakeSocket() {
         js(
@@ -35,7 +42,9 @@ class ClientConformanceTest {
             function FakeWebSocket(url, protocols) {
                 var me = this;
                 this.url = url; this.readyState = 0; this.sent = [];
-                if (globalThis.__retired.some(function (id) { return url.endsWith('/dispatcher/' + id); })) return;
+                // a socket's path names its session by the id's route, the part before the dot
+                var retired = function (id) { return url.endsWith('/dispatcher/' + id.split('.')[0]); };
+                if (globalThis.__retired.some(retired)) return;
                 globalThis.__sockets.push(this);
                 setTimeout(function () { me.readyState = 1; if (me.onopen) me.onopen({}); }, 0);
             }
@@ -64,12 +73,13 @@ class ClientConformanceTest {
             };
             FakeWebSocket.CONNECTING = 0; FakeWebSocket.OPEN = 1; FakeWebSocket.CLOSING = 2; FakeWebSocket.CLOSED = 3;
             globalThis.WebSocket = FakeWebSocket;
-            // the host's /api/session/init: another id at each call, as the host signs them
+            // the host's /api/session/init: another id at each call, `<route>.<signature>` as the host signs them
             globalThis.__RealFetch = globalThis.__RealFetch || globalThis.fetch;
             globalThis.__sessionIds = globalThis.__sessionIds || 0;
             globalThis.fetch = function (url) {
                 if (String(url).endsWith('/api/session/init')) {
-                    var body = JSON.stringify({ appId: 'session-' + (++globalThis.__sessionIds) });
+                    var n = ++globalThis.__sessionIds;
+                    var body = JSON.stringify({ appId: 'route-' + n + '.sig' + n });
                     return Promise.resolve(new Response(body, { status: 200 }));
                 }
                 return Promise.resolve(new Response('', { status: 404 }));
@@ -105,20 +115,28 @@ class ClientConformanceTest {
         val second = RemoteBridge()
         first.start()
         second.start()
+        val sockets: dynamic = js("globalThis.__sockets")
+        // each socket opened, and its handshake went out
         for (attempt in 0 until 250) {
-            if (socketCount() >= before + 2) break
+            val opened = socketCount() >= before + 2
+            if (opened && (before until before + 2).all { (sockets[it].sent.length as Int) > 0 }) break
             delay(20)
         }
         first.stop()
         second.stop()
 
         val ids = "${first.id}, ${second.id}"
-        assertTrue(first.id.isNotEmpty() && second.id.isNotEmpty() && first.id != second.id, "the tabs' ids: $ids")
-        val sockets: dynamic = js("globalThis.__sockets")
+        assertTrue(first.id.contains('.') && second.id.contains('.') && first.id != second.id, "the tabs' ids: $ids")
         val urls = (before until socketCount()).map { sockets[it].url as String }
+        // the path names the session by its route only; the whole id goes in the handshake
         val each = urls.size == 2 &&
-            urls[0].endsWith("/dispatcher/${first.id}") && urls[1].endsWith("/dispatcher/${second.id}")
+            urls[0].endsWith("/dispatcher/${first.id.substringBefore('.')}") &&
+            urls[1].endsWith("/dispatcher/${second.id.substringBefore('.')}")
         assertTrue(each, "the sockets: $urls")
+        val hellos = (before until before + 2).map {
+            JSON.parse<dynamic>(sockets[it].sent[0] as String).appId as String?
+        }
+        assertTrue(hellos == listOf(first.id, second.id), "the handshakes' appId: $hellos, the ids: $ids")
     }
 
     @OptIn(DelicateCoroutinesApi::class)
@@ -138,20 +156,27 @@ class ClientConformanceTest {
 
     /**
      * A browser does not say which of its entries it is at: the page counts them itself, one more for each new entry
-     * (`pushState`, or an address set), one less for each Back. Installed once.
+     * (`pushState`, or an address set), one less for each Back, as many as a step back over several entries goes.
+     * Installed once.
      */
     private fun countHistoryMoves() {
         js(
             "(function () { if (window.__historyIndex !== undefined) return; window.__historyIndex = 0;" +
                 " var h = window.history; var push = h.pushState.bind(h); var back = h.back.bind(h);" +
+                " var go = h.go.bind(h);" +
                 " h.pushState = function (s, u, url) { window.__historyIndex++; return push(s, u, url) };" +
-                " h.back = function () { window.__historyIndex--; return back() } })()",
+                " h.back = function () { window.__historyIndex--; return back() };" +
+                " h.go = function (d) { window.__historyIndex += d; return go(d) } })()",
         )
     }
 
     private fun historyIndex(): Int = (js("window.__historyIndex") as Number).toInt()
 
-    private suspend fun runFixture(fixture: dynamic) {
+    /**
+     * Runs [fixture]'s steps; a step `{"check": "<name>"}`, which no shared fixture has, runs `checks[name]` on the
+     * page as it is then.
+     */
+    private suspend fun runFixture(fixture: dynamic, checks: Map<String, suspend (RemoteBridge) -> Unit> = emptyMap()) {
         val matcher = FixtureMatcher()
         var bridge: RemoteBridge? = null
         var seen = 0
@@ -162,6 +187,8 @@ class ClientConformanceTest {
         var historyIndexBase = 0
         // the browser's language and time zone, as the fixture gives them
         var localeNow = ClientLocale.UNKNOWN
+        // what lets the reads of the files chosen with `held` go on (`releaseFiles`)
+        val reads = heldReads()
         countHistoryMoves()
         // a new tab, with Web Crypto even if the last fixture failed without it
         js("sessionStorage.clear()")
@@ -251,14 +278,20 @@ class ClientConformanceTest {
                             val name = file.name
                             val type = file.type ?: ""
                             val bytes = Base64.decode(file.base64 as String)
-                            js("new File([new Uint8Array(bytes)], name, { type: type })").unsafeCast<org.w3c.files.Blob>()
+                            val made = js("new File([new Uint8Array(bytes)], name, { type: type })")
+                            if (file.held == true) reads.hold(made)
+                            made.unsafeCast<org.w3c.files.Blob>()
                         }
+                        val chosen = bridge!!.chooseFiles(files)
+                        val expectChosen = step.chooseFiles.expectChosen
+                        if (expectChosen != undefined) matcher.match(expectChosen, chosen, "$.chosen")
                         bridge!!.setFormField(
                             vsid = matcher.substitute(step.chooseFiles.vsid) as String,
                             fieldName = step.chooseFiles.name as String,
-                            fieldValue = bridge!!.chooseFiles(files),
+                            fieldValue = chosen,
                         )
                     }
+                    step.releaseFiles != undefined -> reads.release()
                     step.fire != undefined -> bridge!!.submit(step.fire.vsid as String, (step.fire.event as Number).toInt())
                     step.expectScope != undefined -> {
                         val vsid = matcher.substitute(step.expectScope.vsid) as String
@@ -319,6 +352,10 @@ class ClientConformanceTest {
                     step.expectReload != undefined -> if (reloaded != (step.expectReload == true)) {
                         fail("expected reload = ${step.expectReload}")
                     }
+                    step.check != undefined -> {
+                        val check = checks[step.check as String] ?: fail("no check ${step.check}")
+                        check(bridge!!)
+                    }
                     step.expectOutdated != undefined -> if (bridge!!.outdated != (step.expectOutdated == true)) {
                         fail("expected outdated = ${step.expectOutdated}")
                     }
@@ -332,12 +369,226 @@ class ClientConformanceTest {
         js("delete globalThis.crypto.subtle")
     }
 
+    // :: A page whose connection is down
+
+    /** Runs [steps], a fixture's steps as JSON in which `§` stands for `$`, with [checks]. */
+    private suspend fun runSteps(steps: String, checks: Map<String, suspend (RemoteBridge) -> Unit>) =
+        runFixture(JSON.parse("{\"steps\": [${steps.replace('§', '$')}]}"), checks)
+
+    /** The page connects, the host answers its start, and the socket drops. */
+    private val connectedThenDropped = """
+        { "start": { "hash": "" } },
+        { "expectSent": { "requestId": -1, "protocol": 3 } },
+        { "receive": { "requestId": -1, "serverKey": "§serverKey", "protocol": 3, "scopes": [
+            { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+            { "#": "c0ffee000001:1", "count": 0 } ] } },
+        { "expectSent": { "requestId": "§capture:start", "event": ["7b32e816a191:0:-1"] } },
+        { "receive": { "requestId": "§{start}" } },
+    """.trimIndent()
+
+    /** The page connects again, and the host answers its handshake. */
+    private val reconnected = """
+        { "expectReconnect": true },
+        { "expectSent": { "requestId": "§{start}", "newPage": false, "protocol": 3 } },
+        { "receive": { "requestId": "§{start}", "serverKey": "§serverKey", "protocol": 3 } },
+    """.trimIndent()
+
+    private fun assertSubmit(bridge: RemoteBridge, expected: Boolean) {
+        val submit = bridge.submit(VIEW, 1)
+        val silent = bridge.submitSilent(VIEW, 1)
+        assertTrue(submit == expected && silent == expected, "submit: $submit, submitSilent: $silent")
+    }
+
+    @OptIn(DelicateCoroutinesApi::class)
+    @Test
+    fun whileDown_anEventIsRefused_andAFieldSetIsNotKept(): Promise<Unit> = GlobalScope.promise {
+        runSteps(
+            """
+            $connectedThenDropped
+            { "closeSocket": 1006 },
+            { "setField": { "vsid": "$VIEW", "name": "p.label", "value": "while down" } },
+            { "check": "refused" },
+            $reconnected
+            { "expectNothingSent": true },
+            { "setField": { "vsid": "$VIEW", "name": "p.label", "value": "after" } },
+            { "check": "goes" },
+            { "expectSent": { "event": ["$VIEW:1"], "$VIEW": { "p.label": "after" } } }
+            """,
+            mapOf(
+                "refused" to { bridge ->
+                    assertTrue(bridge.channel.down, "the page is down")
+                    assertSubmit(bridge, false)
+                },
+                "goes" to { bridge -> assertTrue(bridge.submit(VIEW, 1), "the event went") },
+            ),
+        )
+    }
+
+    @OptIn(DelicateCoroutinesApi::class)
+    @Test
+    fun aFieldSetBeforeTheDrop_goesWithNoEventAfterIt(): Promise<Unit> = GlobalScope.promise {
+        runSteps(
+            """
+            $connectedThenDropped
+            { "setField": { "vsid": "$VIEW", "name": "p.label", "value": "before" } },
+            { "closeSocket": 1006 },
+            { "setField": { "vsid": "$VIEW", "name": "p.label", "value": "while down" } },
+            $reconnected
+            { "fire": { "vsid": "$VIEW", "event": 1 } },
+            { "expectSent": { "event": ["$VIEW:1"], "$VIEW": "§absent" } }
+            """,
+            emptyMap(),
+        )
+    }
+
+    @OptIn(DelicateCoroutinesApi::class)
+    @Test
+    fun aPageWhoseSocketDropsBeforeAnyAnswer_isNotDown(): Promise<Unit> = GlobalScope.promise {
+        runSteps(
+            """
+            { "start": { "hash": "" } },
+            { "expectSent": { "requestId": -1, "protocol": 3 } },
+            { "closeSocket": 1006 },
+            { "setField": { "vsid": "$VIEW", "name": "p.label", "value": "waits" } },
+            { "check": "notDown" },
+            { "expectReconnect": true },
+            { "expectSent": { "requestId": -1, "newPage": true, "protocol": 3 } },
+            { "receive": { "requestId": -1, "serverKey": "§serverKey", "protocol": 3 } },
+            { "expectSent": { "event": ["7b32e816a191:0:-1", "$VIEW:1"], "$VIEW": { "p.label": "waits" } } }
+            """,
+            mapOf(
+                "notDown" to { bridge ->
+                    assertTrue(!bridge.channel.down, "the page is down")
+                    assertTrue(bridge.submit(VIEW, 1), "the event was refused")
+                },
+            ),
+        )
+    }
+
+    @OptIn(DelicateCoroutinesApi::class)
+    @Test
+    fun theAttemptStaysUntilTheHandshakeIsAnswered_asLongAsEventsAreRefused(): Promise<Unit> = GlobalScope.promise {
+        runSteps(
+            """
+            $connectedThenDropped
+            { "closeSocket": 1006 },
+            { "expectReconnect": true },
+            { "expectSent": { "requestId": "§{start}", "newPage": false, "protocol": 3 } },
+            { "check": "open" },
+            { "receive": { "requestId": "§{start}", "serverKey": "§serverKey", "protocol": 3 } },
+            { "check": "answered" }
+            """,
+            mapOf(
+                "open" to { bridge ->
+                    // the countdown's next tick, within a second, finds the socket open: it stops; the attempt stays
+                    delay(1200)
+                    val browser = bridge.viewMap[RemoteBridge.BROWSER_VSID]!!
+                    val error = browser.scope.obj("error")
+                    assertTrue(error?.int("delay") == 0, "the attempt shown: ${JSON.stringify(browser.values)}")
+                    assertSubmit(bridge, false)
+                },
+                "answered" to { bridge ->
+                    val browser = bridge.viewMap[RemoteBridge.BROWSER_VSID]!!
+                    assertTrue(!browser.scope.has("error"), "the attempt is still shown")
+                    assertTrue(bridge.submit(VIEW, 1), "the event was refused")
+                },
+            ),
+        )
+    }
+
+    /** What the page answers when the host asks for the file [id]: the header of its first frame. */
+    private suspend fun askFor(bridge: RemoteBridge, id: String): String {
+        val frames = ArrayList<ArrayBuffer>()
+        val request: dynamic = js("({ request: 1, limit: 1024 })")
+        request.id = id
+        bridge.clientFiles.answer(listOf(request)) { frames.add(it) }.join()
+        val first = frames[0]
+        val bytes = Uint8Array(first)
+        val length = js("new DataView(first)").getUint32(0) as Int
+        val header = js("new TextDecoder()").decode(bytes.subarray(4, 4 + length)) as String
+        return JSON.stringify(JSON.parse<dynamic>(header))
+    }
+
+    private fun aFile(text: String): Blob = js("new File([text], text + '.txt')").unsafeCast<Blob>()
+
+    @OptIn(DelicateCoroutinesApi::class)
+    @Test
+    fun filesChosenForAnEventThatHasNotGone_areForgottenAtTheDrop(): Promise<Unit> = GlobalScope.promise {
+        var sent = ""
+        var pending = ""
+        runSteps(
+            """
+            $connectedThenDropped
+            { "check": "choose" },
+            { "expectSent": { "event": ["$VIEW:1"] } },
+            { "closeSocket": 1006 },
+            { "check": "down" }
+            """,
+            mapOf(
+                "choose" to { bridge ->
+                    val chosen = bridge.chooseFiles(listOf(aFile("sent")))
+                    sent = chosen[0].id
+                    bridge.setFormField(VIEW, "p.files", chosen)
+                    bridge.submit(VIEW, 1)
+                    val waiting = bridge.chooseFiles(listOf(aFile("pending")))
+                    pending = waiting[0].id
+                    bridge.setFormField(VIEW, "p.files", waiting)
+                },
+                "down" to { bridge ->
+                    assertTrue(bridge.chooseFiles(listOf(aFile("down"))).isEmpty(), "a file was kept while down")
+                    val gone = askFor(bridge, pending)
+                    assertTrue(gone == "{\"request\":1,\"failed\":\"gone\"}", "the pending file: $gone")
+                    // the event that went before the drop goes again: its file stays
+                    val kept = askFor(bridge, sent)
+                    assertTrue(kept == "{\"request\":1,\"last\":true}", "the file sent: $kept")
+                },
+            ),
+        )
+    }
+
+    @OptIn(DelicateCoroutinesApi::class)
+    @Test
+    fun aPageThatStops_forgetsTheFilesTheUserChose(): Promise<Unit> = GlobalScope.promise {
+        js("sessionStorage.setItem('app_id', 'route-stop.sig')")
+        val bridge = RemoteBridge()
+        val chosen = bridge.chooseFiles(listOf(aFile("x")))
+        bridge.markOutdated()
+        val answer = askFor(bridge, chosen[0].id)
+        assertTrue(answer == "{\"request\":1,\"failed\":\"gone\"}", "the file: $answer")
+        js("sessionStorage.clear()")
+    }
+
     /** Lets go of a client the fixture is done with: no socket it opens from now on counts. */
     private fun letGo(bridge: RemoteBridge) {
         bridge.stop()
         val id = bridge.id
         // a client let go of before it had an id opens no socket under one
         if (id.isNotEmpty()) js("globalThis.__retired.push(id)")
+    }
+
+    // :: Files whose reads wait
+
+    /**
+     * The reads of the files a fixture chose with `held`: each piece the page cuts of such a file reads its bytes only
+     * once [release] is called (the step `releaseFiles`).
+     */
+    private class HeldReads(private val gate: dynamic, private val open: dynamic) {
+        fun hold(file: dynamic) {
+            js(
+                "(function (file, gate) { var slice = file.slice.bind(file); file.slice = function (start, end, type) {" +
+                    " var piece = slice(start, end, type); piece.arrayBuffer = function () {" +
+                    " return gate.then(function () { return Blob.prototype.arrayBuffer.call(piece) }) }; return piece } })",
+            )(file, gate)
+        }
+
+        fun release() {
+            open()
+        }
+    }
+
+    private fun heldReads(): HeldReads {
+        val made: dynamic = js("(function () { var open; var gate = new Promise(function (r) { open = r }); return { gate: gate, open: open } })()")
+        return HeldReads(made.gate, made.open)
     }
 
     // :: The fake socket
@@ -397,7 +648,7 @@ class ClientConformanceTest {
         return message
     }
 
-    /** [message] with its `storage` ciphered with the connection's key, as a host sends it; `null` stays a removal. */
+    /** [message] with its `storage` ciphered with the connection's key, as a host sends it; a value not a text stays. */
     private suspend fun storageCiphered(bridge: RemoteBridge, message: dynamic): dynamic {
         val storage = message.storage
         if (storage != undefined && storage != null) {
@@ -405,7 +656,8 @@ class ClientConformanceTest {
                 val entries = storage[scope]
                 for (key in js("Object.keys")(entries).unsafeCast<Array<String>>()) {
                     val value = entries[key]
-                    if (value != null) entries[key] = bridge.dataSecurity.b64Cipher(value as String)
+                    // a value that is not a text goes as it is: `null`, a removal, and any other the host may send
+                    if (jsTypeOf(value) == "string") entries[key] = bridge.dataSecurity.b64Cipher(value as String)
                 }
             }
         }

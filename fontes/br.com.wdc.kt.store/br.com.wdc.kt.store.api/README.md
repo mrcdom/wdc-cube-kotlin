@@ -11,8 +11,8 @@ A package per subject holds its actions and its `XxxStructs` (the error enum and
 | `ProductListQuery(limit)` | `GET /products?limit` | The products by name, without descriptions (`ProductItem`) | — |
 | `ProductQuery(productId)` | `GET /products/{productId}` | One product, with its description | `product.NOT_FOUND` |
 | `ProductPricesQuery(productIds)` | `GET /products/prices?productId=…` | What the products cost now (`ProductPrice`); a product that is not there is left out | — |
-| `ProductPriceUpdate(productId, price)` | `PUT /products/{productId}/price` (body `{"price"}`) | The product with its new price; **roles `ADMIN` or `MANAGER`** (`ROLES`). The price is more than zero, at most `MAX_PRICE` (1,000,000), in whole cents (`isValid`) | `api.FORBIDDEN`, `product.NOT_FOUND`, `product.INVALID_PRICE` |
-| `ProductImageUpdate(productId, image)` | `PUT /products/{productId}/image` (body `{"image"}`, Base64) | Nothing; **roles `ADMIN` or `MANAGER`** (`ROLES`). The image is a PNG or a JPEG, by its first bytes, of at most `MAX_IMAGE` (2 MB) (`isValid`) | `api.FORBIDDEN`, `product.NOT_FOUND`, `product.INVALID_IMAGE` |
+| `ProductPriceUpdate(productId, price)` | `PUT /products/{productId}/price` (body `{"price"}`) | The product with its new price; **roles `ADMIN` or `MANAGER`** (`ROLES`). The price is more than zero, at most `MAX_PRICE` (1,000,000), in whole cents (the server's rule, `ProductPriceUpdateImpl.isValid` in `:store-api-impl`) | `api.FORBIDDEN`, `product.NOT_FOUND`, `product.INVALID_PRICE` |
+| `ProductImageUpdate(productId, image)` | `PUT /products/{productId}/image` (body `{"image"}`, Base64) | Nothing; **roles `ADMIN` or `MANAGER`** (`ROLES`). The image is a PNG or a JPEG, by its first bytes, of at most `MAX_IMAGE` (2 MB) (the server's rule, `ProductImageUpdateImpl.isValid` in `:store-api-impl`). It reports the `Step` it reached (`CHECKING`, `SAVING`; an `ApiAction.Reporting`, [ADR 0146](../../../docs/adr/0146-a-long-action-reports-how-far-it-got-to-its-caller.md)) | `api.FORBIDDEN`, `product.NOT_FOUND`, `product.INVALID_IMAGE` |
 | `PurchasesPageQuery(page, pageSize)` | `GET /purchases?page&pageSize` | One page of the caller's purchases, the most recent first (`PurchasePage`) | — |
 | `ReceiptQuery(purchaseId)` | `GET /purchases/{purchaseId}/receipt` | The receipt of one of the caller's purchases (`Receipt`) | `purchase.NOT_FOUND` |
 | `PurchaseCreate(checkout)` | `POST /purchases` | The purchase id; the same `checkoutId` again answers the purchase it made | `purchase.INVALID_ITEM`, `purchase.PRODUCT_NOT_FOUND` |
@@ -23,12 +23,12 @@ A package per subject holds its actions and its `XxxStructs` (the error enum and
 | `SignOut(refreshToken)` | `POST /auth/logout` (body `{"refreshToken", "persistentToken"}`) | Nothing; **public** | — |
 | `SessionQuery()` | `GET /session` | Who the caller's session is for, as the server knows the user now (`SessionUser`) | — |
 
-A product's image is read by no action: a page points an `<img>` at `GET /image/product/{productId}.png`, served by [`:store-api-rest`](../br.com.wdc.kt.store.api.rest/README.md).
+A product's image is read by no action: a page points an `<img>` at `GET /image/product/{productId}.png`, served by the backend's `ImageController` ([`:backend`](../br.com.wdc.kt.store.backend/README.md#product-images)).
 
-`StoreApi.ALL` lists them, for the server to serve and to check it does each. The codecs are written by hand; `CodecFields` reads one JSON object for them, and a field missing or of another kind is `api.INVALID_INPUT`.
+`StoreApi.ALL` lists them, for the server to serve and to check it does each. Each structure an action sends or answers is a `@JsonRecord`: its codec is generated from its constructor by [`framework-api-processor`](../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.api.processor/README.md) (KSP, run once on the common code), and its companion hands it out. A field missing or of another kind is `api.INVALID_INPUT`, named by the structure (`@JsonRecord(what = "a line of the checkout")`).
 
 ```kotlin
-// in a presenter (StoreActionCalls.kt of :store-presentation)
+// in a presenter of :store-presentation
 val product = app.actions.run(ProductQuery(productId)).product
 ```
 
@@ -38,15 +38,14 @@ Depends on `framework-api` only. The implementations are the server's: [`:store-
 
 ```
 src/commonMain/kotlin/br/com/wdc/store/api/
-├── StoreApi.kt                # StoreApi.ALL: every contract
-├── CodecFields.kt             # The fields of one JSON object, for the codecs
+├── StoreApi.kt                # StoreApi.ALL: every contract; MAX_ROWS, the most rows a list action answers
 ├── product/
 │   ├── ProductStructs.kt      # product.NOT_FOUND, INVALID_PRICE, INVALID_IMAGE, ProductItem
 │   ├── ProductListQuery.kt
 │   ├── ProductQuery.kt
 │   ├── ProductPricesQuery.kt  # with ProductPrice
-│   ├── ProductImageUpdate.kt  # with NewImage; ROLES, MAX_IMAGE, isValid
-│   └── ProductPriceUpdate.kt  # with NewPrice; ROLES, MAX_PRICE, isValid
+│   ├── ProductImageUpdate.kt  # with NewImage and Step; ROLES, MAX_IMAGE
+│   └── ProductPriceUpdate.kt  # with NewPrice; ROLES, MAX_PRICE
 └── purchase/
     ├── PurchaseStructs.kt     # purchase.INVALID_ITEM, PRODUCT_NOT_FOUND, NOT_FOUND
     ├── PurchasesPageQuery.kt  # with PurchasePage, PurchaseSummary

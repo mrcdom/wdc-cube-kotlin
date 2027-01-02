@@ -18,6 +18,17 @@ public final class br/com/wdc/framework/api/ActionBody {
 	public final fun getType ()Lkotlin/reflect/KType;
 }
 
+public final class br/com/wdc/framework/api/ActionCall {
+	public fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;ZZZ)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;ZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAcceptsBytes ()Z
+	public final fun getBody ()Ljava/lang/String;
+	public final fun getMethod ()Lbr/com/wdc/framework/api/HttpMethod;
+	public final fun getPrefersTask ()Z
+	public final fun getPublic ()Z
+	public final fun getUri ()Ljava/lang/String;
+}
+
 public abstract class br/com/wdc/framework/api/ActionContract {
 	public static final field Companion Lbr/com/wdc/framework/api/ActionContract$Companion;
 	public fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lbr/com/wdc/framework/api/ActionAnswer;Ljava/util/List;ZLjava/lang/String;Z)V
@@ -32,6 +43,7 @@ public abstract class br/com/wdc/framework/api/ActionContract {
 	public final fun getKeepsAnswer ()Z
 	public final fun getMethod ()Lbr/com/wdc/framework/api/HttpMethod;
 	public final fun getParams ()Ljava/util/List;
+	public final fun getProgress ()Lbr/com/wdc/framework/api/ActionProgress;
 	public final fun getPublic ()Z
 	public final fun getRoute ()Ljava/lang/String;
 	public final fun getRouteVariables ()Ljava/util/List;
@@ -42,6 +54,9 @@ public abstract class br/com/wdc/framework/api/ActionContract {
 	protected final fun query (Ljava/lang/String;Lbr/com/wdc/framework/api/ParamType;Ljava/lang/String;)Lbr/com/wdc/framework/api/ActionParam;
 	protected final fun queryList (Ljava/lang/String;Lbr/com/wdc/framework/api/ParamType;Ljava/lang/String;)Lbr/com/wdc/framework/api/ActionParam;
 	public abstract fun read (Lbr/com/wdc/framework/api/ActionRequest;)Lbr/com/wdc/framework/api/ApiAction;
+	protected final fun reports (Lbr/com/wdc/framework/api/JsonCodec;Lkotlin/reflect/KType;Ljava/lang/String;)Lbr/com/wdc/framework/api/ActionProgress;
+	public static synthetic fun reports$default (Lbr/com/wdc/framework/api/ActionContract;Lbr/com/wdc/framework/api/JsonCodec;Lkotlin/reflect/KType;Ljava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/api/ActionProgress;
+	protected final fun sortList (Ljava/lang/String;Ljava/util/List;ILjava/lang/String;)Lbr/com/wdc/framework/api/ActionParam;
 	public fun toString ()Ljava/lang/String;
 	public final fun validate ()V
 	public abstract fun write (Lbr/com/wdc/framework/api/ActionRequest;Lbr/com/wdc/framework/api/ApiAction;)V
@@ -57,11 +72,19 @@ public abstract class br/com/wdc/framework/api/ActionParam {
 	public final fun getDoc ()Ljava/lang/String;
 	public final fun getLocation ()Lbr/com/wdc/framework/api/ParamLocation;
 	public fun getMany ()Z
+	public final fun getMaxItems ()Ljava/lang/Integer;
 	public final fun getMaximum ()Ljava/lang/Number;
 	public final fun getMinimum ()Ljava/lang/Number;
 	public final fun getName ()Ljava/lang/String;
 	public abstract fun getRequired ()Z
 	public final fun getType ()Lbr/com/wdc/framework/api/ParamType;
+	public final fun upTo (I)Lbr/com/wdc/framework/api/ActionParam;
+}
+
+public final class br/com/wdc/framework/api/ActionProgress {
+	public final fun getCodec ()Lbr/com/wdc/framework/api/JsonCodec;
+	public final fun getDoc ()Ljava/lang/String;
+	public final fun getType ()Lkotlin/reflect/KType;
 }
 
 public final class br/com/wdc/framework/api/ActionRequest {
@@ -80,19 +103,27 @@ public final class br/com/wdc/framework/api/ActionRequest {
 }
 
 public abstract interface class br/com/wdc/framework/api/ActionRunner {
+	public fun run (Lbr/com/wdc/framework/api/ApiAction$Reporting;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun run (Lbr/com/wdc/framework/api/ApiAction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class br/com/wdc/framework/api/ActionRunner$DefaultImpls {
+	public static fun run (Lbr/com/wdc/framework/api/ActionRunner;Lbr/com/wdc/framework/api/ApiAction$Reporting;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public abstract interface class br/com/wdc/framework/api/ActionTransport {
-	public abstract fun send (Lbr/com/wdc/framework/api/ApiCall;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun send (Lbr/com/wdc/framework/api/ActionCall;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class br/com/wdc/framework/api/Api {
 	public static final field CLIENT_ID_HEADER Ljava/lang/String;
 	public static final field CLIENT_ID_MAX_LENGTH I
 	public static final field INSTANCE Lbr/com/wdc/framework/api/Api;
+	public static final field PREFER_HEADER Ljava/lang/String;
 	public static final field REQUEST_ID_HEADER Ljava/lang/String;
+	public static final field RESPOND_ASYNC Ljava/lang/String;
 	public static final field SERVER_TIMING_HEADER Ljava/lang/String;
+	public static final field TASKS_ROUTE Ljava/lang/String;
 	public static final field TIME_ZONE_HEADER Ljava/lang/String;
 }
 
@@ -126,6 +157,9 @@ public abstract interface class br/com/wdc/framework/api/ApiAction {
 	public abstract fun getContract ()Lbr/com/wdc/framework/api/ActionContract;
 }
 
+public abstract interface class br/com/wdc/framework/api/ApiAction$Reporting : br/com/wdc/framework/api/ApiAction {
+}
+
 public final class br/com/wdc/framework/api/ApiAnswer {
 	public fun <init> (I[BLjava/util/Map;)V
 	public synthetic fun <init> (I[BLjava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -134,19 +168,6 @@ public final class br/com/wdc/framework/api/ApiAnswer {
 	public final fun getStatus ()I
 	public final fun header (Ljava/lang/String;)Ljava/lang/String;
 	public final fun text ()Ljava/lang/String;
-}
-
-public final class br/com/wdc/framework/api/ApiCall {
-	public fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;)V
-	public synthetic fun <init> (Lbr/com/wdc/framework/api/HttpMethod;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun getAcceptsBytes ()Z
-	public final fun getAccessToken ()Ljava/lang/String;
-	public final fun getBody ()Ljava/lang/String;
-	public final fun getLocale ()Lbr/com/wdc/framework/commons/locale/ClientLocale;
-	public final fun getMethod ()Lbr/com/wdc/framework/api/HttpMethod;
-	public final fun getPublic ()Z
-	public final fun getRequestId ()Ljava/lang/String;
-	public final fun getUri ()Ljava/lang/String;
 }
 
 public abstract interface class br/com/wdc/framework/api/ApiError {
@@ -239,6 +260,36 @@ public final class br/com/wdc/framework/api/ApiTiming$Companion {
 	public final fun serverTimingOf-LRDsOJo (J)Ljava/lang/String;
 }
 
+public abstract interface class br/com/wdc/framework/api/ApiTransport {
+	public fun newId ()Ljava/lang/String;
+	public abstract fun send (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class br/com/wdc/framework/api/ApiTransport$DefaultImpls {
+	public static fun newId (Lbr/com/wdc/framework/api/ApiTransport;)Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/CodecFields {
+	public fun <init> (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;Ljava/lang/String;Ljava/util/Map;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun boolean (Ljava/lang/String;)Z
+	public final fun booleanOrNull (Ljava/lang/String;)Ljava/lang/Boolean;
+	public final fun bytes (Ljava/lang/String;)[B
+	public final fun bytesOrNull (Ljava/lang/String;)[B
+	public final fun double (Ljava/lang/String;)D
+	public final fun doubleOrNull (Ljava/lang/String;)Ljava/lang/Double;
+	public final fun int (Ljava/lang/String;)I
+	public final fun intOrNull (Ljava/lang/String;)Ljava/lang/Integer;
+	public final fun list (Ljava/lang/String;)Ljava/util/List;
+	public final fun long (Ljava/lang/String;)J
+	public final fun longOrNull (Ljava/lang/String;)Ljava/lang/Long;
+	public final fun nested (Ljava/lang/String;)Ljava/lang/Object;
+	public final fun nestedOrNull (Ljava/lang/String;)Ljava/lang/Object;
+	public final fun requiredString (Ljava/lang/String;)Ljava/lang/String;
+	public final fun string (Ljava/lang/String;)Ljava/lang/String;
+	public final fun stringOrNull (Ljava/lang/String;)Ljava/lang/String;
+}
+
 public final class br/com/wdc/framework/api/Codecs {
 	public static final field INSTANCE Lbr/com/wdc/framework/api/Codecs;
 	public final fun enumOf (Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/api/JsonCodec;
@@ -251,6 +302,7 @@ public final class br/com/wdc/framework/api/Codecs {
 	public final fun getVOID ()Lbr/com/wdc/framework/api/JsonCodec;
 	public final fun isNull (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Z
 	public final fun listOf (Lbr/com/wdc/framework/api/JsonCodec;)Lbr/com/wdc/framework/api/JsonCodec;
+	public final fun listOf (Lbr/com/wdc/framework/api/JsonCodec;Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/api/JsonCodec;
 	public final fun nullable (Lbr/com/wdc/framework/api/JsonCodec;)Lbr/com/wdc/framework/api/JsonCodec;
 	public final fun required (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 }
@@ -258,12 +310,20 @@ public final class br/com/wdc/framework/api/Codecs {
 public final class br/com/wdc/framework/api/HttpActionRunner : br/com/wdc/framework/api/ActionRunner {
 	public static final field Companion Lbr/com/wdc/framework/api/HttpActionRunner$Companion;
 	public static final field DEFAULT_BASE_PATH Ljava/lang/String;
-	public fun <init> (Lbr/com/wdc/framework/api/ActionTransport;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Lbr/com/wdc/framework/api/ActionTransport;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public static final field LOOKS_REFUSED I
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/ActionTransport;Ljava/lang/String;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/ActionTransport;Ljava/lang/String;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/ApiTransport;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Ljava/lang/String;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/ApiTransport;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Ljava/lang/String;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getPollInterval-UwyO8pc ()J
+	public fun run (Lbr/com/wdc/framework/api/ApiAction$Reporting;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun run (Lbr/com/wdc/framework/api/ApiAction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class br/com/wdc/framework/api/HttpActionRunner$Companion {
+	public final fun getFIRST_LOOK-UwyO8pc ()J
+	public final fun getLONGEST_RETRY-UwyO8pc ()J
+	public final fun getPOLL_INTERVAL-UwyO8pc ()J
 }
 
 public final class br/com/wdc/framework/api/HttpMethod : java/lang/Enum {
@@ -283,6 +343,16 @@ public abstract interface class br/com/wdc/framework/api/JsonCodec {
 	public abstract fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Object;)V
 }
 
+public abstract interface annotation class br/com/wdc/framework/api/JsonField : java/lang/annotation/Annotation {
+	public abstract fun name ()Ljava/lang/String;
+	public abstract fun omitNull ()Z
+	public abstract fun required ()Z
+}
+
+public abstract interface annotation class br/com/wdc/framework/api/JsonRecord : java/lang/annotation/Annotation {
+	public abstract fun what ()Ljava/lang/String;
+}
+
 public final class br/com/wdc/framework/api/ParamLocation : java/lang/Enum {
 	public static final field PATH Lbr/com/wdc/framework/api/ParamLocation;
 	public static final field QUERY Lbr/com/wdc/framework/api/ParamLocation;
@@ -293,7 +363,9 @@ public final class br/com/wdc/framework/api/ParamLocation : java/lang/Enum {
 
 public final class br/com/wdc/framework/api/ParamType {
 	public static final field Companion Lbr/com/wdc/framework/api/ParamType$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public final fun getPattern ()Ljava/lang/String;
 	public final fun getSchemaFormat ()Ljava/lang/String;
 	public final fun getSchemaType ()Ljava/lang/String;
 }
@@ -304,6 +376,20 @@ public final class br/com/wdc/framework/api/ParamType$Companion {
 	public final fun getINT ()Lbr/com/wdc/framework/api/ParamType;
 	public final fun getLONG ()Lbr/com/wdc/framework/api/ParamType;
 	public final fun getSTRING ()Lbr/com/wdc/framework/api/ParamType;
+	public final fun sortOf (Ljava/util/List;)Lbr/com/wdc/framework/api/ParamType;
+}
+
+public final class br/com/wdc/framework/api/SessionTransport : br/com/wdc/framework/api/ActionTransport {
+	public static final field Companion Lbr/com/wdc/framework/api/SessionTransport$Companion;
+	public static final field JSON_CONTENT_TYPE Ljava/lang/String;
+	public static final field OCTET_CONTENT_TYPE Ljava/lang/String;
+	public fun <init> (Lbr/com/wdc/framework/api/ApiTransport;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/ApiTransport;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getClientId ()Ljava/lang/String;
+	public fun send (Lbr/com/wdc/framework/api/ActionCall;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class br/com/wdc/framework/api/SessionTransport$Companion {
 }
 
 public abstract interface annotation class br/com/wdc/framework/api/doc/ApiDoc : java/lang/annotation/Annotation {
@@ -397,5 +483,414 @@ public final class br/com/wdc/framework/api/security/ScramVerifier {
 
 public final class br/com/wdc/framework/api/security/ScramVerifier$Companion {
 	public final fun parse (Ljava/lang/String;)Lbr/com/wdc/framework/api/security/ScramVerifier;
+}
+
+public final class br/com/wdc/framework/api/session/SessionApi {
+	public static final field INSTANCE Lbr/com/wdc/framework/api/session/SessionApi;
+	public final fun getALL ()Ljava/util/List;
+}
+
+public final class br/com/wdc/framework/api/session/SessionQuery : br/com/wdc/framework/api/ApiAction {
+	public static final field Contract Lbr/com/wdc/framework/api/session/SessionQuery$Contract;
+	public fun <init> ()V
+	public fun equals (Ljava/lang/Object;)Z
+	public synthetic fun getContract ()Lbr/com/wdc/framework/api/ActionContract;
+	public fun getContract ()Lbr/com/wdc/framework/api/session/SessionQuery$Contract;
+	public fun hashCode ()I
+}
+
+public final class br/com/wdc/framework/api/session/SessionQuery$Contract : br/com/wdc/framework/api/ActionContract {
+	public fun outcome (Lbr/com/wdc/framework/api/ApiReply;)Lbr/com/wdc/framework/api/session/SessionQuery$Outcome;
+	public synthetic fun outcome (Lbr/com/wdc/framework/api/ApiReply;)Ljava/lang/Object;
+	public synthetic fun read (Lbr/com/wdc/framework/api/ActionRequest;)Lbr/com/wdc/framework/api/ApiAction;
+	public fun read (Lbr/com/wdc/framework/api/ActionRequest;)Lbr/com/wdc/framework/api/session/SessionQuery;
+	public synthetic fun write (Lbr/com/wdc/framework/api/ActionRequest;Lbr/com/wdc/framework/api/ApiAction;)V
+	public fun write (Lbr/com/wdc/framework/api/ActionRequest;Lbr/com/wdc/framework/api/session/SessionQuery;)V
+}
+
+public final class br/com/wdc/framework/api/session/SessionQuery$Outcome {
+	public fun <init> (Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;Lbr/com/wdc/framework/api/ApiTiming;)V
+	public final fun component1 ()Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;
+	public final fun component2 ()Lbr/com/wdc/framework/api/ApiTiming;
+	public final fun copy (Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;Lbr/com/wdc/framework/api/ApiTiming;)Lbr/com/wdc/framework/api/session/SessionQuery$Outcome;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SessionQuery$Outcome;Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;Lbr/com/wdc/framework/api/ApiTiming;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SessionQuery$Outcome;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getTiming ()Lbr/com/wdc/framework/api/ApiTiming;
+	public final fun getUser ()Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SessionRenew : br/com/wdc/framework/api/ApiAction {
+	public static final field Contract Lbr/com/wdc/framework/api/session/SessionRenew$Contract;
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lbr/com/wdc/framework/api/session/SessionRenew;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SessionRenew;Ljava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SessionRenew;
+	public fun equals (Ljava/lang/Object;)Z
+	public synthetic fun getContract ()Lbr/com/wdc/framework/api/ActionContract;
+	public fun getContract ()Lbr/com/wdc/framework/api/session/SessionRenew$Contract;
+	public final fun getToken ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SessionRenew$Contract : br/com/wdc/framework/api/ActionContract {
+	public fun outcome (Lbr/com/wdc/framework/api/ApiReply;)Lbr/com/wdc/framework/api/session/SessionRenew$Outcome;
+	public synthetic fun outcome (Lbr/com/wdc/framework/api/ApiReply;)Ljava/lang/Object;
+	public synthetic fun read (Lbr/com/wdc/framework/api/ActionRequest;)Lbr/com/wdc/framework/api/ApiAction;
+	public fun read (Lbr/com/wdc/framework/api/ActionRequest;)Lbr/com/wdc/framework/api/session/SessionRenew;
+	public synthetic fun write (Lbr/com/wdc/framework/api/ActionRequest;Lbr/com/wdc/framework/api/ApiAction;)V
+	public fun write (Lbr/com/wdc/framework/api/ActionRequest;Lbr/com/wdc/framework/api/session/SessionRenew;)V
+}
+
+public final class br/com/wdc/framework/api/session/SessionRenew$Outcome {
+	public fun <init> (Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;Lbr/com/wdc/framework/api/ApiTiming;)V
+	public final fun component1 ()Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;
+	public final fun component2 ()Lbr/com/wdc/framework/api/ApiTiming;
+	public final fun copy (Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;Lbr/com/wdc/framework/api/ApiTiming;)Lbr/com/wdc/framework/api/session/SessionRenew$Outcome;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SessionRenew$Outcome;Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;Lbr/com/wdc/framework/api/ApiTiming;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SessionRenew$Outcome;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSignedIn ()Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;
+	public final fun getTiming ()Lbr/com/wdc/framework/api/ApiTiming;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SessionResume : br/com/wdc/framework/api/ApiAction {
+	public static final field Contract Lbr/com/wdc/framework/api/session/SessionResume$Contract;
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lbr/com/wdc/framework/api/session/SessionResume;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SessionResume;Ljava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SessionResume;
+	public fun equals (Ljava/lang/Object;)Z
+	public synthetic fun getContract ()Lbr/com/wdc/framework/api/ActionContract;
+	public fun getContract ()Lbr/com/wdc/framework/api/session/SessionResume$Contract;
+	public final fun getToken ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SessionResume$Contract : br/com/wdc/framework/api/ActionContract {
+	public fun outcome (Lbr/com/wdc/framework/api/ApiReply;)Lbr/com/wdc/framework/api/session/SessionResume$Outcome;
+	public synthetic fun outcome (Lbr/com/wdc/framework/api/ApiReply;)Ljava/lang/Object;
+	public synthetic fun read (Lbr/com/wdc/framework/api/ActionRequest;)Lbr/com/wdc/framework/api/ApiAction;
+	public fun read (Lbr/com/wdc/framework/api/ActionRequest;)Lbr/com/wdc/framework/api/session/SessionResume;
+	public synthetic fun write (Lbr/com/wdc/framework/api/ActionRequest;Lbr/com/wdc/framework/api/ApiAction;)V
+	public fun write (Lbr/com/wdc/framework/api/ActionRequest;Lbr/com/wdc/framework/api/session/SessionResume;)V
+}
+
+public final class br/com/wdc/framework/api/session/SessionResume$Outcome {
+	public fun <init> (Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;Lbr/com/wdc/framework/api/ApiTiming;)V
+	public final fun component1 ()Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;
+	public final fun component2 ()Lbr/com/wdc/framework/api/ApiTiming;
+	public final fun copy (Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;Lbr/com/wdc/framework/api/ApiTiming;)Lbr/com/wdc/framework/api/session/SessionResume$Outcome;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SessionResume$Outcome;Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;Lbr/com/wdc/framework/api/ApiTiming;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SessionResume$Outcome;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSignedIn ()Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;
+	public final fun getTiming ()Lbr/com/wdc/framework/api/ApiTiming;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SessionStructs {
+	public static final field INSTANCE Lbr/com/wdc/framework/api/session/SessionStructs;
+}
+
+public final class br/com/wdc/framework/api/session/SessionStructs$Error : java/lang/Enum, br/com/wdc/framework/api/ApiError {
+	public static final field INVALID_CREDENTIALS Lbr/com/wdc/framework/api/session/SessionStructs$Error;
+	public fun getCode ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public fun getMessage ()Ljava/lang/String;
+	public synthetic fun getName ()Ljava/lang/String;
+	public fun getStatus ()I
+	public fun getSubject ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lbr/com/wdc/framework/api/session/SessionStructs$Error;
+	public static fun values ()[Lbr/com/wdc/framework/api/session/SessionStructs$Error;
+}
+
+public final class br/com/wdc/framework/api/session/SessionStructs$SessionToken {
+	public static final field Codec Lbr/com/wdc/framework/api/session/SessionStructs$SessionToken$Codec;
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lbr/com/wdc/framework/api/session/SessionStructs$SessionToken;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SessionStructs$SessionToken;Ljava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SessionStructs$SessionToken;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getToken ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SessionStructs$SessionToken$Codec : br/com/wdc/framework/api/JsonCodec {
+	public fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Lbr/com/wdc/framework/api/session/SessionStructs$SessionToken;
+	public synthetic fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Ljava/lang/Object;
+	public fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Lbr/com/wdc/framework/api/session/SessionStructs$SessionToken;)V
+	public synthetic fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Object;)V
+}
+
+public final class br/com/wdc/framework/api/session/SessionStructs$SessionUser {
+	public static final field Codec Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser$Codec;
+	public fun <init> (JLjava/lang/String;Ljava/util/List;)V
+	public final fun component1 ()J
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun copy (JLjava/lang/String;Ljava/util/List;)Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;JLjava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()J
+	public final fun getName ()Ljava/lang/String;
+	public final fun getRoles ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SessionStructs$SessionUser$Codec : br/com/wdc/framework/api/JsonCodec {
+	public fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;
+	public synthetic fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Ljava/lang/Object;
+	public fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;)V
+	public synthetic fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Object;)V
+}
+
+public final class br/com/wdc/framework/api/session/SessionStructs$SignedIn {
+	public static final field Codec Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn$Codec;
+	public fun <init> (Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun copy (Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAccessToken ()Ljava/lang/String;
+	public final fun getExpiresAt ()Ljava/lang/String;
+	public final fun getPersistentToken ()Ljava/lang/String;
+	public final fun getRefreshToken ()Ljava/lang/String;
+	public final fun getServerSignature ()Ljava/lang/String;
+	public final fun getUser ()Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SessionStructs$SignedIn$Codec : br/com/wdc/framework/api/JsonCodec {
+	public fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;
+	public synthetic fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Ljava/lang/Object;
+	public fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;)V
+	public synthetic fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Object;)V
+}
+
+public final class br/com/wdc/framework/api/session/SignIn : br/com/wdc/framework/api/ApiAction {
+	public static final field Contract Lbr/com/wdc/framework/api/session/SignIn$Contract;
+	public fun <init> (Lbr/com/wdc/framework/api/session/SignIn$Credentials;)V
+	public final fun component1 ()Lbr/com/wdc/framework/api/session/SignIn$Credentials;
+	public final fun copy (Lbr/com/wdc/framework/api/session/SignIn$Credentials;)Lbr/com/wdc/framework/api/session/SignIn;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SignIn;Lbr/com/wdc/framework/api/session/SignIn$Credentials;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SignIn;
+	public fun equals (Ljava/lang/Object;)Z
+	public synthetic fun getContract ()Lbr/com/wdc/framework/api/ActionContract;
+	public fun getContract ()Lbr/com/wdc/framework/api/session/SignIn$Contract;
+	public final fun getCredentials ()Lbr/com/wdc/framework/api/session/SignIn$Credentials;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SignIn$Contract : br/com/wdc/framework/api/ActionContract {
+	public fun outcome (Lbr/com/wdc/framework/api/ApiReply;)Lbr/com/wdc/framework/api/session/SignIn$Outcome;
+	public synthetic fun outcome (Lbr/com/wdc/framework/api/ApiReply;)Ljava/lang/Object;
+	public synthetic fun read (Lbr/com/wdc/framework/api/ActionRequest;)Lbr/com/wdc/framework/api/ApiAction;
+	public fun read (Lbr/com/wdc/framework/api/ActionRequest;)Lbr/com/wdc/framework/api/session/SignIn;
+	public synthetic fun write (Lbr/com/wdc/framework/api/ActionRequest;Lbr/com/wdc/framework/api/ApiAction;)V
+	public fun write (Lbr/com/wdc/framework/api/ActionRequest;Lbr/com/wdc/framework/api/session/SignIn;)V
+}
+
+public final class br/com/wdc/framework/api/session/SignIn$Credentials {
+	public static final field Codec Lbr/com/wdc/framework/api/session/SignIn$Credentials$Codec;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/api/session/SignIn$Credentials;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SignIn$Credentials;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SignIn$Credentials;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getNonce ()Ljava/lang/String;
+	public final fun getProof ()Ljava/lang/String;
+	public final fun getUserName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SignIn$Credentials$Codec : br/com/wdc/framework/api/JsonCodec {
+	public fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Lbr/com/wdc/framework/api/session/SignIn$Credentials;
+	public synthetic fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Ljava/lang/Object;
+	public fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Lbr/com/wdc/framework/api/session/SignIn$Credentials;)V
+	public synthetic fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Object;)V
+}
+
+public final class br/com/wdc/framework/api/session/SignIn$Outcome {
+	public fun <init> (Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;Lbr/com/wdc/framework/api/ApiTiming;)V
+	public final fun component1 ()Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;
+	public final fun component2 ()Lbr/com/wdc/framework/api/ApiTiming;
+	public final fun copy (Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;Lbr/com/wdc/framework/api/ApiTiming;)Lbr/com/wdc/framework/api/session/SignIn$Outcome;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SignIn$Outcome;Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;Lbr/com/wdc/framework/api/ApiTiming;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SignIn$Outcome;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSignedIn ()Lbr/com/wdc/framework/api/session/SessionStructs$SignedIn;
+	public final fun getTiming ()Lbr/com/wdc/framework/api/ApiTiming;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SignInChallenge : br/com/wdc/framework/api/ApiAction {
+	public static final field Contract Lbr/com/wdc/framework/api/session/SignInChallenge$Contract;
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lbr/com/wdc/framework/api/session/SignInChallenge;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SignInChallenge;Ljava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SignInChallenge;
+	public fun equals (Ljava/lang/Object;)Z
+	public synthetic fun getContract ()Lbr/com/wdc/framework/api/ActionContract;
+	public fun getContract ()Lbr/com/wdc/framework/api/session/SignInChallenge$Contract;
+	public final fun getUserName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SignInChallenge$Challenge {
+	public static final field Codec Lbr/com/wdc/framework/api/session/SignInChallenge$Challenge$Codec;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()I
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;)Lbr/com/wdc/framework/api/session/SignInChallenge$Challenge;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SignInChallenge$Challenge;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SignInChallenge$Challenge;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExpiresAt ()Ljava/lang/String;
+	public final fun getIterations ()I
+	public final fun getNonce ()Ljava/lang/String;
+	public final fun getSalt ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SignInChallenge$Challenge$Codec : br/com/wdc/framework/api/JsonCodec {
+	public fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Lbr/com/wdc/framework/api/session/SignInChallenge$Challenge;
+	public synthetic fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Ljava/lang/Object;
+	public fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Lbr/com/wdc/framework/api/session/SignInChallenge$Challenge;)V
+	public synthetic fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Object;)V
+}
+
+public final class br/com/wdc/framework/api/session/SignInChallenge$Contract : br/com/wdc/framework/api/ActionContract {
+	public fun outcome (Lbr/com/wdc/framework/api/ApiReply;)Lbr/com/wdc/framework/api/session/SignInChallenge$Outcome;
+	public synthetic fun outcome (Lbr/com/wdc/framework/api/ApiReply;)Ljava/lang/Object;
+	public synthetic fun read (Lbr/com/wdc/framework/api/ActionRequest;)Lbr/com/wdc/framework/api/ApiAction;
+	public fun read (Lbr/com/wdc/framework/api/ActionRequest;)Lbr/com/wdc/framework/api/session/SignInChallenge;
+	public synthetic fun write (Lbr/com/wdc/framework/api/ActionRequest;Lbr/com/wdc/framework/api/ApiAction;)V
+	public fun write (Lbr/com/wdc/framework/api/ActionRequest;Lbr/com/wdc/framework/api/session/SignInChallenge;)V
+}
+
+public final class br/com/wdc/framework/api/session/SignInChallenge$Outcome {
+	public fun <init> (Lbr/com/wdc/framework/api/session/SignInChallenge$Challenge;Lbr/com/wdc/framework/api/ApiTiming;)V
+	public final fun component1 ()Lbr/com/wdc/framework/api/session/SignInChallenge$Challenge;
+	public final fun component2 ()Lbr/com/wdc/framework/api/ApiTiming;
+	public final fun copy (Lbr/com/wdc/framework/api/session/SignInChallenge$Challenge;Lbr/com/wdc/framework/api/ApiTiming;)Lbr/com/wdc/framework/api/session/SignInChallenge$Outcome;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SignInChallenge$Outcome;Lbr/com/wdc/framework/api/session/SignInChallenge$Challenge;Lbr/com/wdc/framework/api/ApiTiming;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SignInChallenge$Outcome;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChallenge ()Lbr/com/wdc/framework/api/session/SignInChallenge$Challenge;
+	public final fun getTiming ()Lbr/com/wdc/framework/api/ApiTiming;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SignInChallenge$UserName {
+	public static final field Codec Lbr/com/wdc/framework/api/session/SignInChallenge$UserName$Codec;
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lbr/com/wdc/framework/api/session/SignInChallenge$UserName;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SignInChallenge$UserName;Ljava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SignInChallenge$UserName;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getUserName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SignInChallenge$UserName$Codec : br/com/wdc/framework/api/JsonCodec {
+	public fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Lbr/com/wdc/framework/api/session/SignInChallenge$UserName;
+	public synthetic fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Ljava/lang/Object;
+	public fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Lbr/com/wdc/framework/api/session/SignInChallenge$UserName;)V
+	public synthetic fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Object;)V
+}
+
+public final class br/com/wdc/framework/api/session/SignOut : br/com/wdc/framework/api/ApiAction {
+	public static final field Contract Lbr/com/wdc/framework/api/session/SignOut$Contract;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/api/session/SignOut;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SignOut;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SignOut;
+	public fun equals (Ljava/lang/Object;)Z
+	public synthetic fun getContract ()Lbr/com/wdc/framework/api/ActionContract;
+	public fun getContract ()Lbr/com/wdc/framework/api/session/SignOut$Contract;
+	public final fun getPersistentToken ()Ljava/lang/String;
+	public final fun getRefreshToken ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SignOut$Contract : br/com/wdc/framework/api/ActionContract {
+	public fun outcome (Lbr/com/wdc/framework/api/ApiReply;)Lbr/com/wdc/framework/api/session/SignOut$Outcome;
+	public synthetic fun outcome (Lbr/com/wdc/framework/api/ApiReply;)Ljava/lang/Object;
+	public synthetic fun read (Lbr/com/wdc/framework/api/ActionRequest;)Lbr/com/wdc/framework/api/ApiAction;
+	public fun read (Lbr/com/wdc/framework/api/ActionRequest;)Lbr/com/wdc/framework/api/session/SignOut;
+	public synthetic fun write (Lbr/com/wdc/framework/api/ActionRequest;Lbr/com/wdc/framework/api/ApiAction;)V
+	public fun write (Lbr/com/wdc/framework/api/ActionRequest;Lbr/com/wdc/framework/api/session/SignOut;)V
+}
+
+public final class br/com/wdc/framework/api/session/SignOut$Outcome {
+	public fun <init> (Lbr/com/wdc/framework/api/ApiTiming;)V
+	public final fun component1 ()Lbr/com/wdc/framework/api/ApiTiming;
+	public final fun copy (Lbr/com/wdc/framework/api/ApiTiming;)Lbr/com/wdc/framework/api/session/SignOut$Outcome;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SignOut$Outcome;Lbr/com/wdc/framework/api/ApiTiming;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SignOut$Outcome;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getTiming ()Lbr/com/wdc/framework/api/ApiTiming;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SignOut$Tokens {
+	public static final field Codec Lbr/com/wdc/framework/api/session/SignOut$Tokens$Codec;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/api/session/SignOut$Tokens;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/api/session/SignOut$Tokens;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/api/session/SignOut$Tokens;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPersistentToken ()Ljava/lang/String;
+	public final fun getRefreshToken ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/session/SignOut$Tokens$Codec : br/com/wdc/framework/api/JsonCodec {
+	public fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Lbr/com/wdc/framework/api/session/SignOut$Tokens;
+	public synthetic fun read (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Ljava/lang/Object;
+	public fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Lbr/com/wdc/framework/api/session/SignOut$Tokens;)V
+	public synthetic fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Object;)V
+}
+
+public final class br/com/wdc/framework/api/session/UserSession : br/com/wdc/framework/api/ApiSession {
+	public fun <init> (Lkotlin/jvm/functions/Function0;)V
+	public final fun close ()Lkotlin/jvm/functions/Function1;
+	public fun getAccessToken ()Ljava/lang/String;
+	public final fun getOnRenewed ()Lkotlin/jvm/functions/Function2;
+	public final fun getRoles ()Ljava/util/Set;
+	public final fun getUserId ()Ljava/lang/Long;
+	public final fun isClosed ()Z
+	public final fun isOpen ()Z
+	public fun renew (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun resume (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setOnRenewed (Lkotlin/jvm/functions/Function2;)V
+	public final fun signIn (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun signOut (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

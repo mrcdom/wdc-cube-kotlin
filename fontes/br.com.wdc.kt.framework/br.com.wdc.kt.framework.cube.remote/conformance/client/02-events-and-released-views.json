@@ -2,12 +2,12 @@
   "description": "What the user typed goes with the event that follows, under the view's id; the scopes of the answer replace the client's; a released view the client does not show is dropped.",
   "steps": [
     { "start": { "hash": "" } },
-    { "expectSent": { "protocol": 2 } },
+    { "expectSent": { "protocol": 3 } },
     {
       "receive": {
         "requestId": -1,
         "serverKey": "$serverKey",
-        "protocol": 2,
+        "protocol": 3,
         "scopes": [
           { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
           { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": ["c0ffee000002:2"] },

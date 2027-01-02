@@ -7,15 +7,17 @@ export class ReconnectController {
   count = 0
   reconnectHandler: ReturnType<typeof globalThis.setInterval> | 0 = 0
   delay = 0
-  cause: unknown
 
   constructor(app: ScopeCoordinator) {
     this.app = app
   }
 
-  /** The session's socket address; read when a connection opens, once the session id is known. */
+  /**
+   * The session's socket address, read when a connection opens, once the session id is known: it carries only the
+   * id's route, the part before the dot, which opens nothing; the handshake proves the session with the whole id.
+   */
   get url() {
-    return this.app.getBaseWebSocketUrl() + '/dispatcher/' + this.app.id
+    return this.app.getBaseWebSocketUrl() + '/dispatcher/' + routeOf(this.app.id)
   }
 
   close() {
@@ -23,19 +25,21 @@ export class ReconnectController {
     this.reconnectHandler = 0
   }
 
-  reconnect(cause: unknown) {
+  /**
+   * The socket dropped: one more failed attempt, shown on the browser's scope as data (`numAttempt`, `delay`), and the
+   * countdown to the next one starts.
+   */
+  reconnect() {
     const app = this.app
 
     this.count++
     this.delay = Math.min(2000 * this.count, 120000)
-    this.cause = cause
 
     {
       const bvBinding = app.viewMap.get(BROWSER_VSID)
       if (bvBinding) {
         const bvScope = bvBinding.getScope() as BrowserScope
         bvScope.error = {
-          cause: this.cause,
           numAttempt: this.count,
           delay: this.delay,
         }
@@ -70,7 +74,6 @@ export class ReconnectController {
 
     const bvScope = bvBinding.getScope() as BrowserScope
     bvScope.error = {
-      cause: this.cause,
       numAttempt: this.count,
       delay: this.delay,
     }
@@ -93,18 +96,31 @@ export class ReconnectController {
 
     this.count = 0
     this.delay = 0
-    this.cause = null
 
     clearInterval(this.reconnectHandler)
     this.reconnectHandler = 0
   }
 
-  /** Stops counting down and showing the attempt, and keeps the count: the socket that opened may close again. */
+  /**
+   * A socket opened: stops counting down, and keeps the count, since it may close again. The attempt stays on the
+   * browser's scope, with no time left, until the handshake is answered ({@link connected}): until then the page
+   * takes no event, and shows it.
+   */
   pause() {
-    this.clearAttempt()
     this.delay = 0
     clearInterval(this.reconnectHandler)
     this.reconnectHandler = 0
+    const browserView = this.app.viewMap.get(BROWSER_VSID)
+    if (!browserView) return
+    const browserScope = browserView.getScope() as BrowserScope
+    if (!browserScope.error || browserScope.error.delay === 0) return
+    browserScope.error = { numAttempt: this.count, delay: 0 }
+    browserView.forceUpdate()
+  }
+
+  /** A handshake was answered: the page takes events again, and the attempt goes. The count stays. */
+  connected() {
+    this.clearAttempt()
   }
 
   checkNow() {
@@ -121,4 +137,10 @@ export class ReconnectController {
     delete browserScope.error
     browserView.forceUpdate()
   }
+}
+
+/** The route of a session id: its part before the dot, which a socket's path and a download's address carry. */
+export function routeOf(sessionId: string): string {
+  const dot = sessionId.indexOf('.')
+  return dot < 0 ? sessionId : sessionId.substring(0, dot)
 }

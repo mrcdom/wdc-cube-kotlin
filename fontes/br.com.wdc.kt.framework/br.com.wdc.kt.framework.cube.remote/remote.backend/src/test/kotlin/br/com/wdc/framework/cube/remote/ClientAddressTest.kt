@@ -16,7 +16,7 @@ class ClientAddressTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::TestRemoteApplication)
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id -> TestRemoteApplication(id) }.registry()
 
     private val app = registry.getOrCreate("client-address", emptyMap())
 

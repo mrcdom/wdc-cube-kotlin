@@ -1,8 +1,8 @@
 package br.com.wdc.store.presentation.presenter.restricted.cart
 
-import br.com.wdc.store.presentation.StoreApplication
-import br.com.wdc.store.presentation.presenter.checkout
+import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.commons.log.Log
+import br.com.wdc.store.api.purchase.PurchaseCreate
 import br.com.wdc.store.presentation.presenter.restricted.cart.structs.CartItem
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 import kotlinx.coroutines.CancellationException
@@ -190,16 +190,20 @@ class CartManager {
     }
 
     /**
-     * Buys what is in the cart (the server's checkout, [checkout]), empties it and tells the listeners; answers the purchase id.
+     * Buys what is in the cart, as the session's user, through [actions] ([PurchaseCreate]), empties it and tells the
+     * listeners; answers the purchase id. Each item costs what its product costs when the purchase is recorded: the
+     * cart's price is what the screen showed, not what is charged. A cart the server refuses (a quantity below 1) is an
+     * [br.com.wdc.framework.api.ApiException] `purchase.INVALID_ITEM`, a product gone `purchase.PRODUCT_NOT_FOUND`.
      * Once the purchase is recorded it is made, whatever a listener does: a listener that fails (the home reloading
      * its panels with the network gone) is logged, and the caller still gets the purchase — told of a failure, the
      * user would buy it all again. A failed attempt keeps its checkout id: the next one, of the same cart, is the same
      * purchase, whether or not the server had made it.
      */
     @OptIn(ExperimentalUuidApi::class)
-    suspend fun commit(app: StoreApplication): Long {
+    suspend fun commit(actions: ActionRunner): Long {
         val id = checkoutId ?: Uuid.random().toString().also { checkoutId = it }
-        val purchaseId = app.checkout(id, cart.map { it.copy() })
+        val lines = cart.map { PurchaseCreate.PurchaseLine(it.id, it.quantity) }
+        val purchaseId = actions.run(PurchaseCreate(PurchaseCreate.Checkout(id, lines))).purchaseId
         clear()
 
         for (listener in ArrayList(changeListenerMap.values)) {

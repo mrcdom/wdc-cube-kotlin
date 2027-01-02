@@ -30,7 +30,7 @@ data class ScopeError<out M : Any>(val code: Int, val message: M) : ScopeValue {
         json.beginObject()
         json.name("code").value(code.toLong())
         json.name("message")
-        Scope.writeValue(json, "error.message", message)
+        Scope.writeValue(json, message)
         json.endObject()
     }
 }

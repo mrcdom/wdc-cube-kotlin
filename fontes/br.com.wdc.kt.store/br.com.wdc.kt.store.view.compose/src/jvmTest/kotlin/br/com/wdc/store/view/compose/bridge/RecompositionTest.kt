@@ -32,7 +32,7 @@ import kotlin.test.assertNotSame
 class RecompositionTest {
 
     private class TestApp : StoreApplication() {
-        override val actions: ActionRunner get() = error("not used")
+        override val runner: ActionRunner get() = error("not used")
     }
 
     private class ChildScope : Scope() {

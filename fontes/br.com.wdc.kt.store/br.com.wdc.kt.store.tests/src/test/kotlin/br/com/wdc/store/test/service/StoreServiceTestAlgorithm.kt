@@ -6,7 +6,7 @@ import br.com.wdc.store.domain.purchase.Purchase
 import br.com.wdc.store.domain.purchaseitem.PurchaseItem
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.framework.api.ActionRunner
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.api.ApiException
 import br.com.wdc.store.api.product.ProductListQuery
 import br.com.wdc.store.api.product.ProductQuery
@@ -30,26 +30,25 @@ import org.junit.jupiter.api.Assertions.*
 object StoreServiceTestAlgorithm {
 
     suspend fun testPurchaseItemFetch(env: StoreTestEnvironment) {
-        val pv = ProjectionValues
 
         val usrPrj = User()
-        usrPrj.id = pv.i64
-        usrPrj.userName = pv.str
+        usrPrj.id = PV.i64
+        usrPrj.userName = PV.str
 
         val prdPrj = Product()
-        prdPrj.id = pv.i64
-        prdPrj.name = pv.str
+        prdPrj.id = PV.i64
+        prdPrj.name = PV.str
 
         val pchPrj = Purchase()
-        pchPrj.id = pv.i64
+        pchPrj.id = PV.i64
         pchPrj.user = usrPrj
-        pchPrj.buyDate = pv.instant
+        pchPrj.buyDate = PV.instant
 
         val itemPrj = PurchaseItem()
-        itemPrj.id = pv.i64
-        itemPrj.amount = pv.i32
+        itemPrj.id = PV.i64
+        itemPrj.amount = PV.i32
         itemPrj.product = prdPrj
-        itemPrj.price = pv.f64
+        itemPrj.price = PV.f64
         itemPrj.purchase = pchPrj
 
         val purchaseItemList = env.purchaseItemRepo.fetch(
@@ -82,7 +81,7 @@ object StoreServiceTestAlgorithm {
             assertFalse(sameProduct.description.isNullOrBlank(), "Product description can not be empty")
         }
 
-        var statement = admin.run(PurchasesPageQuery(page = 0, pageSize = 10)).page
+        var statement = admin.run(PurchasesPageQuery(page = 1, pageSize = 10)).page
         assertEquals(2, statement.totalItems)
         assertEquals(listOf(DBReset.ADMIN_SECOND_PURCHASE_ID, DBReset.ADMIN_FIRST_PURCHASE_ID), statement.items.map { it.id })
         assertEquals(listOf(2, 1), statement.items.map { it.productNames.size })
@@ -92,7 +91,7 @@ object StoreServiceTestAlgorithm {
         ).purchaseId
         assertEquals(DBReset.ADMIN_SECOND_PURCHASE_ID + 1, purchaseId)
 
-        statement = admin.run(PurchasesPageQuery(page = 0, pageSize = 10)).page
+        statement = admin.run(PurchasesPageQuery(page = 1, pageSize = 10)).page
         assertEquals(3, statement.totalItems)
         val lastPurchase = statement.items[0]
         assertEquals(purchaseId, lastPurchase.id)
@@ -110,6 +109,6 @@ object StoreServiceTestAlgorithm {
         // the receipt belongs to the buyer: for another user, the purchase does not exist
         val refused = assertThrows(ApiException::class.java) { runBlocking { other.run(ReceiptQuery(purchaseId)) } }
         assertSame(PurchaseStructs.Error.NOT_FOUND, refused.error)
-        assertTrue(other.run(PurchasesPageQuery(0, 10)).page.items.none { it.id == purchaseId })
+        assertTrue(other.run(PurchasesPageQuery(1, 10)).page.items.none { it.id == purchaseId })
     }
 }

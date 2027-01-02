@@ -4,24 +4,26 @@ import kotlinx.browser.window
 
 /**
  * Reconnects after the socket drops: waits `min(2000 · n, 120000)` ms before attempt n, counting down on the
- * browser's scope (`error`: `cause`, `numAttempt`, `delay`), which the browser view shows. The count starts again
+ * browser's scope (`error`: `numAttempt`, `delay`, data only), which the browser view shows. The count starts again
  * only when the host answers past the handshake: a socket that opens, and closes again before that, counts.
  */
 internal class ReconnectController(private val bridge: RemoteBridge) {
 
-    /** The session's socket address; read when a connection opens, once the session id is known. */
-    val url: String get() = bridge.baseWebSocketUrl + "/dispatcher/" + bridge.id
+    /**
+     * The session's socket address, read when a connection opens, once the session id is known: it carries only the
+     * id's route, the part before the dot, which opens nothing; the handshake proves the session with the whole id.
+     */
+    val url: String get() = bridge.baseWebSocketUrl + "/dispatcher/" + routeOf(bridge.id)
 
     var count = 0
         private set
     private var delay = 0
-    private var cause: Any? = null
     private var handler = 0
 
-    fun reconnect(cause: Any?) {
+    /** The socket dropped: one more failed attempt, shown on the browser's scope, and the countdown to the next. */
+    fun reconnect() {
         count++
         delay = minOf(2000 * count, 120_000)
-        this.cause = cause
         showError()
         if (handler == 0) handler = window.setInterval({ check() }, 1000)
     }
@@ -51,18 +53,26 @@ internal class ReconnectController(private val bridge: RemoteBridge) {
         clearAttempt()
         count = 0
         delay = 0
-        cause = null
         window.clearInterval(handler)
         handler = 0
     }
 
-    /** Stops counting down and showing the attempt, and keeps the count: the socket that opened may close again. */
+    /**
+     * A socket opened: stops counting down, and keeps the count, since it may close again. The attempt stays on the
+     * browser's scope, with no time left, until the handshake is answered ([connected]): until then the page takes no
+     * event, and shows it.
+     */
     fun pause() {
-        clearAttempt()
         delay = 0
         window.clearInterval(handler)
         handler = 0
+        val browser = bridge.viewMap[RemoteBridge.BROWSER_VSID] ?: return
+        val error = browser.scope.obj("error") ?: return
+        if (error.int("delay") != 0) showError()
     }
+
+    /** A handshake was answered: the page takes events again, and the attempt goes. The count stays. */
+    fun connected() = clearAttempt()
 
     /** Takes the attempt off the browser view, and draws it again only when one was shown. */
     private fun clearAttempt() {
@@ -76,9 +86,11 @@ internal class ReconnectController(private val bridge: RemoteBridge) {
 
     private fun showError() {
         val error: dynamic = js("({})")
-        error.cause = cause
         error.numAttempt = count
         error.delay = delay
         bridge.viewMap[RemoteBridge.BROWSER_VSID]?.set("error", error)
     }
 }
+
+/** The route of a session id: its part before the dot, which a socket's path and a download's address carry. */
+internal fun routeOf(sessionId: String): String = sessionId.substringBefore('.')

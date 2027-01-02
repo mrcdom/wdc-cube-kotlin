@@ -1,9 +1,10 @@
 package br.com.wdc.framework.domain.repository
 
+import br.com.wdc.framework.domain.pagination.Counted
 import br.com.wdc.framework.domain.pagination.Page
 
 /**
- * Contract of a **read-only** repository: query, count and paginate.
+ * Contract of a **read-only** repository: query, count and paginate (a slice with its total, [fetchAndCount]).
  *
  * It serves two situations:
  *
@@ -24,25 +25,64 @@ interface ReadOnlyRepository<E, C, K> {
     suspend fun count(criteria: C): Int
 
     /**
-     * Fetches by the criteria. `0` in [offset] or [limit] means "no skip" / "no limit" — within [RowCap]: a negative
-     * slice or a limit above the cap is refused, and so is a query without limit that would bring more rows than it.
-     *
-     * Mind the positional order: `fetch(c, 10)` skips 10 rows. To limit, name it: `fetch(c, limit = 10)`.
+     * Fetches every row the criteria match, within [RowCap]: a query that would bring more rows than the cap is
+     * refused. The same as `fetch(criteria, 0, 0)`.
      */
-    suspend fun fetch(criteria: C, offset: Int = 0, limit: Int = 0): List<E>
+    suspend fun fetch(criteria: C): List<E> = fetch(criteria, 0, 0)
 
     /**
-     * One page: [page] from 0, [pageSize] from 1 to [RowCap.MAX_ROWS] — a page of 0 rows would be the whole table. A
-     * page past the last row is empty, however far past.
+     * Fetches the slice [offset]/[limit] of the rows the criteria match. `0` in [offset] or [limit] means "no skip" /
+     * "no limit" — within [RowCap]: a negative slice or a limit above the cap is refused, and so is a query without
+     * limit that would bring more rows than it.
+     *
+     * There is no form with only one of the two: in `fetch(c, 10)` the 10 could read as a skip or as a limit, so both
+     * are always given.
+     */
+    suspend fun fetch(criteria: C, offset: Int, limit: Int): List<E>
+
+    /**
+     * Every row the criteria match, as [fetch] gives them, with how many rows match in all. The same as
+     * `fetchAndCount(criteria, 0, 0)`.
+     */
+    suspend fun fetchAndCount(criteria: C): Counted<E> = fetchAndCount(criteria, 0, 0)
+
+    /**
+     * The slice [offset]/[limit] of the rows the criteria match, as [fetch] gives it, with how many rows match in all.
+     * Here, a fetch and a count; a repository over a database answers it in one statement (`JsonQuery.fetchAndCount`
+     * of `framework-jooq`). As with [fetch], both numbers are always given.
+     */
+    suspend fun fetchAndCount(criteria: C, offset: Int, limit: Int): Counted<E> {
+        RowCap.checkSlice(offset, limit)
+        val items = fetch(criteria, offset, limit)
+        return Counted(items, count(criteria))
+    }
+
+    /**
+     * One page: [page] from 0, [pageSize] from 1 to [RowCap.MAX_ROWS] — a page of 0 rows would be the whole table —,
+     * with the total ([fetchAndCount]): one query when the page is there. Past the last page it answers the last one,
+     * and with no row at all the first, empty — [Page.page] says which page it is: an address kept from before, or
+     * rows gone since, still show a page. Only then is it asked again, from the total.
      */
     suspend fun fetchPage(criteria: C, page: Int, pageSize: Int): Page<E> {
         RowCap.checkPage(page, pageSize)
-        val total = count(criteria)
         // in Long: page * pageSize in Int wraps around, and a page far past the end would come back as some page near
-        // the start. No row is that far (the count is an Int): the page is empty, as any other past the end
+        // the start. No row is that far (the count is an Int): only the count is asked, as for any page past the end
         val offset = page.toLong() * pageSize
-        val items = if (offset > Int.MAX_VALUE) emptyList() else fetch(criteria, offset.toInt(), pageSize)
-        return Page.of(items, page, pageSize, total)
+        val counted = if (offset > Int.MAX_VALUE) {
+            Counted(emptyList(), count(criteria))
+        } else {
+            fetchAndCount(criteria, offset.toInt(), pageSize)
+        }
+        if (counted.items.isNotEmpty() || page == 0) {
+            return Page.of(counted.items, page, pageSize, counted.totalItems)
+        }
+        if (counted.totalItems == 0) {
+            return Page.of(emptyList(), 0, pageSize, 0)
+        }
+        // past the last page: the last one, as the total says; rows gone meanwhile leave it as it comes
+        val last = (counted.totalItems - 1) / pageSize
+        val lastPage = fetchAndCount(criteria, last * pageSize, pageSize)
+        return Page.of(lastPage.items, last, pageSize, lastPage.totalItems)
     }
 
     /**

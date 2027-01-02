@@ -1,3 +1,4 @@
 README.md
 src/scripts/tokens.ts
 src/scripts/messages.ts
+src/scripts/messages.*.ts

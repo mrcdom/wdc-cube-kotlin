@@ -69,7 +69,7 @@ class RepositoryContractTest {
     fun fetch_defaultsToNoOffsetAndNoLimit() = runTest {
         val repo = repo(5)
         assertEquals(5, repo.fetch(ThingCriteria()).size)
-        assertEquals(2, repo.fetch(ThingCriteria(), limit = 2).size)
+        assertEquals(2, repo.fetch(ThingCriteria(), offset = 0, limit = 2).size)
         assertEquals(listOf("fetch(offset=0,limit=0)", "fetch(offset=0,limit=2)"), repo.calls)
     }
 

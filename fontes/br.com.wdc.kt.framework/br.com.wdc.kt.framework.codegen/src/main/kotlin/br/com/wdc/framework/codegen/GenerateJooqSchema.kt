@@ -11,6 +11,7 @@ import kotlin.streams.toList
 import org.jooq.codegen.GenerationTool
 import org.jooq.meta.jaxb.Configuration
 import org.jooq.meta.jaxb.Database
+import org.jooq.meta.jaxb.ForcedType
 import org.jooq.meta.jaxb.Generate
 import org.jooq.meta.jaxb.Generator
 import org.jooq.meta.jaxb.Jdbc
@@ -19,7 +20,10 @@ import org.jooq.meta.jaxb.Target
 /**
  * Generates an application's jOOQ classes, in Kotlin, from a database: H2 made in memory for the occasion, unless a
  * JDBC URL says another (PostgreSQL, say). The classes hold what the application reads: tables, columns, sequences,
- * the primary keys and the relations between tables, without records, indexes or routines.
+ * the primary keys and the relations between tables, without records, indexes or routines. A `DATE` column and a
+ * `TIMESTAMP` without time zone are bound as they are, through the types of `br.com.wdc.framework.jooq.Zoneless`, so
+ * no value passes through the JVM's zone; a binary column (`VARBINARY`, `BINARY`, `BLOB`, `BYTEA`), through
+ * `br.com.wdc.framework.jooq.Binary`, by `setBytes`, so H2 makes no temporary `Blob` for it.
  *
  * A [preparation][Config.withPrepare] runs on the connection first: it makes the schema in the scratch database (the
  * DDL and the migrations). The driver comes with the application.
@@ -29,9 +33,9 @@ import org.jooq.meta.jaxb.Target
  * them, deleting the classes of a table that went away.
  * ```
  * GenerateJooqSchema.render(GenerateJooqSchema.Config(base)
- *     .withPrepare { connection -> PetShopSchema(connection).run() }
+ *     .withPrepare { connection -> LibrarySchema(connection).run() }
  *     .withExcludes("EN_MIGRATION_LOG|SQ_MIGRATION_LOG")
- *     .withTarget(Path.of("petshop.persistence/src/main/kotlin"), "br.com.wdc.petshop.persistence.scheme")).write()
+ *     .withTarget(Path.of("library.persistence/src/main/kotlin"), "br.com.wdc.library.persistence.scheme")).write()
  * ```
  */
 object GenerateJooqSchema {
@@ -83,6 +87,20 @@ object GenerateJooqSchema {
 
     private val counter = AtomicInteger()
 
+    /** The type of a day. */
+    internal const val DAY_TYPES = "(?i)DATE"
+
+    /**
+     * The types of a wall-clock time, with or without their digits. jOOQ reads an expression of types with `COMMENTS`,
+     * so a blank in it is ignored: a blank in a name is `\s`.
+     */
+    internal const val WALL_CLOCK_TYPES =
+        "(?i)TIMESTAMP(\\s*\\(\\d+\\))?|TIMESTAMP(\\s*\\(\\d+\\))?\\s+WITHOUT\\s+TIME\\s+ZONE"
+
+    /** The binary types, as H2 2.x and PostgreSQL name them, with or without their length; blanks as above. */
+    internal const val BYTES_TYPES =
+        "(?i)(BINARY|VARBINARY|BINARY\\sVARYING|LONGVARBINARY|BLOB|BINARY\\sLARGE\\sOBJECT|BYTEA)(\\s*\\(\\d+\\))?"
+
     /** The classes of the package, by their path from the configuration's base. */
     fun render(config: Config): GeneratedFiles {
         val directory = checkNotNull(config.directory) { "The jOOQ classes need their target" }
@@ -113,6 +131,25 @@ object GenerateJooqSchema {
                 .withIncludeForeignKeys(false)
                 .withIncludeIndexes(false)
                 .withIncludeRoutines(false)
+                // a day and a wall-clock time bound with no zone (framework-jooq's Zoneless); a schema may have none
+                .withForcedTypes(
+                    ForcedType()
+                        .withUserType("java.time.LocalDateTime")
+                        .withBinding("br.com.wdc.framework.jooq.Zoneless.WallClockBinding")
+                        .withIncludeTypes(WALL_CLOCK_TYPES)
+                        .withIgnoreUnused(true),
+                    ForcedType()
+                        .withUserType("java.time.LocalDate")
+                        .withBinding("br.com.wdc.framework.jooq.Zoneless.DayBinding")
+                        .withIncludeTypes(DAY_TYPES)
+                        .withIgnoreUnused(true),
+                    // bytes bound by setBytes (framework-jooq's Binary): jOOQ's own makes a Blob on H2's connection
+                    ForcedType()
+                        .withUserType("kotlin.ByteArray")
+                        .withBinding("br.com.wdc.framework.jooq.Binary.BytesBinding")
+                        .withIncludeTypes(BYTES_TYPES)
+                        .withIgnoreUnused(true),
+                )
             val generate = Generate()
                 .withDeprecated(false)
                 .withRecords(false)

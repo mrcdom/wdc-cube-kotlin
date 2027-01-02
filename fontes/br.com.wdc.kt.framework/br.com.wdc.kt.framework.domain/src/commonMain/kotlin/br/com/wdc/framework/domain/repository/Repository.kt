@@ -15,9 +15,10 @@ interface Repository<E, C, K> : ReadOnlyRepository<E, C, K> {
 
     /**
      * Inserts [bean]. The [projection] says which fields go into the INSERT (non-null field in it); what is left out
-     * gets the column default. Without a projection, the fields that have a value in the bean go in (null is left
-     * out and also gets the default). Returns `true` if the row went in, and [bean] itself comes out complete: the
-     * generated key and what the database filled in (defaults, computed columns).
+     * gets the column default, and so does a field it marks that has no value in the bean. Without a projection, the
+     * fields that have a value in the bean go in (null is left out and also gets the default). Returns `true` if the
+     * row went in; [bean] comes out with its key and with what the repository takes back on purpose (a column kept in
+     * a form of its own, such as a price at its scale), not with every default the database filled in.
      *
      * The same holds for [update], which already takes the projection. The difference is that, in insert, being
      * left out means "column default", not "unchanged".

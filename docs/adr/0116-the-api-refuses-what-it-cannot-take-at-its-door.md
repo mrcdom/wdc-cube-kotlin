@@ -1,7 +1,7 @@
 # 0116. The API refuses what it cannot take, at its door
 
 - **Date:** 2026-12-24
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0174](0174-the-framework-serves-the-actions-and-no-rest-toolkit.md): `RestCall` is gone; the image route refuses a `size` given twice itself; an entry is refused by `CorsSettings` when it is made, and the Store's backend names `server.cors`, by [ADR 0193](0193-cors-takes-its-settings-and-answers-the-preflight-first.md)
 
 ## Context
 

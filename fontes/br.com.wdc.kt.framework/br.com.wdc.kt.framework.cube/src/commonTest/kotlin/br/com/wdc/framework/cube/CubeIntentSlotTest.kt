@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 
-/** [CubeIntent.showScope] hands a scope to the slot offered under a name, or fails naming the place. */
+/** [CubeIntent.showScope] hands a scope to the slot offered under a name, or fails naming the place given. */
 class CubeIntentSlotTest {
 
     @Test
@@ -15,20 +15,18 @@ class CubeIntentSlotTest {
         intent.setScopeSlot("content", ScopeSlot { shown = it })
         val scope = EmptyScope()
 
-        intent.showScope("content", scope)
+        intent.showScope("content", scope, intent.place)
 
         assertSame(scope, shown)
     }
 
     @Test
-    fun showScope_withoutASlot_failsNamingThePlaceOfTheIntent_orTheOneGiven() {
+    fun showScope_withoutASlot_failsNamingThePlaceGiven() {
         val intent = CubeIntent.parse("cart")
-
-        val ofTheIntent = assertFailsWith<IllegalStateException> { intent.showScope("content", EmptyScope()) }
-        assertEquals("cart: no slot was offered by its parent", ofTheIntent.message)
-
         val given = CubeIntent.parse("home").place
-        val ofTheOneGiven = assertFailsWith<IllegalStateException> { intent.showScope("content", EmptyScope(), given) }
-        assertEquals("home: no slot was offered by its parent", ofTheOneGiven.message)
+
+        val failure = assertFailsWith<IllegalStateException> { intent.showScope("content", EmptyScope(), given) }
+
+        assertEquals("home: no slot was offered by its parent", failure.message)
     }
 }

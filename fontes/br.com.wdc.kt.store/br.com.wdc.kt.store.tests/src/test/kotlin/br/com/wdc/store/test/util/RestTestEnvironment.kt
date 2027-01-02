@@ -1,6 +1,9 @@
 package br.com.wdc.store.test.util
 
 import br.com.wdc.framework.api.ActionRunner
+import br.com.wdc.framework.api.Api
+import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.ApiSession
 import br.com.wdc.framework.api.HttpActionRunner
 import br.com.wdc.framework.api.security.CryptoProvider
 import br.com.wdc.framework.api.security.JceCryptoProvider
@@ -11,7 +14,7 @@ import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.util.Defer
-import br.com.wdc.framework.domain.exception.UnauthenticatedException
+import br.com.wdc.framework.api.server.ApiTasks
 import br.com.wdc.store.api.client.OkHttpTransport
 import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.api.rest.StoreApiRoutes
@@ -33,8 +36,8 @@ import java.nio.file.Paths
 import kotlinx.coroutines.runBlocking
 
 /**
- * Test environment that starts an in-process Javalin serving what the server serves over HTTP — the actions and the
- * products' images ([StoreApiRoutes]) — over the persistence layer (H2 + JDBC repositories), always with security on.
+ * Test environment that starts an in-process Javalin serving the actions as the server serves them over HTTP
+ * ([StoreApiRoutes]) — over the persistence layer (H2 + JDBC repositories), always with security on.
  *
  * A test talks to it as a client does: through the actions, signed in ([actionsAs], [loginAs]) or not
  * ([anonymousActions]), or by plain HTTP on [port]. The repositories it exposes are the server's own, in process: to
@@ -71,7 +74,8 @@ class RestTestEnvironment(
     /** Authenticates the client as the given user (the demo seed password is the login itself). */
     fun loginAs(userName: String, password: String = userName) {
         val session = TestSession(transport)
-        runBlocking { session.signIn(userName, password) } ?: throw UnauthenticatedException("Invalid credentials for $userName")
+        runBlocking { session.signIn(userName, password) }
+            ?: throw ApiException(Api.Error.SESSION_EXPIRED, "Invalid credentials for $userName")
         this.session = session
     }
 
@@ -82,12 +86,13 @@ class RestTestEnvironment(
     fun actionsAs(userName: String, password: String = userName): ActionRunner {
         val transport = OkHttpTransport("http://127.0.0.1:$port")
         val session = TestSession(transport)
-        runBlocking { session.signIn(userName, password) } ?: throw UnauthenticatedException("Invalid credentials for $userName")
+        runBlocking { session.signIn(userName, password) }
+            ?: throw ApiException(Api.Error.SESSION_EXPIRED, "Invalid credentials for $userName")
         return session.actions
     }
 
     /** The server's actions over HTTP, for a client with no session: no token. */
-    fun anonymousActions(): ActionRunner = HttpActionRunner(OkHttpTransport("http://127.0.0.1:$port"))
+    fun anonymousActions(): ActionRunner = HttpActionRunner(OkHttpTransport("http://127.0.0.1:$port"), session = { ApiSession.ANONYMOUS })
 
     /** The client's session ([loginAs]), or `null` without login. */
     var session: TestSession? = null
@@ -110,13 +115,14 @@ class RestTestEnvironment(
 
         val basePath = Paths.get("work")
         StoreConfig.Internals.setWorkDir(basePath)
-        StoreConfig.Internals.setConfigDir(basePath.resolve("config"))
-        StoreConfig.Internals.setDataDir(basePath.resolve("data"))
-        StoreConfig.Internals.setLogDir(basePath.resolve("log"))
-        StoreConfig.Internals.setTmpDir(basePath.resolve("tmp"))
         ScheduledExecutor.BEAN.set(executor)
         StoreRepositoryBootstrap.initialize(ds, dialect = database.dialect, cleanUp = cleanUp)
-        StoreRepositoryBootstrap.initializeSecurity(jwtSecret, cleanUp = cleanUp)
+        StoreRepositoryBootstrap.initializeSecurity(jwtSecret, executor, cleanUp = cleanUp)
+        // the server's registry, as the backend starts it: each test server counts the sign-ins per address from zero
+        val registry = StoreApiImpls.start(cleanUp)
+
+        val tasks = ApiTasks(executor)
+        cleanUp.push { tasks.close() }
 
         // Starts Javalin on a random port
         val gson = Gson()
@@ -134,13 +140,14 @@ class RestTestEnvironment(
 
         javalin = Javalin.create { config ->
             config.jsonMapper(gsonMapper)
+            config.http.maxRequestSize = 10_000_000L
             config.routes.exception(Exception::class.java) { e, ctx ->
                 System.err.println("REST SERVER EXCEPTION on ${ctx.method()} ${ctx.path()}: ${e.message}")
                 e.printStackTrace(System.err)
                 ctx.status(500).json(mapOf("error" to (e.message ?: "Internal error")))
             }
-            // an invoker of its own: each test server counts the sign-ins per address from zero
-            StoreApiRoutes.configure(config, invoker = StoreApiImpls.newInvoker())
+            // the server's registry; tasks for the actions that report, as the backend has
+            StoreApiRoutes.configure(config, registry = registry, tasks = tasks)
         }.start("127.0.0.1", 0)
 
         port = javalin.port()

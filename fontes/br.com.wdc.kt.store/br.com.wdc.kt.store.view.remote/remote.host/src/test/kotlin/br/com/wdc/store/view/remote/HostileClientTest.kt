@@ -27,7 +27,7 @@ class HostileClientTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteStoreApplication.registry(TEST_SECURITY)
+    private val registry = RemoteStoreApplication.hosting(TEST_SECURITY).registry()
     private val dispatcher = RemoteDispatcher(registry)
     private val appId = TEST_SECURITY.newSessionId()
     private val sent = CopyOnWriteArrayList<String>()
@@ -45,16 +45,18 @@ class HostileClientTest {
         registry.get(appId)?.release()
     }
 
-    private fun send(request: Map<String, Any?>) = dispatcher.received(appId, socket, Gson().toJson(request))
+    private fun send(request: Map<String, Any?>) =
+        dispatcher.received(appId.substringBefore('.'), socket, Gson().toJson(request))
 
     @Test
     fun aPasswordThatDoesNotDecipher_isDiscarded_withNoAlert() {
-        dispatcher.connected(appId, socket)
+        dispatcher.connected(appId.substringBefore('.'), socket)
         val key = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
         send(
             mapOf(
                 "requestId" to -1.0,
                 "clientKey" to Base64.getEncoder().encodeToString(key.public.encoded),
+                "appId" to appId,
                 "protocol" to RemoteProtocol.VERSION,
                 "newPage" to true,
             ),

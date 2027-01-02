@@ -7,6 +7,7 @@ import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.util.Defer
+import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.domain.StoreConfig
 import br.com.wdc.store.domain.product.ProductRepository
 import br.com.wdc.store.domain.purchase.PurchaseRepository
@@ -14,7 +15,7 @@ import br.com.wdc.store.domain.purchaseitem.PurchaseItemRepository
 import br.com.wdc.store.domain.user.UserRepository
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
 import br.com.wdc.store.persistence.repository.product.ProductImageCache
-import br.com.wdc.store.persistence.security.SessionEvents
+import br.com.wdc.framework.auth.SessionEvents
 import br.com.wdc.store.scripts.sgbd.DBCreate
 import java.nio.file.Paths
 
@@ -51,15 +52,12 @@ class TestEnvironment(
 
         val basePath = Paths.get("work")
         StoreConfig.Internals.setWorkDir(basePath)
-        StoreConfig.Internals.setConfigDir(basePath.resolve("config"))
-        StoreConfig.Internals.setDataDir(basePath.resolve("data"))
-        StoreConfig.Internals.setLogDir(basePath.resolve("log"))
-        StoreConfig.Internals.setTmpDir(basePath.resolve("tmp"))
         ScheduledExecutor.BEAN.set(executor)
         // the sign-in's SCRAM exchange is computed in the presentation, with the platform's crypto
         CryptoProvider.BEAN.set(JceCryptoProvider())
         StoreRepositoryBootstrap.initialize(ds, dialect = database.dialect, cleanUp = cleanUp)
-        StoreRepositoryBootstrap.initializeSecurity(jwtSecret, cleanUp = cleanUp, events = sessionEvents)
+        StoreRepositoryBootstrap.initializeSecurity(jwtSecret, executor, cleanUp = cleanUp, events = sessionEvents)
+        StoreApiImpls.start(cleanUp)
 
         userRepo = UserRepository.BEAN.get()
         productRepo = ProductRepository.BEAN.get()

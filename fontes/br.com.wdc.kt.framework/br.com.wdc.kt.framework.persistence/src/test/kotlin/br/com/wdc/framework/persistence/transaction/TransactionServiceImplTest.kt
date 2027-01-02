@@ -38,6 +38,21 @@ class TransactionServiceImplTest {
         db.close()
     }
 
+    // :: How many it opened
+
+    @Test
+    fun transactionsBegun_countsThePhysicalOnes_notTheJoined() = runBlocking {
+        assertEquals(0L, tx.transactionsBegun)
+        tx.required { tx.required { tx.mandatory { } } }
+        assertEquals(1L, tx.transactionsBegun, "the nested ones join it")
+        tx.required { tx.requiresNew { } }
+        assertEquals(3L, tx.transactionsBegun, "a new one beside it is one more")
+        tx.supports { }
+        tx.notSupported { }
+        tx.never { }
+        assertEquals(3L, tx.transactionsBegun, "without a transaction, none")
+    }
+
     // :: REQUIRED
 
     @Test

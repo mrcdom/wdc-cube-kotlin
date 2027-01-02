@@ -44,13 +44,10 @@ class FailedBrowserNavigationTest {
 
         override fun updateHistory() = remote.updateHistory()
 
-        override fun release() {
-            remote.release()
-            super.release()
-        }
+        override fun release() = remote.release { super.release() }
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::PageApplication)
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id -> PageApplication(id) }.registry()
     private val client = TestClient(registry)
     private val app = client.makeSession() as PageApplication
     private val sent = client.open().sent

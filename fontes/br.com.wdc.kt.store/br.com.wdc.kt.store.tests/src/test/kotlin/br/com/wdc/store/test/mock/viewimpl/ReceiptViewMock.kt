@@ -4,7 +4,6 @@ import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptItem
 import br.com.wdc.store.test.mock.StoreApplicationMock
 import org.junit.jupiter.api.Assertions
-import java.util.Date
 
 class ReceiptViewMock(
     app: StoreApplicationMock,
@@ -32,7 +31,7 @@ class ReceiptViewMock(
         println("------------------------------------------------------------")
         println("WDC Store - THE RIGHT PURCHASE ONLINE")
         println("Purchase receipt")
-        println("Date: ${Date(scope.receipt!!.date!!)}")
+        println("Date: ${scope.receipt!!.date}")
         println("------------------------------------------------------------")
         for (item: ReceiptItem in scope.receipt!!.items) {
             print(item.description)

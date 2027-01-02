@@ -3,8 +3,20 @@ package br.com.wdc.framework.cube
 import br.com.wdc.framework.commons.log.Log
 import kotlinx.coroutines.CancellationException
 
-/** How an alert reads: the views pick its icon and colour from it. */
-enum class AlertSeverity { INFO, SUCCESS, WARNING, ERROR }
+/** How an alert reads: the views pick its icon and color from it. */
+enum class AlertSeverity {
+    /** Something to know, neither good nor bad. */
+    INFO,
+
+    /** What the user asked for was done. */
+    SUCCESS,
+
+    /** Something may need the user's attention. */
+    WARNING,
+
+    /** What the user asked for failed. */
+    ERROR,
+}
 
 /**
  * A question to the user, answered yes or no: shown by [Dialogs.confirm]. [M] is the application's message type, as in
@@ -139,7 +151,7 @@ class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scop
      */
     private suspend fun answered(entry: Entry, answer: suspend () -> Unit) = app.runAction {
         if (queue.firstOrNull() !== entry) {
-            app.updateHistory()
+            app.actionEnded()
             return@runAction
         }
         queue.removeFirst()
@@ -156,7 +168,7 @@ class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scop
                 joined(e, cleared)
             }
         }
-        if (entry.owner.isReleased) app.updateHistory() else entry.owner.guard(answer)
+        if (entry.owner.isReleased) app.actionEnded() else entry.owner.guard(answer)
     }
 
     private fun dropAll(owner: PresenterBase) {

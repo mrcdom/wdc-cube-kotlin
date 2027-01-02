@@ -1,7 +1,7 @@
 # 0134. The generators and the migrations are modules of the framework, and a text has plural and select
 
 - **Date:** 2026-12-26
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0174](0174-the-framework-serves-the-actions-and-no-rest-toolkit.md): the API document is given to `GenerateOpenApi` as an `OpenApiWriter` (`withDocument`), and `RestApi` is gone
 
 ## Context
 

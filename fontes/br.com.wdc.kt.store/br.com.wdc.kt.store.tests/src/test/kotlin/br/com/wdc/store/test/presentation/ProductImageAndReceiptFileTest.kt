@@ -15,7 +15,7 @@ import br.com.wdc.store.test.mock.viewimpl.ProductViewMock
 import br.com.wdc.store.test.mock.viewimpl.ReceiptViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.BasePresentationTest
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -54,7 +54,7 @@ class ProductImageAndReceiptFileTest : BasePresentationTest() {
     private suspend fun recordedImage(): ByteArray? = ProductRepository.BEAN.get().fetchImage(DBReset.FLASH_DRIVE_2GB_ID)
 
     @Test
-    fun anAdministrator_replacesTheImage_withAFileChosenOnTheClient() = runBlocking {
+    fun anAdministrator_replacesTheImage_withAFileChosenOnTheClient() = runTest {
         val product = openTheFlashDrive("admin")
         assertTrue(product.imageEditable)
 
@@ -69,7 +69,7 @@ class ProductImageAndReceiptFileTest : BasePresentationTest() {
     }
 
     @Test
-    fun aFileThatIsNoImage_isRefused_beforeItIsRead() = runBlocking {
+    fun aFileThatIsNoImage_isRefused_beforeItIsRead() = runTest {
         val product = openTheFlashDrive("admin")
         val before = recordedImage()
         var reads = 0
@@ -83,7 +83,7 @@ class ProductImageAndReceiptFileTest : BasePresentationTest() {
     }
 
     @Test
-    fun aFileThatSaysItIsAnImage_isJudgedByItsBytes() = runBlocking {
+    fun aFileThatSaysItIsAnImage_isJudgedByItsBytes() = runTest {
         val product = openTheFlashDrive("admin")
         val before = recordedImage()
 
@@ -96,7 +96,7 @@ class ProductImageAndReceiptFileTest : BasePresentationTest() {
     }
 
     @Test
-    fun aCustomer_isNotOffered_andIsRefusedWhenSendingAnyway() = runBlocking {
+    fun aCustomer_isNotOffered_andIsRefusedWhenSendingAnyway() = runTest {
         val product = openTheFlashDrive("jdoe")
         assertFalse(product.imageEditable)
         val before = recordedImage()
@@ -110,7 +110,7 @@ class ProductImageAndReceiptFileTest : BasePresentationTest() {
     }
 
     @Test
-    fun aReceipt_isOfferedAsATextFile_inTheUsersLanguage_andEmptiesOnceFetched() = runBlocking {
+    fun aReceipt_isOfferedAsATextFile_inTheUsersLanguage_andEmptiesOnceFetched() = runTest {
         app.setClientLocale(ClientLocale("pt-BR", "America/Sao_Paulo"))
         signIn("admin")
         restricted().getPurchasesPanelScope().onOpenReceipt(DBReset.ADMIN_SECOND_PURCHASE_ID)

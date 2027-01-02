@@ -66,9 +66,22 @@ export class ClientFiles {
     return this.sending
   }
 
-  /** Forgets every file the user chose. */
+  /** Forgets every file the user chose: the page stopped, and no host will ask for them. */
   clear() {
     this.files.clear()
+  }
+
+  /** Forgets the files that form data which will not go names (an event refused, or fields dropped). */
+  forgetIn(formMap: Record<string, unknown>) {
+    for (const form of Object.values(formMap)) {
+      if (!form || typeof form !== 'object') continue
+      for (const value of Object.values(form as Record<string, unknown>)) {
+        if (!Array.isArray(value)) continue
+        for (const file of value as Partial<ChosenFile>[]) {
+          if (file && typeof file.id === 'string' && typeof file.size === 'number') this.files.delete(file.id)
+        }
+      }
+    }
   }
 
   private async answerOne(request: FileRequest, send: (frame: ArrayBuffer) => boolean): Promise<boolean> {

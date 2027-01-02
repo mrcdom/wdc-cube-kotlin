@@ -1,7 +1,8 @@
 package br.com.wdc.store.backend
 
+import br.com.wdc.framework.domain.config.WorkDir
 import br.com.wdc.store.backend.supports.SqlDataSourceSupport
-import br.com.wdc.store.backend.supports.WorkDirectory
+import br.com.wdc.store.domain.StoreConfig
 import org.h2.tools.Server
 import java.nio.file.Path
 
@@ -59,5 +60,5 @@ object H2ServerMain {
     }
 
     /** The `data/` folder of the given work directory (`--workdir=…` or `STORE_WORKDIR`). */
-    private fun resolveDataDir(args: Array<String>): Path = WorkDirectory.resolve(args).resolve("data")
+    private fun resolveDataDir(args: Array<String>): Path = WorkDir.at(StoreConfig.resolveWorkDir(args, System.getenv())).dataDir
 }

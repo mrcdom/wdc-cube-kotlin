@@ -3,15 +3,21 @@ package br.com.wdc.store.i18n
 
 /** The languages of the catalogs. [Default] is en-US. */
 enum class Language(val tag: String) {
-    EnUs("en-US"),
-    PtBr("pt-BR"),
+    EN_US("en-US"),
+    PT_BR("pt-BR"),
     ;
 
     companion object {
-        val Default: Language = EnUs
+        val Default: Language = EN_US
 
-        /** The language of a platform's tag (`pt-BR`, `pt_BR`, `pt`): the same tag, else the same language, else [Default]. */
-        fun of(tag: String?): Language {
+        /** The language of the catalog's own tag (`pt-BR`); `null` for any other. */
+        fun of(tag: String?): Language? = entries.firstOrNull { it.tag == tag }
+
+        /**
+         * The catalog's language for a platform's tag (`pt-BR`, `pt_BR`, `pt`): the same tag,
+         * else the same language, else [Default].
+         */
+        fun match(tag: String?): Language {
             val wanted = tag?.replace('_', '-')?.lowercase() ?: return Default
             return entries.firstOrNull { it.tag.lowercase() == wanted }
                 ?: entries.firstOrNull { it.tag.substringBefore('-').lowercase() == wanted.substringBefore('-') }
@@ -119,6 +125,11 @@ object MessageKeys {
     const val HomeSignOut = "home.signOut"
     const val HomeSignOutQuestion = "home.signOutQuestion"
     const val HomeWelcome = "home.welcome"
+    const val LandingIntro = "landing.intro"
+    const val LandingListError = "landing.listError"
+    const val LandingNoContexts = "landing.noContexts"
+    const val LandingNoDescription = "landing.noDescription"
+    const val LandingTitle = "landing.title"
     const val LoginDemoAccess = "login.demoAccess"
     const val LoginFeatureFastDelivery = "login.featureFastDelivery"
     const val LoginFeatureReturns = "login.featureReturns"
@@ -137,6 +148,7 @@ object MessageKeys {
     const val ProductChangePrice = "product.changePrice"
     const val ProductChangePriceQuestion = "product.changePriceQuestion"
     const val ProductImageChanged = "product.imageChanged"
+    const val ProductImageChecking = "product.imageChecking"
     const val ProductImageReading = "product.imageReading"
     const val ProductImageSaving = "product.imageSaving"
     const val ProductLoading = "product.loading"
@@ -449,6 +461,21 @@ fun Messages.homeSignOutQuestion(): String = text(MessageKeys.HomeSignOutQuestio
 /** Welcome, */
 fun Messages.homeWelcome(): String = text(MessageKeys.HomeWelcome)
 
+/** This page showcases rendering technologies that target the browser. These are experiments and proofs of concept exploring different approaches to the remote presentation layer of the Cube MVP framework. */
+fun Messages.landingIntro(): String = text(MessageKeys.LandingIntro)
+
+/** Error listing frontend contexts. */
+fun Messages.landingListError(): String = text(MessageKeys.LandingListError)
+
+/** No frontend context available. */
+fun Messages.landingNoContexts(): String = text(MessageKeys.LandingNoContexts)
+
+/** No description available. */
+fun Messages.landingNoDescription(): String = text(MessageKeys.LandingNoDescription)
+
+/** WeDoCode — Experimental Frontends */
+fun Messages.landingTitle(): String = text(MessageKeys.LandingTitle)
+
 /** Demo access: */
 fun Messages.loginDemoAccess(): String = text(MessageKeys.LoginDemoAccess)
 
@@ -502,6 +529,9 @@ fun Messages.productChangePriceQuestion(product: Any?, from: Any?, to: Any?): St
 
 /** The image of {product} was replaced. */
 fun Messages.productImageChanged(product: Any?): String = text(MessageKeys.ProductImageChanged, "product" to product)
+
+/** Checking the image... */
+fun Messages.productImageChecking(): String = text(MessageKeys.ProductImageChecking)
 
 /** Reading the image... */
 fun Messages.productImageReading(): String = text(MessageKeys.ProductImageReading)
@@ -560,295 +590,352 @@ fun Messages.receiptTitle(): String = text(MessageKeys.ReceiptTitle)
 /** TOTAL: */
 fun Messages.receiptTotal(): String = text(MessageKeys.ReceiptTotal)
 
-internal fun catalogOf(language: Language): Map<String, String> = when (language) {
-    Language.EnUs -> EnUsCatalog
-    Language.PtBr -> PtBrCatalog
+/**
+ * The texts of this catalog: each language's in blocks of at most 256 keys, in key order, each loaded the
+ * first time a key of it is asked.
+ */
+internal object CatalogTexts {
+
+    /** The first word of the keys of this catalog: a module's namespace is none of them. */
+    val NAMESPACES: Set<String> = setOf("alert", "apiError", "app", "cart", "connection", "dialog", "error", "format", "home", "landing", "login", "product", "quantity", "receipt")
+
+    /** The text of [key] in [language] in this catalog; `null` when it has none. */
+    fun text(language: Language, key: String): String? = when (language) {
+        Language.EN_US -> EnUs.text(key)
+        Language.PT_BR -> PtBr.text(key)
+    }
+
+    /** The first key of each block: a key is in the last block whose first key is not after it. */
+    private val FIRST_KEYS: Array<String> = arrayOf("alert.ok")
+
+    /** The block [key] would be in, by the first keys. */
+    private fun blockOf(key: String): Int {
+        var low = 0
+        var high = FIRST_KEYS.size - 1
+        while (low < high) {
+            val middle = (low + high + 1) / 2
+            if (FIRST_KEYS[middle] <= key) low = middle else high = middle - 1
+        }
+        return low
+    }
+
+    /** The texts of en-US. */
+    private object EnUs {
+        fun text(key: String): String? = when (blockOf(key)) {
+            0 -> EnUs0.TEXTS[key]
+            else -> null
+        }
+
+        private object EnUs0 {
+            val TEXTS: Map<String, String> = mapOf(
+                "alert.ok" to "OK",
+                "alert.title" to "Warning!",
+                "apiError.api.forbidden" to "You may not do this.",
+                "apiError.api.inProgress" to "This request is still being carried out. Try again in a moment.",
+                "apiError.api.internal" to "Something went wrong on the server.",
+                "apiError.api.invalidInput" to "The request has an invalid value.",
+                "apiError.api.methodNotAllowed" to "The server does not take this request this way.",
+                "apiError.api.notFound" to "The server does not know this request.",
+                "apiError.api.sessionExpired" to "Your session ended. Sign in again to continue.",
+                "apiError.api.tooManyRequests" to "Too many requests. Wait a moment and try again.",
+                "apiError.api.unavailable" to "The service is unavailable now. Try again in a moment.",
+                "apiError.product.invalidImage" to "The image must be a PNG or a JPEG of at most 2 MB.",
+                "apiError.product.invalidPrice" to "The price must be more than zero, at most one million dollars, in whole cents.",
+                "apiError.product.notFound" to "This product does not exist.",
+                "apiError.purchase.invalidItem" to "A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1.",
+                "apiError.purchase.notFound" to "This purchase was not found.",
+                "apiError.purchase.productNotFound" to "A product of the purchase does not exist.",
+                "apiError.session.invalidCredentials" to "The user name or the password is wrong.",
+                "app.byWedocode" to "By WeDoCode",
+                "app.name" to "WDC Store",
+                "app.store" to "Store",
+                "app.tagline" to "Your trusted online store.",
+                "cart.checkout" to "Checkout",
+                "cart.continueShopping" to "Continue shopping",
+                "cart.empty" to "Your cart is empty",
+                "cart.emptyHint" to "Add products to get started",
+                "cart.itemPriceTimesQuantity" to "{price} × {quantity,number}",
+                "cart.quantity" to "Qty:",
+                "cart.remove" to "Remove",
+                "cart.removeQuestion" to "Remove {product} from the cart?",
+                "cart.subtitle" to "Your selected products",
+                "cart.title" to "Cart",
+                "cart.total" to "Total:",
+                "cart.viewProducts" to "View products",
+                "connection.insecurePage" to "This page needs a secure connection (HTTPS) to work.",
+                "connection.notConnected" to "Not connected.",
+                "connection.outdatedApp" to "This app is out of date. Please update it to connect to the server.",
+                "connection.outdatedPage" to "This page is out of date. Reload it to continue.",
+                "connection.reconnectingInMinutes" to "Reconnecting in {minutes,number}m {seconds,number}s...",
+                "connection.reconnectingInSeconds" to "Reconnecting in {seconds,number}s...",
+                "connection.reconnectingNow" to "Reconnecting now...",
+                "connection.replacedApp" to "This session was opened somewhere else. Restart the app to continue here.",
+                "connection.replacedPage" to "This page was opened in another tab or window. Reload it to continue here.",
+                "connection.retryNow" to "Retry now",
+                "connection.uriNotReachable" to "The URI {uri} is not reachable",
+                "dialog.alertTitleError" to "Something went wrong",
+                "dialog.alertTitleInfo" to "Information",
+                "dialog.alertTitleSuccess" to "Done",
+                "dialog.alertTitleWarning" to "Attention",
+                "dialog.close" to "OK",
+                "dialog.confirmTitle" to "Please confirm",
+                "dialog.no" to "No",
+                "dialog.yes" to "Yes",
+                "error.accessDenied" to "Access denied: {reason}",
+                "error.cart.emptyPurchase" to "The cart must have at least one item to complete a purchase.",
+                "error.cart.pricesChanged" to "The prices have changed. Check the new total and buy again to confirm.",
+                "error.cart.productNotFound" to "Product not found in the database.",
+                "error.cart.quantityAboveMaximum" to "A cart holds at most {max,number} of each product: the quantity was kept at that.",
+                "error.cart.quantityAtLeastOne" to "The quantity of items in the cart must be at least 1 (one).",
+                "error.cart.quantityBelowOne" to "Some products have a quantity of less than one item. Unable to purchase.",
+                "error.cart.quantityMalformed" to "The quantity value is malformed.",
+                "error.cart.unavailable" to "Cart unavailable. Please wait a moment and try again.",
+                "error.connection" to "Could not reach the server. Check your connection.",
+                "error.databaseOffline" to "The database is offline. Please wait a moment and try again.",
+                "error.home.productNotFound" to "Product code not found.",
+                "error.home.productRequired" to "Product code is a required argument.",
+                "error.home.receiptNotFound" to "Receipt code not found.",
+                "error.home.receiptRequired" to "Receipt code is a required argument.",
+                "error.notANumber" to "The given value is not a number!",
+                "error.product.imageInvalid" to "Choose a PNG or a JPEG image of at most 2 MB.",
+                "error.product.priceMalformed" to "Enter the price as a number, such as 19.99.",
+                "error.signin.sessionEnded" to "Your session ended. Sign in again to continue.",
+                "error.signin.tooMany" to "Too many failed sign-ins. Try again later.",
+                "error.signin.tooManySeconds" to "Too many failed sign-ins. Try again in {seconds,number} s.",
+                "error.signin.unrecognized" to "Username or password not recognized!",
+                "error.unexpected" to "An unexpected error occurred",
+                "error.unexpectedWithCause" to "An unexpected error occurred: {cause}",
+                "format.date" to "MM/dd/yyyy",
+                "format.dateTime" to "MM/dd/yyyy h:mm a",
+                "format.dateUnavailable" to "Date unavailable",
+                "format.decimalSeparator" to ".",
+                "format.groupSeparator" to ",",
+                "home.cart" to "Cart",
+                "home.greeting" to "Hello, {name}",
+                "home.history" to "History",
+                "home.historyHint" to "Tap for details",
+                "home.itemCountOne" to "{count,number} item",
+                "home.itemCountOther" to "{count,number} items",
+                "home.loadingProducts" to "Loading products...",
+                "home.missingContent" to "Missing content for the home page",
+                "home.noProducts" to "No products available",
+                "home.noPurchases" to "No purchases yet",
+                "home.pageOf" to "{page,number} / {pages,number}",
+                "home.products" to "Products",
+                "home.signOut" to "Sign out",
+                "home.signOutQuestion" to "Sign out? Your cart will be emptied.",
+                "home.welcome" to "Welcome,",
+                "landing.intro" to "This page showcases rendering technologies that target the browser. These are experiments and proofs of concept exploring different approaches to the remote presentation layer of the Cube MVP framework.",
+                "landing.listError" to "Error listing frontend contexts.",
+                "landing.noContexts" to "No frontend context available.",
+                "landing.noDescription" to "No description available.",
+                "landing.title" to "WeDoCode — Experimental Frontends",
+                "login.demoAccess" to "Demo access:",
+                "login.featureFastDelivery" to "Fast delivery",
+                "login.featureReturns" to "Hassle-free returns",
+                "login.featureSecureCheckout" to "Secure checkout",
+                "login.password" to "Password",
+                "login.passwordPlaceholder" to "Enter your password",
+                "login.signIn" to "Sign in",
+                "login.signingIn" to "Signing in...",
+                "login.subtitle" to "Sign in with your credentials to continue",
+                "login.username" to "Username",
+                "login.usernamePlaceholder" to "Enter your username",
+                "login.welcome" to "Welcome",
+                "product.addToCart" to "Add to Cart",
+                "product.back" to "Back",
+                "product.changeImage" to "Replace image",
+                "product.changePrice" to "Change price",
+                "product.changePriceQuestion" to "Change the price of {product} from {from} to {to}?",
+                "product.imageChanged" to "The image of {product} was replaced.",
+                "product.imageChecking" to "Checking the image...",
+                "product.imageReading" to "Reading the image...",
+                "product.imageSaving" to "Saving the image...",
+                "product.loading" to "Loading product...",
+                "product.newPrice" to "New price",
+                "product.noDescription" to "No description.",
+                "product.priceChanged" to "The price of {product} is now {price}.",
+                "quantity.decrease" to "Decrease",
+                "quantity.increase" to "Increase",
+                "receipt.backToProducts" to "Back to products",
+                "receipt.completed" to "Purchase completed successfully!",
+                "receipt.date" to "Date:",
+                "receipt.download" to "Download receipt",
+                "receipt.fileTitle" to "Receipt of purchase {id,number}",
+                "receipt.item" to "ITEM",
+                "receipt.price" to "PRICE",
+                "receipt.quantity" to "QTY",
+                "receipt.quantityTimes" to "{quantity,number}x",
+                "receipt.title" to "Purchase Receipt",
+                "receipt.total" to "TOTAL:",
+            )
+        }
+    }
+
+    /** The texts of pt-BR. */
+    private object PtBr {
+        fun text(key: String): String? = when (blockOf(key)) {
+            0 -> PtBr0.TEXTS[key]
+            else -> null
+        }
+
+        private object PtBr0 {
+            val TEXTS: Map<String, String> = mapOf(
+                "alert.ok" to "OK",
+                "alert.title" to "Atenção!",
+                "apiError.api.forbidden" to "Você não tem permissão para isso.",
+                "apiError.api.inProgress" to "Esta requisição ainda está sendo executada. Tente de novo em um instante.",
+                "apiError.api.internal" to "Algo deu errado no servidor.",
+                "apiError.api.invalidInput" to "A requisição tem um valor inválido.",
+                "apiError.api.methodNotAllowed" to "O servidor não atende esta requisição desta forma.",
+                "apiError.api.notFound" to "O servidor não conhece esta requisição.",
+                "apiError.api.sessionExpired" to "Sua sessão terminou. Entre de novo para continuar.",
+                "apiError.api.tooManyRequests" to "Muitas requisições. Aguarde um instante e tente de novo.",
+                "apiError.api.unavailable" to "O serviço está indisponível agora. Tente de novo em instantes.",
+                "apiError.product.invalidImage" to "A imagem deve ser um PNG ou um JPEG de até 2 MB.",
+                "apiError.product.invalidPrice" to "O preço deve ser maior que zero, no máximo um milhão de dólares, em centavos inteiros.",
+                "apiError.product.notFound" to "Este produto não existe.",
+                "apiError.purchase.invalidItem" to "Uma compra tem de 1 a 1000 linhas, cada uma com um produto e quantidade de pelo menos 1.",
+                "apiError.purchase.notFound" to "Esta compra não foi encontrada.",
+                "apiError.purchase.productNotFound" to "Um produto da compra não existe.",
+                "apiError.session.invalidCredentials" to "O usuário ou a senha está errado.",
+                "app.byWedocode" to "Por WeDoCode",
+                "app.name" to "WDC Store",
+                "app.store" to "Loja",
+                "app.tagline" to "Sua loja online de confiança.",
+                "cart.checkout" to "Finalizar compra",
+                "cart.continueShopping" to "Continuar comprando",
+                "cart.empty" to "Seu carrinho está vazio",
+                "cart.emptyHint" to "Adicione produtos para começar",
+                "cart.itemPriceTimesQuantity" to "{price} × {quantity,number}",
+                "cart.quantity" to "Qtd.:",
+                "cart.remove" to "Remover",
+                "cart.removeQuestion" to "Remover {product} do carrinho?",
+                "cart.subtitle" to "Os produtos que você escolheu",
+                "cart.title" to "Carrinho",
+                "cart.total" to "Total:",
+                "cart.viewProducts" to "Ver produtos",
+                "connection.insecurePage" to "Esta página precisa de uma conexão segura (HTTPS) para funcionar.",
+                "connection.notConnected" to "Sem conexão.",
+                "connection.outdatedApp" to "Este aplicativo está desatualizado. Atualize-o para se conectar ao servidor.",
+                "connection.outdatedPage" to "Esta página está desatualizada. Recarregue-a para continuar.",
+                "connection.reconnectingInMinutes" to "Reconectando em {minutes,number}min {seconds,number}s...",
+                "connection.reconnectingInSeconds" to "Reconectando em {seconds,number}s...",
+                "connection.reconnectingNow" to "Reconectando agora...",
+                "connection.replacedApp" to "Esta sessão foi aberta em outro lugar. Reinicie o aplicativo para continuar aqui.",
+                "connection.replacedPage" to "Esta página foi aberta em outra aba ou janela. Recarregue-a para continuar aqui.",
+                "connection.retryNow" to "Tentar agora",
+                "connection.uriNotReachable" to "O endereço {uri} não está acessível",
+                "dialog.alertTitleError" to "Algo deu errado",
+                "dialog.alertTitleInfo" to "Informação",
+                "dialog.alertTitleSuccess" to "Pronto",
+                "dialog.alertTitleWarning" to "Atenção",
+                "dialog.close" to "OK",
+                "dialog.confirmTitle" to "Confirme",
+                "dialog.no" to "Não",
+                "dialog.yes" to "Sim",
+                "error.accessDenied" to "Acesso negado: {reason}",
+                "error.cart.emptyPurchase" to "O carrinho precisa ter pelo menos um item para concluir a compra.",
+                "error.cart.pricesChanged" to "Os preços mudaram. Confira o novo total e compre de novo para confirmar.",
+                "error.cart.productNotFound" to "Produto não encontrado no banco de dados.",
+                "error.cart.quantityAboveMaximum" to "Um carrinho leva no máximo {max,number} de cada produto: a quantidade ficou nesse valor.",
+                "error.cart.quantityAtLeastOne" to "A quantidade de itens no carrinho deve ser de pelo menos 1 (um).",
+                "error.cart.quantityBelowOne" to "Alguns produtos têm quantidade menor que um item. Não é possível comprar.",
+                "error.cart.quantityMalformed" to "O valor da quantidade está mal formado.",
+                "error.cart.unavailable" to "Carrinho indisponível. Aguarde um momento e tente de novo.",
+                "error.connection" to "Não foi possível falar com o servidor. Verifique sua conexão.",
+                "error.databaseOffline" to "O banco de dados está fora do ar. Aguarde um momento e tente de novo.",
+                "error.home.productNotFound" to "Código de produto não encontrado.",
+                "error.home.productRequired" to "O código do produto é obrigatório.",
+                "error.home.receiptNotFound" to "Código de recibo não encontrado.",
+                "error.home.receiptRequired" to "O código do recibo é obrigatório.",
+                "error.notANumber" to "O valor informado não é um número!",
+                "error.product.imageInvalid" to "Escolha uma imagem PNG ou JPEG de até 2 MB.",
+                "error.product.priceMalformed" to "Informe o preço como número, por exemplo 19.99.",
+                "error.signin.sessionEnded" to "Sua sessão terminou. Entre de novo para continuar.",
+                "error.signin.tooMany" to "Muitas tentativas de entrada sem sucesso. Tente mais tarde.",
+                "error.signin.tooManySeconds" to "Muitas tentativas de entrada sem sucesso. Tente de novo em {seconds,number} s.",
+                "error.signin.unrecognized" to "Usuário ou senha não reconhecidos!",
+                "error.unexpected" to "Ocorreu um erro inesperado",
+                "error.unexpectedWithCause" to "Ocorreu um erro inesperado: {cause}",
+                "format.date" to "dd/MM/yyyy",
+                "format.dateTime" to "dd/MM/yyyy HH:mm",
+                "format.dateUnavailable" to "Data indisponível",
+                "format.decimalSeparator" to ",",
+                "format.groupSeparator" to ".",
+                "home.cart" to "Carrinho",
+                "home.greeting" to "Olá, {name}",
+                "home.history" to "Histórico",
+                "home.historyHint" to "Toque para ver os detalhes",
+                "home.itemCountOne" to "{count,number} item",
+                "home.itemCountOther" to "{count,number} itens",
+                "home.loadingProducts" to "Carregando produtos...",
+                "home.missingContent" to "Falta o conteúdo da página inicial",
+                "home.noProducts" to "Nenhum produto disponível",
+                "home.noPurchases" to "Nenhuma compra ainda",
+                "home.pageOf" to "{page,number} / {pages,number}",
+                "home.products" to "Produtos",
+                "home.signOut" to "Sair",
+                "home.signOutQuestion" to "Sair? Seu carrinho será esvaziado.",
+                "home.welcome" to "Olá,",
+                "landing.intro" to "Esta página apresenta tecnologias de renderização voltadas ao navegador. São experimentos e provas de conceito que exploram abordagens diferentes para a camada de apresentação remota do framework Cube MVP.",
+                "landing.listError" to "Erro ao listar os contextos de frontend.",
+                "landing.noContexts" to "Nenhum contexto de frontend disponível.",
+                "landing.noDescription" to "Sem descrição.",
+                "landing.title" to "WeDoCode — Frontends experimentais",
+                "login.demoAccess" to "Acesso de demonstração:",
+                "login.featureFastDelivery" to "Entrega rápida",
+                "login.featureReturns" to "Devolução sem complicação",
+                "login.featureSecureCheckout" to "Pagamento seguro",
+                "login.password" to "Senha",
+                "login.passwordPlaceholder" to "Digite sua senha",
+                "login.signIn" to "Entrar",
+                "login.signingIn" to "Entrando...",
+                "login.subtitle" to "Entre com suas credenciais para continuar",
+                "login.username" to "Usuário",
+                "login.usernamePlaceholder" to "Digite seu usuário",
+                "login.welcome" to "Boas-vindas",
+                "product.addToCart" to "Adicionar ao carrinho",
+                "product.back" to "Voltar",
+                "product.changeImage" to "Trocar imagem",
+                "product.changePrice" to "Alterar preço",
+                "product.changePriceQuestion" to "Mudar o preço de {product} de {from} para {to}?",
+                "product.imageChanged" to "A imagem de {product} foi trocada.",
+                "product.imageChecking" to "Conferindo a imagem...",
+                "product.imageReading" to "Lendo a imagem...",
+                "product.imageSaving" to "Salvando a imagem...",
+                "product.loading" to "Carregando produto...",
+                "product.newPrice" to "Novo preço",
+                "product.noDescription" to "Sem descrição.",
+                "product.priceChanged" to "O preço de {product} agora é {price}.",
+                "quantity.decrease" to "Diminuir",
+                "quantity.increase" to "Aumentar",
+                "receipt.backToProducts" to "Voltar aos produtos",
+                "receipt.completed" to "Compra concluída com sucesso!",
+                "receipt.date" to "Data:",
+                "receipt.download" to "Baixar recibo",
+                "receipt.fileTitle" to "Recibo da compra {id,number}",
+                "receipt.item" to "ITEM",
+                "receipt.price" to "PREÇO",
+                "receipt.quantity" to "QTD.",
+                "receipt.quantityTimes" to "{quantity,number}x",
+                "receipt.title" to "Recibo da compra",
+                "receipt.total" to "TOTAL:",
+            )
+        }
+    }
 }
 
 /** The CLDR plural category of a plain decimal in [language]: [i] its integer digits, [v] its fraction digits, [n] its absolute value. */
 @Suppress("UNUSED_PARAMETER")
 internal fun pluralCategoryOf(language: Language, i: Long, v: Int, n: Double): String = when (language) {
-    Language.EnUs -> when {
+    Language.EN_US -> when {
         i == 1L && v == 0 -> "one"
         else -> "other"
     }
-    Language.PtBr -> when {
+    Language.PT_BR -> when {
         i == 0L || i == 1L -> "one"
         i != 0L && i % 1000000L == 0L && v == 0 -> "many"
         else -> "other"
     }
 }
-
-private val EnUsCatalog: Map<String, String> = mapOf(
-    "alert.ok" to "OK",
-    "alert.title" to "Warning!",
-    "apiError.api.forbidden" to "You may not do this.",
-    "apiError.api.inProgress" to "This request is still being carried out. Try again in a moment.",
-    "apiError.api.internal" to "Something went wrong on the server.",
-    "apiError.api.invalidInput" to "The request has an invalid value.",
-    "apiError.api.methodNotAllowed" to "The server does not take this request this way.",
-    "apiError.api.notFound" to "The server does not know this request.",
-    "apiError.api.sessionExpired" to "Your session ended. Sign in again to continue.",
-    "apiError.api.tooManyRequests" to "Too many requests. Wait a moment and try again.",
-    "apiError.api.unavailable" to "The service is unavailable now. Try again in a moment.",
-    "apiError.product.invalidImage" to "The image must be a PNG or a JPEG of at most 2 MB.",
-    "apiError.product.invalidPrice" to "The price must be more than zero, at most one million dollars, in whole cents.",
-    "apiError.product.notFound" to "This product does not exist.",
-    "apiError.purchase.invalidItem" to "A purchase has 1 to 1000 lines, each with a product and a quantity of at least 1.",
-    "apiError.purchase.notFound" to "This purchase was not found.",
-    "apiError.purchase.productNotFound" to "A product of the purchase does not exist.",
-    "apiError.session.invalidCredentials" to "The user name or the password is wrong.",
-    "app.byWedocode" to "By WeDoCode",
-    "app.name" to "WDC Store",
-    "app.store" to "Store",
-    "app.tagline" to "Your trusted online store.",
-    "cart.checkout" to "Checkout",
-    "cart.continueShopping" to "Continue shopping",
-    "cart.empty" to "Your cart is empty",
-    "cart.emptyHint" to "Add products to get started",
-    "cart.itemPriceTimesQuantity" to "{price} × {quantity,number}",
-    "cart.quantity" to "Qty:",
-    "cart.remove" to "Remove",
-    "cart.removeQuestion" to "Remove {product} from the cart?",
-    "cart.subtitle" to "Your selected products",
-    "cart.title" to "Cart",
-    "cart.total" to "Total:",
-    "cart.viewProducts" to "View products",
-    "connection.insecurePage" to "This page needs a secure connection (HTTPS) to work.",
-    "connection.notConnected" to "Not connected.",
-    "connection.outdatedApp" to "This app is out of date. Please update it to connect to the server.",
-    "connection.outdatedPage" to "This page is out of date. Reload it to continue.",
-    "connection.reconnectingInMinutes" to "Reconnecting in {minutes,number}m {seconds,number}s...",
-    "connection.reconnectingInSeconds" to "Reconnecting in {seconds,number}s...",
-    "connection.reconnectingNow" to "Reconnecting now...",
-    "connection.replacedApp" to "This session was opened somewhere else. Restart the app to continue here.",
-    "connection.replacedPage" to "This page was opened in another tab or window. Reload it to continue here.",
-    "connection.retryNow" to "Retry now",
-    "connection.uriNotReachable" to "The URI {uri} is not reachable",
-    "dialog.alertTitleError" to "Something went wrong",
-    "dialog.alertTitleInfo" to "Information",
-    "dialog.alertTitleSuccess" to "Done",
-    "dialog.alertTitleWarning" to "Attention",
-    "dialog.close" to "OK",
-    "dialog.confirmTitle" to "Please confirm",
-    "dialog.no" to "No",
-    "dialog.yes" to "Yes",
-    "error.accessDenied" to "Access denied: {reason}",
-    "error.cart.emptyPurchase" to "The cart must have at least one item to complete a purchase.",
-    "error.cart.pricesChanged" to "The prices have changed. Check the new total and buy again to confirm.",
-    "error.cart.productNotFound" to "Product not found in the database.",
-    "error.cart.quantityAboveMaximum" to "A cart holds at most {max,number} of each product: the quantity was kept at that.",
-    "error.cart.quantityAtLeastOne" to "The quantity of items in the cart must be at least 1 (one).",
-    "error.cart.quantityBelowOne" to "Some products have a quantity of less than one item. Unable to purchase.",
-    "error.cart.quantityMalformed" to "The quantity value is malformed.",
-    "error.cart.unavailable" to "Cart unavailable. Please wait a moment and try again.",
-    "error.connection" to "Could not reach the server. Check your connection.",
-    "error.databaseOffline" to "The database is offline. Please wait a moment and try again.",
-    "error.home.productNotFound" to "Product code not found.",
-    "error.home.productRequired" to "Product code is a required argument.",
-    "error.home.receiptNotFound" to "Receipt code not found.",
-    "error.home.receiptRequired" to "Receipt code is a required argument.",
-    "error.notANumber" to "The given value is not a number!",
-    "error.product.imageInvalid" to "Choose a PNG or a JPEG image of at most 2 MB.",
-    "error.product.priceMalformed" to "Enter the price as a number, such as 19.99.",
-    "error.signin.sessionEnded" to "Your session ended. Sign in again to continue.",
-    "error.signin.tooMany" to "Too many failed sign-ins. Try again later.",
-    "error.signin.tooManySeconds" to "Too many failed sign-ins. Try again in {seconds,number} s.",
-    "error.signin.unrecognized" to "Username or password not recognized!",
-    "error.unexpected" to "An unexpected error occurred",
-    "error.unexpectedWithCause" to "An unexpected error occurred: {cause}",
-    "format.date" to "MM/dd/yyyy",
-    "format.dateTime" to "MM/dd/yyyy h:mm a",
-    "format.dateUnavailable" to "Date unavailable",
-    "format.decimalSeparator" to ".",
-    "format.groupSeparator" to ",",
-    "home.cart" to "Cart",
-    "home.greeting" to "Hello, {name}",
-    "home.history" to "History",
-    "home.historyHint" to "Tap for details",
-    "home.itemCountOne" to "{count,number} item",
-    "home.itemCountOther" to "{count,number} items",
-    "home.loadingProducts" to "Loading products...",
-    "home.missingContent" to "Missing content for the home page",
-    "home.noProducts" to "No products available",
-    "home.noPurchases" to "No purchases yet",
-    "home.pageOf" to "{page,number} / {pages,number}",
-    "home.products" to "Products",
-    "home.signOut" to "Sign out",
-    "home.signOutQuestion" to "Sign out? Your cart will be emptied.",
-    "home.welcome" to "Welcome,",
-    "login.demoAccess" to "Demo access:",
-    "login.featureFastDelivery" to "Fast delivery",
-    "login.featureReturns" to "Hassle-free returns",
-    "login.featureSecureCheckout" to "Secure checkout",
-    "login.password" to "Password",
-    "login.passwordPlaceholder" to "Enter your password",
-    "login.signIn" to "Sign in",
-    "login.signingIn" to "Signing in...",
-    "login.subtitle" to "Sign in with your credentials to continue",
-    "login.username" to "Username",
-    "login.usernamePlaceholder" to "Enter your username",
-    "login.welcome" to "Welcome",
-    "product.addToCart" to "Add to Cart",
-    "product.back" to "Back",
-    "product.changeImage" to "Replace image",
-    "product.changePrice" to "Change price",
-    "product.changePriceQuestion" to "Change the price of {product} from {from} to {to}?",
-    "product.imageChanged" to "The image of {product} was replaced.",
-    "product.imageReading" to "Reading the image...",
-    "product.imageSaving" to "Saving the image...",
-    "product.loading" to "Loading product...",
-    "product.newPrice" to "New price",
-    "product.noDescription" to "No description.",
-    "product.priceChanged" to "The price of {product} is now {price}.",
-    "quantity.decrease" to "Decrease",
-    "quantity.increase" to "Increase",
-    "receipt.backToProducts" to "Back to products",
-    "receipt.completed" to "Purchase completed successfully!",
-    "receipt.date" to "Date:",
-    "receipt.download" to "Download receipt",
-    "receipt.fileTitle" to "Receipt of purchase {id,number}",
-    "receipt.item" to "ITEM",
-    "receipt.price" to "PRICE",
-    "receipt.quantity" to "QTY",
-    "receipt.quantityTimes" to "{quantity,number}x",
-    "receipt.title" to "Purchase Receipt",
-    "receipt.total" to "TOTAL:",
-)
-
-private val PtBrCatalog: Map<String, String> = mapOf(
-    "alert.ok" to "OK",
-    "alert.title" to "Atenção!",
-    "apiError.api.forbidden" to "Você não tem permissão para isso.",
-    "apiError.api.inProgress" to "Esta requisição ainda está sendo executada. Tente de novo em um instante.",
-    "apiError.api.internal" to "Algo deu errado no servidor.",
-    "apiError.api.invalidInput" to "A requisição tem um valor inválido.",
-    "apiError.api.methodNotAllowed" to "O servidor não atende esta requisição desta forma.",
-    "apiError.api.notFound" to "O servidor não conhece esta requisição.",
-    "apiError.api.sessionExpired" to "Sua sessão terminou. Entre de novo para continuar.",
-    "apiError.api.tooManyRequests" to "Muitas requisições. Aguarde um instante e tente de novo.",
-    "apiError.api.unavailable" to "O serviço está indisponível agora. Tente de novo em instantes.",
-    "apiError.product.invalidImage" to "A imagem deve ser um PNG ou um JPEG de até 2 MB.",
-    "apiError.product.invalidPrice" to "O preço deve ser maior que zero, no máximo um milhão de dólares, em centavos inteiros.",
-    "apiError.product.notFound" to "Este produto não existe.",
-    "apiError.purchase.invalidItem" to "Uma compra tem de 1 a 1000 linhas, cada uma com um produto e quantidade de pelo menos 1.",
-    "apiError.purchase.notFound" to "Esta compra não foi encontrada.",
-    "apiError.purchase.productNotFound" to "Um produto da compra não existe.",
-    "apiError.session.invalidCredentials" to "O usuário ou a senha está errado.",
-    "app.byWedocode" to "Por WeDoCode",
-    "app.name" to "WDC Store",
-    "app.store" to "Loja",
-    "app.tagline" to "Sua loja online de confiança.",
-    "cart.checkout" to "Finalizar compra",
-    "cart.continueShopping" to "Continuar comprando",
-    "cart.empty" to "Seu carrinho está vazio",
-    "cart.emptyHint" to "Adicione produtos para começar",
-    "cart.itemPriceTimesQuantity" to "{price} × {quantity,number}",
-    "cart.quantity" to "Qtd.:",
-    "cart.remove" to "Remover",
-    "cart.removeQuestion" to "Remover {product} do carrinho?",
-    "cart.subtitle" to "Os produtos que você escolheu",
-    "cart.title" to "Carrinho",
-    "cart.total" to "Total:",
-    "cart.viewProducts" to "Ver produtos",
-    "connection.insecurePage" to "Esta página precisa de uma conexão segura (HTTPS) para funcionar.",
-    "connection.notConnected" to "Sem conexão.",
-    "connection.outdatedApp" to "Este aplicativo está desatualizado. Atualize-o para se conectar ao servidor.",
-    "connection.outdatedPage" to "Esta página está desatualizada. Recarregue-a para continuar.",
-    "connection.reconnectingInMinutes" to "Reconectando em {minutes,number}min {seconds,number}s...",
-    "connection.reconnectingInSeconds" to "Reconectando em {seconds,number}s...",
-    "connection.reconnectingNow" to "Reconectando agora...",
-    "connection.replacedApp" to "Esta sessão foi aberta em outro lugar. Reinicie o aplicativo para continuar aqui.",
-    "connection.replacedPage" to "Esta página foi aberta em outra aba ou janela. Recarregue-a para continuar aqui.",
-    "connection.retryNow" to "Tentar agora",
-    "connection.uriNotReachable" to "O endereço {uri} não está acessível",
-    "dialog.alertTitleError" to "Algo deu errado",
-    "dialog.alertTitleInfo" to "Informação",
-    "dialog.alertTitleSuccess" to "Pronto",
-    "dialog.alertTitleWarning" to "Atenção",
-    "dialog.close" to "OK",
-    "dialog.confirmTitle" to "Confirme",
-    "dialog.no" to "Não",
-    "dialog.yes" to "Sim",
-    "error.accessDenied" to "Acesso negado: {reason}",
-    "error.cart.emptyPurchase" to "O carrinho precisa ter pelo menos um item para concluir a compra.",
-    "error.cart.pricesChanged" to "Os preços mudaram. Confira o novo total e compre de novo para confirmar.",
-    "error.cart.productNotFound" to "Produto não encontrado no banco de dados.",
-    "error.cart.quantityAboveMaximum" to "Um carrinho leva no máximo {max,number} de cada produto: a quantidade ficou nesse valor.",
-    "error.cart.quantityAtLeastOne" to "A quantidade de itens no carrinho deve ser de pelo menos 1 (um).",
-    "error.cart.quantityBelowOne" to "Alguns produtos têm quantidade menor que um item. Não é possível comprar.",
-    "error.cart.quantityMalformed" to "O valor da quantidade está mal formado.",
-    "error.cart.unavailable" to "Carrinho indisponível. Aguarde um momento e tente de novo.",
-    "error.connection" to "Não foi possível falar com o servidor. Verifique sua conexão.",
-    "error.databaseOffline" to "O banco de dados está fora do ar. Aguarde um momento e tente de novo.",
-    "error.home.productNotFound" to "Código de produto não encontrado.",
-    "error.home.productRequired" to "O código do produto é obrigatório.",
-    "error.home.receiptNotFound" to "Código de recibo não encontrado.",
-    "error.home.receiptRequired" to "O código do recibo é obrigatório.",
-    "error.notANumber" to "O valor informado não é um número!",
-    "error.product.imageInvalid" to "Escolha uma imagem PNG ou JPEG de até 2 MB.",
-    "error.product.priceMalformed" to "Informe o preço como número, por exemplo 19.99.",
-    "error.signin.sessionEnded" to "Sua sessão terminou. Entre de novo para continuar.",
-    "error.signin.tooMany" to "Muitas tentativas de entrada sem sucesso. Tente mais tarde.",
-    "error.signin.tooManySeconds" to "Muitas tentativas de entrada sem sucesso. Tente de novo em {seconds,number} s.",
-    "error.signin.unrecognized" to "Usuário ou senha não reconhecidos!",
-    "error.unexpected" to "Ocorreu um erro inesperado",
-    "error.unexpectedWithCause" to "Ocorreu um erro inesperado: {cause}",
-    "format.date" to "dd/MM/yyyy",
-    "format.dateTime" to "dd/MM/yyyy HH:mm",
-    "format.dateUnavailable" to "Data indisponível",
-    "format.decimalSeparator" to ",",
-    "format.groupSeparator" to ".",
-    "home.cart" to "Carrinho",
-    "home.greeting" to "Olá, {name}",
-    "home.history" to "Histórico",
-    "home.historyHint" to "Toque para ver os detalhes",
-    "home.itemCountOne" to "{count,number} item",
-    "home.itemCountOther" to "{count,number} itens",
-    "home.loadingProducts" to "Carregando produtos...",
-    "home.missingContent" to "Falta o conteúdo da página inicial",
-    "home.noProducts" to "Nenhum produto disponível",
-    "home.noPurchases" to "Nenhuma compra ainda",
-    "home.pageOf" to "{page,number} / {pages,number}",
-    "home.products" to "Produtos",
-    "home.signOut" to "Sair",
-    "home.signOutQuestion" to "Sair? Seu carrinho será esvaziado.",
-    "home.welcome" to "Olá,",
-    "login.demoAccess" to "Acesso de demonstração:",
-    "login.featureFastDelivery" to "Entrega rápida",
-    "login.featureReturns" to "Devolução sem complicação",
-    "login.featureSecureCheckout" to "Pagamento seguro",
-    "login.password" to "Senha",
-    "login.passwordPlaceholder" to "Digite sua senha",
-    "login.signIn" to "Entrar",
-    "login.signingIn" to "Entrando...",
-    "login.subtitle" to "Entre com suas credenciais para continuar",
-    "login.username" to "Usuário",
-    "login.usernamePlaceholder" to "Digite seu usuário",
-    "login.welcome" to "Boas-vindas",
-    "product.addToCart" to "Adicionar ao carrinho",
-    "product.back" to "Voltar",
-    "product.changeImage" to "Trocar imagem",
-    "product.changePrice" to "Alterar preço",
-    "product.changePriceQuestion" to "Mudar o preço de {product} de {from} para {to}?",
-    "product.imageChanged" to "A imagem de {product} foi trocada.",
-    "product.imageReading" to "Lendo a imagem...",
-    "product.imageSaving" to "Salvando a imagem...",
-    "product.loading" to "Carregando produto...",
-    "product.newPrice" to "Novo preço",
-    "product.noDescription" to "Sem descrição.",
-    "product.priceChanged" to "O preço de {product} agora é {price}.",
-    "quantity.decrease" to "Diminuir",
-    "quantity.increase" to "Aumentar",
-    "receipt.backToProducts" to "Voltar aos produtos",
-    "receipt.completed" to "Compra concluída com sucesso!",
-    "receipt.date" to "Data:",
-    "receipt.download" to "Baixar recibo",
-    "receipt.fileTitle" to "Recibo da compra {id,number}",
-    "receipt.item" to "ITEM",
-    "receipt.price" to "PREÇO",
-    "receipt.quantity" to "QTD.",
-    "receipt.quantityTimes" to "{quantity,number}x",
-    "receipt.title" to "Recibo da compra",
-    "receipt.total" to "TOTAL:",
-)

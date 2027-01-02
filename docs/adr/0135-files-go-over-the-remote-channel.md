@@ -1,7 +1,7 @@
 # 0135. Files go over the remote channel
 
 - **Date:** 2026-12-26
-- **Status:** Accepted
+- **Status:** Accepted. Amended by [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md): a remote application installs its support's client host (`useHost(remote.clientHost())`), which takes the reads, instead of overriding `requestClientFile`.
 
 ## Context
 

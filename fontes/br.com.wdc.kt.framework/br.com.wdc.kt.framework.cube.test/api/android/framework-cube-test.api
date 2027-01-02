@@ -1,0 +1,75 @@
+public final class br/com/wdc/framework/cube/test/TestDialogs {
+	public static final field INSTANCE Lbr/com/wdc/framework/cube/test/TestDialogs;
+	public final fun alert (Lbr/com/wdc/framework/cube/Dialogs;)Lbr/com/wdc/framework/cube/AlertScope;
+	public final fun answer (Lbr/com/wdc/framework/cube/Dialogs;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun closeAlert (Lbr/com/wdc/framework/cube/Dialogs;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun confirm (Lbr/com/wdc/framework/cube/Dialogs;)Lbr/com/wdc/framework/cube/ConfirmScope;
+}
+
+public final class br/com/wdc/framework/cube/test/TestHistory {
+	public final fun clearChanges ()V
+	public final fun getChanges ()Ljava/util/List;
+	public final fun getCurrent ()Ljava/lang/String;
+	public final fun getCurrentIndex ()I
+	public final fun getEntries ()Ljava/util/List;
+}
+
+public final class br/com/wdc/framework/cube/test/TestHistory$Change {
+	public fun <init> (Lbr/com/wdc/framework/cube/test/TestHistory$Step;Ljava/lang/String;)V
+	public final fun component1 ()Lbr/com/wdc/framework/cube/test/TestHistory$Step;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Lbr/com/wdc/framework/cube/test/TestHistory$Step;Ljava/lang/String;)Lbr/com/wdc/framework/cube/test/TestHistory$Change;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/cube/test/TestHistory$Change;Lbr/com/wdc/framework/cube/test/TestHistory$Step;Ljava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/cube/test/TestHistory$Change;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAddress ()Ljava/lang/String;
+	public final fun getStep ()Lbr/com/wdc/framework/cube/test/TestHistory$Step;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/cube/test/TestHistory$Step : java/lang/Enum {
+	public static final field BACK Lbr/com/wdc/framework/cube/test/TestHistory$Step;
+	public static final field PUSH Lbr/com/wdc/framework/cube/test/TestHistory$Step;
+	public static final field REPLACE Lbr/com/wdc/framework/cube/test/TestHistory$Step;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lbr/com/wdc/framework/cube/test/TestHistory$Step;
+	public static fun values ()[Lbr/com/wdc/framework/cube/test/TestHistory$Step;
+}
+
+public final class br/com/wdc/framework/cube/test/TestHost : br/com/wdc/framework/cube/ClientHost {
+	public static final field Companion Lbr/com/wdc/framework/cube/test/TestHost$Companion;
+	public fun <init> (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/commons/storage/ClientStorage;Lbr/com/wdc/framework/commons/storage/ClientStorage;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/cube/CubeApplication;Lbr/com/wdc/framework/commons/storage/ClientStorage;Lbr/com/wdc/framework/commons/storage/ClientStorage;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun back (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun clientAddress ()Ljava/lang/String;
+	public fun decipherClientValue (Ljava/lang/String;)Ljava/lang/String;
+	public fun deliveriesSettled ()V
+	public final fun getHeldCount ()I
+	public final fun history ()Lbr/com/wdc/framework/cube/test/TestHistory;
+	public final fun hold ()V
+	public fun persistentStore ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
+	public fun requestClientFile (Lbr/com/wdc/framework/cube/ChosenFile;JZ)Lkotlin/jvm/functions/Function1;
+	public final fun runAllHeld (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun runHeld (ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun runHeldOffTurn (ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun sessionStore ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
+	public final fun startAt (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun startOffTurn (Lkotlin/jvm/functions/Function1;)V
+	public fun turnGivenBack ()V
+	public fun turnTaken ()V
+	public fun updateHistory ()V
+	public final fun withClientAddress (Ljava/lang/String;)Lbr/com/wdc/framework/cube/test/TestHost;
+}
+
+public final class br/com/wdc/framework/cube/test/TestHost$Companion {
+	public final fun getLOCALE ()Lbr/com/wdc/framework/commons/locale/ClientLocale;
+	public final fun getNOW ()Lkotlin/time/Instant;
+}
+
+public final class br/com/wdc/framework/cube/test/TestViews {
+	public fun <init> ()V
+	public final fun register (Lkotlin/reflect/KClass;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/test/TestViews;
+	public final fun viewOf (Lbr/com/wdc/framework/cube/Scope;)Ljava/lang/Object;
+	public final fun viewOf (Lbr/com/wdc/framework/cube/Scope;Lkotlin/reflect/KClass;)Ljava/lang/Object;
+}
+

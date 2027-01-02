@@ -5,7 +5,7 @@ import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.BasePresentationTest
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
@@ -23,14 +23,13 @@ class GuardPlacesTest : BasePresentationTest() {
     }
 
     @Test
-    fun withoutAUser_aRestrictedPlace_goesToTheLogin() = runBlocking {
+    fun withoutAUser_aRestrictedPlace_goesToTheLogin() = runTest {
         CartKeys(app).flip()
         LoginViewMock.cast(rootContent())
-        Unit
     }
 
     @Test
-    fun withAUser_theLogin_goesToTheHome() = runBlocking {
+    fun withAUser_theLogin_goesToTheHome() = runTest {
         signIn()
         LoginKeys(app).flip()
         val home = RestrictedViewMock.cast(rootContent())
@@ -38,7 +37,7 @@ class GuardPlacesTest : BasePresentationTest() {
     }
 
     @Test
-    fun theGuardsAlone_goOnToTheDefaultScreenOfTheirArea() = runBlocking {
+    fun theGuardsAlone_goOnToTheDefaultScreenOfTheirArea() = runTest {
         app.flip("restricted")
         LoginViewMock.cast(rootContent()) // no user: the restricted area sends to the open one, which shows the login
         app.flip("open")
@@ -49,6 +48,5 @@ class GuardPlacesTest : BasePresentationTest() {
         RestrictedViewMock.cast(rootContent())
         app.flip("open")
         RestrictedViewMock.cast(rootContent()) // a signed-in user has no reason to be in the open area
-        Unit
     }
 }

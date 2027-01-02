@@ -4,6 +4,7 @@
 package br.com.wdc.store.persistence.scheme.tables
 
 
+import br.com.wdc.framework.jooq.Zoneless.WallClockBinding
 import br.com.wdc.store.persistence.scheme.Public
 import br.com.wdc.store.persistence.scheme.keys.PK_AUTH_NONCE
 
@@ -65,7 +66,7 @@ open class EnAuthNonce(
 
     val USERNAME: TableField<Record, String?> = createField(DSL.name("USERNAME"), SQLDataType.VARCHAR(100).nullable(false), this, "")
 
-    val EXPIRES_AT: TableField<Record, LocalDateTime?> = createField(DSL.name("EXPIRES_AT"), SQLDataType.LOCALDATETIME(6).nullable(false), this, "")
+    val EXPIRES_AT: TableField<Record, LocalDateTime?> = createField(DSL.name("EXPIRES_AT"), SQLDataType.LOCALDATETIME(6).nullable(false), this, "", WallClockBinding())
 
     private constructor(alias: Name, aliased: Table<Record>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<Record>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)

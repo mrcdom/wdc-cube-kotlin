@@ -5,7 +5,7 @@ object StorageKeys {
 
     /**
      * The persistent token of the last sign-in, in the persistent store's secure view: it opens a new session on the
-     * next run ([StoreSession.resume]). Nothing else of the session is kept: its tokens live as long as the app.
+     * next run ([UserSession.resume]). Nothing else of the session is kept: its tokens live as long as the app.
      */
     const val AUTH_TOKEN = "auth.token"
 

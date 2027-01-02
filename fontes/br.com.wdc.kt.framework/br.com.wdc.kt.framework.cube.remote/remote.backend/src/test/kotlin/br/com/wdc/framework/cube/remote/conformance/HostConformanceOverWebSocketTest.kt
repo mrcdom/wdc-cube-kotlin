@@ -3,7 +3,7 @@ package br.com.wdc.framework.cube.remote.conformance
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
-import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
+import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.TEST_SECURITY
 import br.com.wdc.framework.cube.remote.javalin.DispatcherController
 import br.com.wdc.framework.cube.remote.javalin.DownloadController
@@ -43,7 +43,7 @@ import org.junit.jupiter.api.TestInstance
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class HostConformanceOverWebSocketTest {
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::ConformanceApplication)
+    private val registry = ConformanceApplication.hosting().registry()
     private lateinit var server: Javalin
 
     @BeforeAll
@@ -97,7 +97,8 @@ class HostConformanceOverWebSocketTest {
 
     private fun run(fixture: JsonObject) {
         val appId = TEST_SECURITY.newSessionId()
-        val uri = URI("ws://127.0.0.1:${server.port()}/dispatcher/$appId")
+        val route = RemoteAppSecurity.routeOf(appId)!!
+        val uri = URI("ws://127.0.0.1:${server.port()}/dispatcher/$route")
         val http = HttpClient.newHttpClient()
         val matcher = FixtureMatcher()
         var listener: Listener? = null
@@ -112,10 +113,11 @@ class HostConformanceOverWebSocketTest {
                 var fetched: JsonObject? = null
                 when {
                     step.has("send") ->
-                        socket!!.sendText(withClientKey(matcher.substitute(step["send"])).toString(), true).get(WAIT_SECONDS, TimeUnit.SECONDS)
+                        socket!!.sendText(withClientKey(matcher.substitute(step["send"]), appId).toString(), true)
+                            .get(WAIT_SECONDS, TimeUnit.SECONDS)
                     step.has("sendBinary") ->
                         socket!!.sendBinary(frameOf(matcher.substitute(step["sendBinary"]).asJsonObject), true).get(WAIT_SECONDS, TimeUnit.SECONDS)
-                    step.has("fetch") -> fetched = fetch(http, appId, matcher.substitute(step["fetch"]).asString)
+                    step.has("fetch") -> fetched = fetch(http, route, matcher.substitute(step["fetch"]).asString)
                 }
                 try {
                     var refused = false
@@ -158,8 +160,9 @@ class HostConformanceOverWebSocketTest {
     }
 
     /** Fetches a download's address over HTTP, relative to the session's dispatcher address. */
-    private fun fetch(http: HttpClient, appId: String, url: String): JsonObject {
-        val request = HttpRequest.newBuilder(URI("http://127.0.0.1:${server.port()}/dispatcher/$appId/$url")).GET().build()
+    private fun fetch(http: HttpClient, route: String, url: String): JsonObject {
+        val address = URI("http://127.0.0.1:${server.port()}/dispatcher/$route/$url")
+        val request = HttpRequest.newBuilder(address).GET().build()
         val response = http.send(request, HttpResponse.BodyHandlers.ofByteArray())
         return JsonObject().apply {
             addProperty("status", response.statusCode())
@@ -176,9 +179,13 @@ class HostConformanceOverWebSocketTest {
         }
     }
 
-    /** `"$clientKey"`: a new P-256 public key, as a client makes one for its handshake. */
-    private fun withClientKey(message: JsonElement): JsonElement {
+    /**
+     * `"$clientKey"`: a new P-256 public key, as a client makes one for its handshake; `"$appId"`: the session id the
+     * socket proves its session with.
+     */
+    private fun withClientKey(message: JsonElement, appId: String): JsonElement {
         val obj = message.asJsonObject
+        if (obj["appId"]?.takeIf { it.isJsonPrimitive }?.asString == "\$appId") obj.addProperty("appId", appId)
         if (obj["clientKey"]?.asString == "\$clientKey") {
             val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
             obj.addProperty("clientKey", Base64.getEncoder().encodeToString(pair.public.encoded))

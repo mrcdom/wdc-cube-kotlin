@@ -1,0 +1,58 @@
+{
+  "description": "A form's fields. One that goes with the next event comes in that event's form data, of any view, and the host takes it before the events run, drawing nothing of it: the view shows what was typed. One that goes at once comes as a silent event of its own, with its code and the value; what the presenter writes back that differs from what was typed goes out, a value equal to it does not. Form data with a name that is neither a field of the view's form nor a value one of its events reads, or a value that does not convert, is the client's mistake: none of that view's form data is taken, none of that view's events in the same message runs (they would read the values from before), and the view is sent again as it is. The other views of the message go on: a refused form on one view does not stop the browser's keep-alive.",
+  "steps": [
+    {
+      "send": { "requestId": -1, "clientKey": "$clientKey", "appId": "$appId", "protocol": 3 },
+      "expect": { "scopes": "$absent" }
+    },
+    {
+      "send": { "requestId": 0, "event": ["7b32e816a191:0:2"], "storage": {} },
+      "expect": {
+        "requestId": 0,
+        "scopes": [{ "#": "7b32e816a191:0", "contentViewId": "$capture:counter" }, { "#": "${counter}", "count": 0 }]
+      }
+    },
+    {
+      "send": { "requestId": 1, "event": ["7b32e816a191:0:2"], "${counter}": { "note": "first" } },
+      "expect": { "requestId": 1, "scopes": "$absent" }
+    },
+    {
+      "send": { "requestId": 2, "event": ["${counter}:11"] },
+      "expect": { "requestId": 2, "scopes": [{ "#": "${counter}", "~": true, "saved": "first", "note": "$absent" }] }
+    },
+    {
+      "send": { "requestId": 3, "event": ["${counter}:10"], "${counter}": { "amount": 150 } },
+      "expect": { "requestId": 3, "scopes": [{ "#": "${counter}", "~": true, "amount": 100, "doubled": 200 }] }
+    },
+    {
+      "send": { "requestId": 4, "event": ["${counter}:10"], "${counter}": { "amount": 5 } },
+      "expect": { "requestId": 4, "scopes": [{ "#": "${counter}", "~": true, "amount": "$absent", "doubled": 10 }] }
+    },
+    {
+      "send": { "requestId": 5, "event": ["7b32e816a191:0:2"], "${counter}": { "note": "second", "city": "x" } },
+      "expect": {
+        "requestId": 5,
+        "scopes": [{ "#": "${counter}", "~": "$absent", "count": 0, "note": "first", "amount": 5, "doubled": 10 }]
+      }
+    },
+    {
+      "send": { "requestId": 6, "event": ["${counter}:10"], "${counter}": { "amount": "many" } },
+      "expect": { "requestId": 6, "scopes": [{ "#": "${counter}", "~": "$absent", "amount": 5, "doubled": 10 }] }
+    },
+    {
+      "send": { "requestId": 7, "event": ["${counter}:11"], "${counter}": { "note": "third" } },
+      "expect": { "requestId": 7, "scopes": [{ "#": "${counter}", "~": true, "saved": "third", "note": "$absent" }] }
+    },
+    {
+      "send": {
+        "requestId": 8,
+        "event": ["${counter}:11", "${counter}:2"],
+        "${counter}": { "note": "fourth", "p.label": "row", "city": "x" }
+      },
+      "expect": {
+        "requestId": 8,
+        "scopes": [{ "#": "${counter}", "~": "$absent", "note": "third", "saved": "third", "rowsViewIds": [] }]
+      }
+    }
+  ]
+}

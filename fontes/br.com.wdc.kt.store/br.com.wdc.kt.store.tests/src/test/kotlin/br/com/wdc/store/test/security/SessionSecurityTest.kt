@@ -1,10 +1,12 @@
 package br.com.wdc.store.test.security
 
 import br.com.wdc.store.domain.StoreConfig
+import br.com.wdc.store.persistence.security.StoreAuthUsers
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
-import br.com.wdc.store.persistence.security.AccessContextCache
+import br.com.wdc.framework.auth.AccessContextCache
 import br.com.wdc.store.scripts.sgbd.DBReset
+import br.com.wdc.store.test.util.NeverScheduled
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
@@ -23,6 +25,7 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
+import br.com.wdc.store.persistence.StoreRepositoryBootstrap.authSettings
 
 /** Sessions on the server: the refresh token's window and its single use. */
 class SessionSecurityTest {
@@ -45,7 +48,7 @@ class SessionSecurityTest {
     }
 
     private fun cache(clock: Clock = Clock.systemUTC()) =
-        AccessContextCache(SECRET, refreshTokenTtlDays = 7, clock = clock)
+        AccessContextCache(authSettings(SECRET, NeverScheduled), clock = clock)
 
     private fun storedRefreshToken(sessionId: String): String? =
         StoreDSLContext.BEAN.get().select(EN_USER_SESSION.REFRESH_TOKEN).from(EN_USER_SESSION)
@@ -59,7 +62,7 @@ class SessionSecurityTest {
     fun aRefreshToken_worksInsideItsWindow_andNotAfterIt() {
         val clock = MovableClock()
         val cache = cache(clock)
-        val first = cache.createSession(DBReset.JOHN_DOE_ID, "jdoe", setOf("CUSTOMER"))!!
+        val first = cache.createSession(StoreAuthUsers().byId(DBReset.JOHN_DOE_ID)!!)!!
 
         clock.now = clock.now.plus(Duration.ofDays(3))
         val second = cache.refresh(first.refreshToken)
@@ -87,7 +90,7 @@ class SessionSecurityTest {
     @Test
     fun aRefreshToken_isSpentOnce_evenByCallsThatArriveTogether() {
         val cache = cache()
-        val first = cache.createSession(DBReset.JOHN_DOE_ID, "jdoe", setOf("CUSTOMER"))!!
+        val first = cache.createSession(StoreAuthUsers().byId(DBReset.JOHN_DOE_ID)!!)!!
 
         val sessions = together(8) { cache.refresh(first.refreshToken) }.filterNotNull()
 
@@ -99,7 +102,7 @@ class SessionSecurityTest {
     @Test
     fun aRefreshToken_isSpentOnce_acrossInstances() {
         val instances = listOf(cache(), cache())
-        val first = instances[0].createSession(DBReset.JOHN_DOE_ID, "jdoe", setOf("CUSTOMER"))!!
+        val first = instances[0].createSession(StoreAuthUsers().byId(DBReset.JOHN_DOE_ID)!!)!!
 
         // the second instance knows the session only from the database
         val sessions = together(8) { i -> instances[i % 2].refresh(first.refreshToken) }.filterNotNull()
@@ -111,7 +114,7 @@ class SessionSecurityTest {
     fun evictExpired_dropsTheSessionsPastTheirWindow_fromTheDatabase() {
         val clock = MovableClock()
         val cache = cache(clock)
-        val session = cache.createSession(DBReset.JOHN_DOE_ID, "jdoe", setOf("CUSTOMER"))!!
+        val session = cache.createSession(StoreAuthUsers().byId(DBReset.JOHN_DOE_ID)!!)!!
 
         clock.now = clock.now.plus(Duration.ofDays(8))
         cache.evictExpired()

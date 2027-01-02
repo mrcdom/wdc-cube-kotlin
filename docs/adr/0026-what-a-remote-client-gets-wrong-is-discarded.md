@@ -1,7 +1,7 @@
 # 0026. What a remote client gets wrong is discarded, not shown to its user
 
 - **Date:** 2026-12-01
-- **Status:** Accepted. Amended by [0087](0087-the-handshake-carries-no-ping.md): the protocol has no `ping`, so a `ping` that is no boolean is one more unknown field, not a malformed message.
+- **Status:** Accepted. Amended by [0087](0087-the-handshake-carries-no-ping.md): the protocol has no `ping`, so a `ping` that is no boolean is one more unknown field, not a malformed message. The scope's `onSync` it names is gone since [0152](0152-a-form-field-is-one-declaration-of-the-scope.md): what a view types is a form field, and a name its form data holds that the scope does not declare is the client's mistake too.
 
 ## Context
 

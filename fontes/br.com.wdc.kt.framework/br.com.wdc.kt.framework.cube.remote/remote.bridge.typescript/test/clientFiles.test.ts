@@ -68,7 +68,7 @@ afterEach(() => {
 test("a download's address is the session's dispatcher address and its own, and it is saved once", () => {
   const page = new ScopeCoordinator('~cf:')
   page.baseWebSocketUrl = 'wss://shop.example/app'
-  Object.defineProperty(page, 'id', { value: 'abc', configurable: true })
+  Object.defineProperty(page, 'id', { value: 'abc.sig1', configurable: true })
   const download = { name: 'receipt.pdf', type: 'application/pdf', url: 'download/3?exp=9&sig=x' }
 
   expect(page.downloadUrl(download)).toBe('https://shop.example/app/dispatcher/abc/download/3?exp=9&sig=x')

@@ -1,6 +1,10 @@
 package br.com.wdc.framework.jooq
 
+import br.com.wdc.framework.domain.criteria.TextCriterion
 import br.com.wdc.framework.domain.exception.InvalidRequestException
+import br.com.wdc.framework.domain.pagination.Counted
+import br.com.wdc.framework.domain.repository.DistinctValues
+import br.com.wdc.framework.domain.repository.QueryAmbient
 import br.com.wdc.framework.domain.projection.HasCriteria
 import br.com.wdc.framework.domain.projection.HasSlice
 import br.com.wdc.framework.domain.repository.RowCap
@@ -12,15 +16,16 @@ import java.io.StringReader
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
-import org.jooq.InsertReturningStep
 import java.util.UUID
 import java.time.format.DateTimeParseException
 import java.util.Base64
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import kotlin.time.Instant
+import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
 import org.jooq.Record1
@@ -43,8 +48,8 @@ import org.jooq.impl.DSL
  * - **[lazy]:** defers registering relations until first use, which breaks the circular dependency between
  *   the mappings of two entities that refer to each other.
  *
- * For writing, [JsonQuery.insert] builds the `INSERT` from the same fields ([JsonQuery.fields]) and reads the
- * inserted row back through this projection. `UPDATE` and `DELETE` use jOOQ directly.
+ * The mapping reads. A repository writes with jOOQ: an `INSERT` through [NewColumns], an `UPDATE` through
+ * [ChangedColumns], a `DELETE` directly.
  * ```
  * val QUERY: JsonQuery<User, EnUser> = JsonQueryBuilder<User, EnUser>()
  *     .setAlias("u").setBeanFactory(::User).setTableFactory(EN_USER::`as`).setDSLContextSupplier(::dsl)
@@ -75,14 +80,20 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
     /** How to read each field from JSON. */
     private val fieldReaders = HashMap<String, (bean: B, reader: JsonReader) -> Unit>()
 
-    /** The fields the insert sees ([JsonQuery.fields]), in declaration order. */
+    /** The fields of the mapping ([JsonQuery.fields]), in declaration order. */
     private val queryFields = ArrayList<JsonQueryField<B, T>>()
 
     /** How to ask a projection bean whether each field was requested — scalar or relation. */
     private val fieldPresence = LinkedHashMap<String, (B) -> Any?>()
 
     /** Translation of this entity's criterion `OrderBy`; `null` when the entity did not register one. */
-    private var ordering: ((T, Any?) -> List<SortField<*>>?)? = null
+    private var ordering: ((T, Any?, QueryContext) -> List<SortField<*>>?)? = null
+
+    /** A scalar field of the mapping: its column, read in the query's context, and its JSON type. */
+    private class Scalar<T>(val column: (T, QueryContext) -> Field<*>, val type: JsonFieldType)
+
+    /** The scalar fields by name: what an aggregate and the distinct values read a field by. */
+    private val scalars = LinkedHashMap<String, Scalar<T>>()
 
     private val lazyInits = ArrayList<(JsonQueryBuilder<B, T>) -> Unit>()
     private val lazyLock = ReentrantLock()
@@ -134,32 +145,86 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
      * which the caller does not know statically: the function checks the type and returns an empty list if it
      * does not recognize it.
      */
-    fun setOrdering(ordering: (table: T, criteria: Any?) -> List<SortField<*>>?) = apply { this.ordering = ordering }
+    fun setOrdering(ordering: (table: T, criteria: Any?) -> List<SortField<*>>?) =
+        apply { this.ordering = { table, criteria, _ -> ordering(table, criteria) } }
+
+    /** [setOrdering], the order made in the query's context (a translated column's, the ambient's, a join's). */
+    fun setOrdering(ordering: (table: T, criteria: Any?, ctx: QueryContext) -> List<SortField<*>>?) =
+        apply { this.ordering = ordering }
 
     // :: Scalar fields
+    //
+    // Each kind of field has two forms: the column of the table (`{ it.NAME }`), and the column read in the query's
+    // context (`{ t, ctx -> … }`): a translated column picked by the ambient, a column of a join on demand. A field of
+    // the second form is an expression to the writes (JsonQueryField.isColumnOf is false), even when the column it
+    // picks is a column of the table.
 
     /** `Long` field (BIGINT). */
     fun addI64(fn: String, getter: (B) -> Long?, setter: (B, Long) -> Unit, column: (T) -> Field<out Number?>) =
+        i64(fn, getter, setter, Column.Plain(column))
+
+    /** [addI64] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addI64(
+        fn: String, getter: (B) -> Long?, setter: (B, Long) -> Unit, column: (T, QueryContext) -> Field<out Number?>,
+    ) = i64(fn, getter, setter, Column.InContext(column))
+
+    private fun i64(fn: String, getter: (B) -> Long?, setter: (B, Long) -> Unit, column: Column<T>) =
         scalar(fn, getter, setter, 0L, JsonFieldType.NUMBER, column, { it == JsonToken.NUMBER }) { it.nextLong() }
 
     /** `Int` field (INT). */
     fun addI32(fn: String, getter: (B) -> Int?, setter: (B, Int) -> Unit, column: (T) -> Field<out Number?>) =
+        i32(fn, getter, setter, Column.Plain(column))
+
+    /** [addI32] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addI32(
+        fn: String, getter: (B) -> Int?, setter: (B, Int) -> Unit, column: (T, QueryContext) -> Field<out Number?>,
+    ) = i32(fn, getter, setter, Column.InContext(column))
+
+    private fun i32(fn: String, getter: (B) -> Int?, setter: (B, Int) -> Unit, column: Column<T>) =
         scalar(fn, getter, setter, 0, JsonFieldType.NUMBER, column, { it == JsonToken.NUMBER }) { it.nextInt() }
 
     /** `Double` field (DOUBLE PRECISION / NUMERIC). */
     fun addF64(fn: String, getter: (B) -> Double?, setter: (B, Double) -> Unit, column: (T) -> Field<out Number?>) =
-        scalar(fn, getter, setter, 0.0, JsonFieldType.NUMBER, column, { it == JsonToken.NUMBER }, toColumn = { DataGuard.decimal(it) }) {
-            it.nextDouble()
-        }
+        f64(fn, getter, setter, Column.Plain(column))
+
+    /** [addF64] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addF64(
+        fn: String, getter: (B) -> Double?, setter: (B, Double) -> Unit,
+        column: (T, QueryContext) -> Field<out Number?>,
+    ) = f64(fn, getter, setter, Column.InContext(column))
+
+    private fun f64(fn: String, getter: (B) -> Double?, setter: (B, Double) -> Unit, column: Column<T>) = scalar(
+        fn, getter, setter, 0.0, JsonFieldType.NUMBER, column, { it == JsonToken.NUMBER },
+        toColumn = { DataGuard.decimal(it) },
+    ) { it.nextDouble() }
 
     /** `BigDecimal` field (DECIMAL / NUMERIC). */
-    fun addDec(fn: String, getter: (B) -> BigDecimal?, setter: (B, BigDecimal) -> Unit, column: (T) -> Field<out Number?>) =
+    fun addDec(
+        fn: String, getter: (B) -> BigDecimal?, setter: (B, BigDecimal) -> Unit, column: (T) -> Field<out Number?>,
+    ) = dec(fn, getter, setter, Column.Plain(column))
+
+    /** [addDec] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addDec(
+        fn: String, getter: (B) -> BigDecimal?, setter: (B, BigDecimal) -> Unit,
+        column: (T, QueryContext) -> Field<out Number?>,
+    ) = dec(fn, getter, setter, Column.InContext(column))
+
+    private fun dec(fn: String, getter: (B) -> BigDecimal?, setter: (B, BigDecimal) -> Unit, column: Column<T>) =
         scalar(fn, getter, setter, BigDecimal.ZERO, JsonFieldType.NUMBER, column, { it == JsonToken.NUMBER }) {
             BigDecimal(it.nextString())
         }
 
     /** `String` field (VARCHAR). */
     fun addStr(fn: String, getter: (B) -> String?, setter: (B, String) -> Unit, column: (T) -> Field<out String?>) =
+        str(fn, getter, setter, Column.Plain(column))
+
+    /** [addStr] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addStr(
+        fn: String, getter: (B) -> String?, setter: (B, String) -> Unit,
+        column: (T, QueryContext) -> Field<out String?>,
+    ) = str(fn, getter, setter, Column.InContext(column))
+
+    private fun str(fn: String, getter: (B) -> String?, setter: (B, String) -> Unit, column: Column<T>) =
         scalar(fn, getter, setter, "", JsonFieldType.STRING, column, { it != JsonToken.NULL }) { it.nextString() }
 
     /**
@@ -168,7 +233,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
      * @param sentinel any constant of the enum, used to mark the field in the projection
      * @param parser   text → constant; must return `null` for an unknown value, never throw
      * @param toColumn constant → text written to the column (the inverse of [parser]); by default, the constant's name.
-     *                 It is what [JsonQuery.insert] writes and what [JsonQueryField.toColumn] returns
+     *                 It is what [JsonQueryField.toColumn] returns
      */
     fun <E : Enum<E>> addEnm(
         fn: String,
@@ -178,6 +243,27 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
         parser: (String) -> E?,
         column: (T) -> Field<out String?>,
         toColumn: (E) -> String = { it.name },
+    ): JsonQueryBuilder<B, T> = enm(fn, getter, setter, sentinel, parser, Column.Plain(column), toColumn)
+
+    /** [addEnm] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun <E : Enum<E>> addEnm(
+        fn: String,
+        getter: (B) -> E?,
+        setter: (B, E?) -> Unit,
+        sentinel: E,
+        parser: (String) -> E?,
+        column: (T, QueryContext) -> Field<out String?>,
+        toColumn: (E) -> String = { it.name },
+    ): JsonQueryBuilder<B, T> = enm(fn, getter, setter, sentinel, parser, Column.InContext(column), toColumn)
+
+    private fun <E : Enum<E>> enm(
+        fn: String,
+        getter: (B) -> E?,
+        setter: (B, E?) -> Unit,
+        sentinel: E,
+        parser: (String) -> E?,
+        column: Column<T>,
+        toColumn: (E) -> String,
     ): JsonQueryBuilder<B, T> {
         projectionFillers.add { setter(it, sentinel) }
         register(fn, getter, JsonFieldType.STRING, column)
@@ -186,28 +272,62 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
         }
         @Suppress("UNCHECKED_CAST")
         queryFields += JsonQueryField(
-            fn, column, getter, { b, v -> if (v != null) setter(b, v as E) }, { getter(it) != null },
-            { setter(it, sentinel) }, { toColumn(it as E) },
+            fn, column.forWrites(), getter, { b, v -> if (v != null) setter(b, v as E) }, { getter(it) != null },
+            { setter(it, sentinel) }, { toColumn(it as E) }, contextual = column is Column.InContext,
         )
         return this
     }
 
     /** `Boolean` field. */
     fun addBit(fn: String, getter: (B) -> Boolean?, setter: (B, Boolean) -> Unit, column: (T) -> Field<out Boolean?>) =
-        scalar(fn, getter, setter, false, JsonFieldType.BOOLEAN, column, { it == JsonToken.BOOLEAN }) { it.nextBoolean() }
+        bit(fn, getter, setter, Column.Plain(column))
+
+    /** [addBit] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addBit(
+        fn: String, getter: (B) -> Boolean?, setter: (B, Boolean) -> Unit,
+        column: (T, QueryContext) -> Field<out Boolean?>,
+    ) = bit(fn, getter, setter, Column.InContext(column))
+
+    private fun bit(fn: String, getter: (B) -> Boolean?, setter: (B, Boolean) -> Unit, column: Column<T>) =
+        scalar(fn, getter, setter, false, JsonFieldType.BOOLEAN, column, { it == JsonToken.BOOLEAN }) {
+            it.nextBoolean()
+        }
 
     /** `OffsetDateTime` field (TIMESTAMP WITH TIME ZONE). */
     fun addOdt(
         fn: String, getter: (B) -> OffsetDateTime?, setter: (B, OffsetDateTime) -> Unit,
         column: (T) -> Field<out OffsetDateTime?>,
+    ) = odt(fn, getter, setter, Column.Plain(column))
+
+    /** [addOdt] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addOdt(
+        fn: String, getter: (B) -> OffsetDateTime?, setter: (B, OffsetDateTime) -> Unit,
+        column: (T, QueryContext) -> Field<out OffsetDateTime?>,
+    ) = odt(fn, getter, setter, Column.InContext(column))
+
+    private fun odt(
+        fn: String, getter: (B) -> OffsetDateTime?, setter: (B, OffsetDateTime) -> Unit, column: Column<T>,
     ) = scalar(fn, getter, setter, OffsetDateTime.MIN, JsonFieldType.DATETIME, column, { it == JsonToken.STRING }) {
         parseTimestamp(it.nextString())
     }
 
-    /** TIMESTAMP column **without** time zone, read as `OffsetDateTime` in UTC (and written in UTC). */
-    fun addLdt(
+    /**
+     * An instant kept in a TIMESTAMP column **without** time zone as UTC: an `OffsetDateTime` in the domain, read in
+     * UTC and written in UTC. Reading accepts full ISO-8601 and H2's form (`yyyy-MM-dd HH:mm:ss[.n]`).
+     */
+    fun addUtc(
         fn: String, getter: (B) -> OffsetDateTime?, setter: (B, OffsetDateTime) -> Unit,
         column: (T) -> Field<out LocalDateTime?>,
+    ) = utc(fn, getter, setter, Column.Plain(column))
+
+    /** [addUtc] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addUtc(
+        fn: String, getter: (B) -> OffsetDateTime?, setter: (B, OffsetDateTime) -> Unit,
+        column: (T, QueryContext) -> Field<out LocalDateTime?>,
+    ) = utc(fn, getter, setter, Column.InContext(column))
+
+    private fun utc(
+        fn: String, getter: (B) -> OffsetDateTime?, setter: (B, OffsetDateTime) -> Unit, column: Column<T>,
     ) = scalar(
         fn, getter, setter, OffsetDateTime.MIN, JsonFieldType.DATETIME, column, { it == JsonToken.STRING },
         toColumn = { it.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime() },
@@ -216,16 +336,85 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
     }
 
     /**
+     * [LocalDateTime] field (TIMESTAMP without time zone): the wall-clock time, with no zone, read and written as it
+     * is to the microsecond. [JsonQueryField.toColumn] cuts it to the microsecond and refuses a year outside 1 to 9999
+     * ([DataGuard.timestamp]), and a write cuts it to the digits of a column that keeps fewer ([DataGuard.cut]);
+     * the JSON is the ISO form (`2026-01-15T09:30:00.000001`; H2's space before the time is accepted), read back
+     * exactly.
+     */
+    fun addLdt(
+        fn: String, getter: (B) -> LocalDateTime?, setter: (B, LocalDateTime) -> Unit,
+        column: (T) -> Field<out LocalDateTime?>,
+    ) = ldt(fn, getter, setter, Column.Plain(column))
+
+    /** [addLdt] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addLdt(
+        fn: String, getter: (B) -> LocalDateTime?, setter: (B, LocalDateTime) -> Unit,
+        column: (T, QueryContext) -> Field<out LocalDateTime?>,
+    ) = ldt(fn, getter, setter, Column.InContext(column))
+
+    private fun ldt(
+        fn: String, getter: (B) -> LocalDateTime?, setter: (B, LocalDateTime) -> Unit, column: Column<T>,
+    ) = scalar(
+        fn, getter, setter, LOCAL_DATE_TIME_SENTINEL, JsonFieldType.DATETIME, column, { it == JsonToken.STRING },
+        toColumn = { DataGuard.timestamp(it) },
+    ) {
+        LocalDateTime.parse(it.nextString().replace(' ', 'T'))
+    }
+
+    /**
+     * [LocalTime] field (TIME): a time of day, with no date and no zone (opening hours). [JsonQueryField.toColumn]
+     * cuts it to the microsecond ([DataGuard.time]), and a write to the digits of a column that keeps fewer
+     * ([DataGuard.cut]), so the column never rounds it up to `24:00:00`; the JSON is the ISO form (`08:30:00`, `08:30:15.000001`), read back exactly
+     * to the microsecond.
+     */
+    fun addTim(
+        fn: String, getter: (B) -> LocalTime?, setter: (B, LocalTime) -> Unit, column: (T) -> Field<out LocalTime?>,
+    ) = tim(fn, getter, setter, Column.Plain(column))
+
+    /** [addTim] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addTim(
+        fn: String, getter: (B) -> LocalTime?, setter: (B, LocalTime) -> Unit,
+        column: (T, QueryContext) -> Field<out LocalTime?>,
+    ) = tim(fn, getter, setter, Column.InContext(column))
+
+    private fun tim(fn: String, getter: (B) -> LocalTime?, setter: (B, LocalTime) -> Unit, column: Column<T>) =
+        scalar(
+            fn, getter, setter, LocalTime.MIDNIGHT, JsonFieldType.TIME, column, { it == JsonToken.STRING },
+            toColumn = { DataGuard.time(it) },
+        ) {
+            LocalTime.parse(it.nextString())
+        }
+
+    /**
      * DATE column (day, no time) mapped to [LocalDate]. The database writes it in JSON as ISO text (`2024-01-15`);
      * whatever comes after the day (a time, if the dialect adds one) is ignored.
      */
-    fun addDay(fn: String, getter: (B) -> LocalDate?, setter: (B, LocalDate) -> Unit, column: (T) -> Field<out LocalDate?>) =
-        scalar(fn, getter, setter, LOCAL_DATE_SENTINEL, JsonFieldType.DATETIME, column, { it == JsonToken.STRING }) {
+    fun addDay(
+        fn: String, getter: (B) -> LocalDate?, setter: (B, LocalDate) -> Unit, column: (T) -> Field<out LocalDate?>,
+    ) = day(fn, getter, setter, Column.Plain(column))
+
+    /** [addDay] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addDay(
+        fn: String, getter: (B) -> LocalDate?, setter: (B, LocalDate) -> Unit,
+        column: (T, QueryContext) -> Field<out LocalDate?>,
+    ) = day(fn, getter, setter, Column.InContext(column))
+
+    private fun day(fn: String, getter: (B) -> LocalDate?, setter: (B, LocalDate) -> Unit, column: Column<T>) =
+        scalar(fn, getter, setter, LOCAL_DATE_SENTINEL, JsonFieldType.DATE, column, { it == JsonToken.STRING }) {
             LocalDate.parse(it.nextString().take(10))
         }
 
     /** UUID column mapped to [UUID]. The database writes it in JSON as text (`123e4567-e89b-...`). */
     fun addUid(fn: String, getter: (B) -> UUID?, setter: (B, UUID) -> Unit, column: (T) -> Field<out UUID?>) =
+        uid(fn, getter, setter, Column.Plain(column))
+
+    /** [addUid] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addUid(
+        fn: String, getter: (B) -> UUID?, setter: (B, UUID) -> Unit, column: (T, QueryContext) -> Field<out UUID?>,
+    ) = uid(fn, getter, setter, Column.InContext(column))
+
+    private fun uid(fn: String, getter: (B) -> UUID?, setter: (B, UUID) -> Unit, column: Column<T>) =
         scalar(fn, getter, setter, UUID_SENTINEL, JsonFieldType.STRING, column, { it == JsonToken.STRING }) {
             UUID.fromString(it.nextString())
         }
@@ -234,9 +423,22 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
     fun addIzt(
         fn: String, getter: (B) -> Instant?, setter: (B, Instant) -> Unit,
         column: (T) -> Field<out OffsetDateTime?>,
-    ) = scalar(
+    ) = izt(fn, getter, setter, Column.Plain(column))
+
+    /** [addIzt] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addIzt(
+        fn: String, getter: (B) -> Instant?, setter: (B, Instant) -> Unit,
+        column: (T, QueryContext) -> Field<out OffsetDateTime?>,
+    ) = izt(fn, getter, setter, Column.InContext(column))
+
+    private fun izt(fn: String, getter: (B) -> Instant?, setter: (B, Instant) -> Unit, column: Column<T>) = scalar(
         fn, getter, setter, INSTANT_SENTINEL, JsonFieldType.DATETIME, column, { it == JsonToken.STRING },
-        toColumn = { OffsetDateTime.ofInstant(java.time.Instant.ofEpochSecond(it.epochSeconds, it.nanosecondsOfSecond.toLong()), ZoneOffset.UTC) },
+        toColumn = {
+            OffsetDateTime.ofInstant(
+                java.time.Instant.ofEpochSecond(it.epochSeconds, it.nanosecondsOfSecond.toLong()),
+                ZoneOffset.UTC,
+            )
+        },
     ) {
         parseInstant(it.nextString())
     }
@@ -248,7 +450,15 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
     fun addIlt(
         fn: String, getter: (B) -> Instant?, setter: (B, Instant) -> Unit,
         column: (T) -> Field<out LocalDateTime?>,
-    ) = scalar(
+    ) = ilt(fn, getter, setter, Column.Plain(column))
+
+    /** [addIlt] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addIlt(
+        fn: String, getter: (B) -> Instant?, setter: (B, Instant) -> Unit,
+        column: (T, QueryContext) -> Field<out LocalDateTime?>,
+    ) = ilt(fn, getter, setter, Column.InContext(column))
+
+    private fun ilt(fn: String, getter: (B) -> Instant?, setter: (B, Instant) -> Unit, column: Column<T>) = scalar(
         fn, getter, setter, INSTANT_SENTINEL, JsonFieldType.DATETIME, column, { it == JsonToken.STRING },
         toColumn = { DataGuard.timestamp(it) },
     ) {
@@ -272,11 +482,46 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
         addIlt(fn, getter, setter, column)
 
     /** `ByteArray` field (BINARY / BLOB), carried as Base64 in JSON. */
-    fun addBin(fn: String, getter: (B) -> ByteArray?, setter: (B, ByteArray) -> Unit, column: (T) -> Field<out ByteArray?>) =
+    fun addBin(
+        fn: String, getter: (B) -> ByteArray?, setter: (B, ByteArray) -> Unit, column: (T) -> Field<out ByteArray?>,
+    ) = bin(fn, getter, setter, Column.Plain(column))
+
+    /** [addBin] with the column read in the query's context: `{ t, ctx -> column }`. */
+    fun addBin(
+        fn: String, getter: (B) -> ByteArray?, setter: (B, ByteArray) -> Unit,
+        column: (T, QueryContext) -> Field<out ByteArray?>,
+    ) = bin(fn, getter, setter, Column.InContext(column))
+
+    private fun bin(fn: String, getter: (B) -> ByteArray?, setter: (B, ByteArray) -> Unit, column: Column<T>) =
         scalar(fn, getter, setter, ByteArray(0), JsonFieldType.BINARY, column, { it == JsonToken.STRING }) {
             // MIME decoder: tolerates the line breaks PostgreSQL's encode() inserts
             Base64.getMimeDecoder().decode(it.nextString())
         }
+
+    /** The column of a scalar field: of the table, or read in the query's context. */
+    private sealed interface Column<T> {
+        fun of(table: T, ctx: QueryContext): Field<*>
+
+        class Plain<T>(val column: (T) -> Field<*>) : Column<T> {
+            override fun of(table: T, ctx: QueryContext): Field<*> = column(table)
+        }
+
+        class InContext<T>(val column: (T, QueryContext) -> Field<*>) : Column<T> {
+            override fun of(table: T, ctx: QueryContext): Field<*> = column(table, ctx)
+        }
+    }
+
+    /**
+     * The column as [JsonQueryField] gives it, outside a query: a column of the second form is read in a context of
+     * its own, without ambient values.
+     */
+    private fun Column<T>.forWrites(): (T) -> Field<*> = when (this) {
+        is Column.Plain -> column
+        is Column.InContext -> { table -> column(table, QueryContext(requireDsl())) }
+    }
+
+    private fun requireDsl(): DSLContext =
+        (dslContextSupplier ?: error("JsonQueryBuilder: setDSLContextSupplier(...) was not configured"))()
 
     private fun <V : Any> scalar(
         fn: String,
@@ -284,7 +529,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
         setter: (B, V) -> Unit,
         sentinel: V,
         type: JsonFieldType,
-        column: (T) -> Field<*>,
+        column: Column<T>,
         accepts: (JsonToken) -> Boolean,
         toColumn: (V) -> Any? = { it },
         read: (JsonReader) -> V,
@@ -296,17 +541,18 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
         }
         @Suppress("UNCHECKED_CAST")
         queryFields += JsonQueryField(
-            fn, column, getter, { b, v -> if (v != null) setter(b, v as V) }, { getter(it) != null },
-            { setter(it, sentinel) }, { toColumn(it as V) },
+            fn, column.forWrites(), getter, { b, v -> if (v != null) setter(b, v as V) }, { getter(it) != null },
+            { setter(it, sentinel) }, { toColumn(it as V) }, contextual = column is Column.InContext,
         )
         return this
     }
 
-    private fun register(fn: String, getter: (B) -> Any?, type: JsonFieldType, column: (T) -> Field<*>) {
+    private fun register(fn: String, getter: (B) -> Any?, type: JsonFieldType, column: Column<T>) {
         fieldPresence[fn] = getter
-        fieldProjections.add { fields, _, bean, table ->
+        scalars[fn] = Scalar(column::of, type)
+        fieldProjections.add { fields, ctx, bean, table ->
             if (getter(bean) != null) {
-                fields.add(JsonFieldEntry(fn, column(table), type))
+                fields.add(JsonFieldEntry(fn, column.of(table, ctx), type))
             }
         }
     }
@@ -340,7 +586,8 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
      *            projection that asks for nothing beyond the key is built from the row itself, without a subquery —
      *            the common case of `ownFieldsProjection()`, which brings the association only to load the id. The
      *            declared names are those of the **child's JSON**; the columns, those of **this** table. `null`
-     *            turns the shortcut off.
+     *            turns the shortcut off. A key whose every column is `NULL` reads as no bean, as the subquery
+     *            would; a key of several columns with one of them set reads as a bean with the others `null`.
      */
     fun <C : Any, U : Table<*>> addBeanField(
         fn: String,
@@ -356,10 +603,17 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
         fieldProjections.add { fields, ctx, bean, table ->
             val childPrjBean = getter(bean) ?: return@add
             // The key is already in this row: if the associated projection asks for nothing else, building it here
-            // avoids a subquery that would only rediscover the foreign key column.
-            if (relationKey != null && !relationKey.isEmpty() && !childQuery.projectsBeyond(childPrjBean, relationKey.names())) {
+            // avoids a subquery that would only rediscover the foreign key column. A key whose every column is NULL
+            // names no row, so the object is absent, as the subquery finds none.
+            val keyOnly = relationKey != null && !relationKey.isEmpty() &&
+                !childQuery.projectsBeyond(childPrjBean, relationKey.names())
+            if (keyOnly) {
                 val dialect = JsonDialect.of(ctx.dsl().dialect())
-                fields.add(JsonFieldEntry(fn, dialect.jsonObject(relationKey.entries(table)), JsonFieldType.RAW_JSON))
+                val entries = relationKey!!.entries(table)
+                val noKey = DSL.and(entries.map { it.field.isNull })
+                val keyObject =
+                    DSL.`when`(noKey, DSL.castNull(String::class.java)).otherwise(dialect.jsonObject(entries))
+                fields.add(JsonFieldEntry(fn, keyObject, JsonFieldType.RAW_JSON))
                 return@add
             }
             val childBuilder = JsonChildQueryBuilder<T, U>(ctx, table)
@@ -471,7 +725,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
         // criterion: it is where its default order lives, and rows aggregated in no order come however the database
         // finds them — not the same from one read to the next.
         val order: ((U) -> List<SortField<*>>)? =
-            if (childQuery.hasOrdering()) ({ tb -> childQuery.orderingOf(tb, listCriteria) }) else null
+            if (childQuery.hasOrdering()) ({ tb -> childQuery.orderingOf(tb, listCriteria, ctx) }) else null
         val slice = childPrjBeans as? HasSlice
         val child = childQuery.selectOrdered(ctx, childPrjBean, clause, order, slice?.limit, slice?.offset)
         return JsonFieldEntry(fn, DSL.field(child), JsonFieldType.RAW_JSON)
@@ -480,13 +734,18 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
     // :: Build
 
     /** Builds the mapping, ready to run. */
-    fun build(): JsonQuery<B, T> = Built()
+    fun build(): JsonQuery<B, T> = Built(null)
 
-    private inner class Built : JsonQuery<B, T> {
+    /** The query, its statements asked with the ambient values given (`null`: none). */
+    private inner class Built(override val ambient: QueryAmbient?) : JsonQuery<B, T> {
+
+        override fun withAmbient(ambient: QueryAmbient?): JsonQuery<B, T> = Built(ambient)
+
+        override fun newContext(): QueryContext = QueryContext(dsl(), ambient)
 
         private fun beans() = beanFactory ?: error("JsonQueryBuilder: setBeanFactory(...) was not configured")
         private fun tables() = tableFactory ?: error("JsonQueryBuilder: setTableFactory(...) was not configured")
-        private fun dsl() = (dslContextSupplier ?: error("JsonQueryBuilder: setDSLContextSupplier(...) was not configured"))()
+        private fun dsl() = requireDsl()
 
         override fun newBean(): B = beans()()
 
@@ -506,52 +765,20 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
 
         override fun fields(): List<JsonQueryField<B, T>> = fieldList
 
-        override fun insert(bean: B, projection: B?, onConflictDoNothing: Boolean): Boolean {
-            val dsl = dsl()
-            val inserted = tables()(INSERTED_ALIAS)
-            val target = unaliased(inserted)
-            val identity = target.identity?.field?.name
-            val primaryKey = target.primaryKey?.fields.orEmpty().map { it.name }.toSet()
-            val columns = fields().filter { it.isColumnOf(inserted) }
-
-            // What goes into the INSERT: what the projection marks (without one, what has a value) and the given primary key.
-            // Never the identity: the database generates it. Two declarations of the same column: the first with a value wins.
-            val values = LinkedHashMap<Field<*>, Any?>()
-            for (field in columns) {
-                val name = field.column(inserted).name
-                if (name == identity) continue
-                val value = field.get(bean)
-                val wanted = if (projection != null) field.projected(projection) else value != null
-                if (!wanted && !(name in primaryKey && value != null)) continue
-                val column = target.field(name) ?: continue
-                if (values[column] != null) continue
-                values[column] = value?.let { DSL.`val`(field.toColumn(it), column).value }
-            }
-
-            // Back to the bean goes every column, as the database holds it: column defaults, identity, triggers, and
-            // also what was written — a column keeps its own form of a value (a price at its scale, a date at its
-            // precision), and the bean would otherwise differ from the next read of the same row.
-            val readBack = newBean()
-            columns.forEach { it.mark(readBack) }
-
-            @Suppress("UNCHECKED_CAST")
-            val insert = (if (values.isEmpty()) dsl.insertInto(target).defaultValues() else dsl.insertInto(target).set(values as Map<Field<*>, *>))
-                .let { if (onConflictDoNothing) it.onConflictDoNothing() else it } as InsertReturningStep<*>
-            val ctx = QueryContext(dsl)
-            val row = projection(ctx, inserted, readBack)
-            val writtenKey = values.entries.filter { it.key.name in primaryKey }.associate { it.key.name to it.value }
-            val json = JsonDialect.of(dsl.dialect()).insertAndSelect(dsl, insert, inserted, INSERTED_ALIAS, row, writtenKey)
-                ?: return false
-            val stored = parseJson(json)
-            for (field in columns) {
-                field.set(bean, field.get(stored))
-            }
-            return true
-        }
-
         override fun select(prjBean: B?, whereClause: JsonWhereClause<T>): SelectQuery<Record1<String>> {
             if (prjBean != null) projectionCheck?.invoke(prjBean)
-            return select(QueryContext(dsl()), prjBean, whereClause, false)
+            val ctx = newContext()
+            val query = select(ctx, prjBean, whereClause, false)
+            ctx.checkJoins()
+            return query
+        }
+
+        override fun select(prjBean: B?, whereClause: JsonContextWhereClause<T>): SelectQuery<Record1<String>> {
+            if (prjBean != null) projectionCheck?.invoke(prjBean)
+            val ctx = newContext()
+            val query = select(ctx, prjBean, { t, q -> whereClause(t, q, ctx) }, false)
+            ctx.checkJoins()
+            return query
         }
 
         override fun select(
@@ -562,6 +789,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
             val row = projection(ctx, tbRoot, prjBean)
             val field = if (isAgg) JsonDialect.of(ctx.dsl().dialect()).jsonArrayAgg(row) else row
             val joinStep = ctx.dsl().select(field.`as`(tableName + "_json")).from(tbRoot)
+            ctx.attachJoins(joinStep.query, tbRoot)
             whereClause(tbRoot, joinStep)
             return joinStep.query
         }
@@ -576,7 +804,8 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
 
         override fun hasOrdering(): Boolean = ordering != null
 
-        override fun orderingOf(table: T, criteria: Any?): List<SortField<*>> = ordering?.invoke(table, criteria) ?: emptyList()
+        override fun orderingOf(table: T, criteria: Any?, ctx: QueryContext): List<SortField<*>> =
+            ordering?.invoke(table, criteria, ctx) ?: emptyList()
 
         override fun selectOrdered(
             ctx: QueryContext,
@@ -609,6 +838,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
             val agg = ctx.dsl()
                 .select(rows.`as`(tableName + "_json"))
                 .from(tbRoot)
+            ctx.attachJoins(agg.query, tbRoot)
             whereClause(tbRoot, agg)
             val aggQuery = agg.query
 
@@ -618,6 +848,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
             if (limit != null || offset != null) {
                 val tbSlice = tables()(tableName + ctx.nextUniqueInt())
                 val keep = ctx.dsl().select(primaryKeyOf(tbSlice)).from(tbSlice)
+                ctx.attachJoins(keep.query, tbSlice)
                 // The clause is typed on the projection column because that is how the rest of the API uses it; here
                 // it only adds conditions, and the type of the selected column does not reach it.
                 @Suppress("UNCHECKED_CAST")
@@ -647,6 +878,7 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
         ): SelectQuery<Record1<String>> {
             val tbSlice = tables()(tableName + ctx.nextUniqueInt())
             val slice = ctx.dsl().select(*tbSlice.fields()).from(tbSlice)
+            ctx.attachJoins(slice.query, tbSlice)
             // The clause is typed on the projection column because that is how the rest of the API uses it; here it
             // only adds conditions, and the type of the selected columns does not reach it.
             @Suppress("UNCHECKED_CAST")
@@ -660,10 +892,11 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
             // the aggregation: only there is it the order of the array.
             val tbRoot = tables()(tableName + ctx.nextUniqueInt())
             val sort = order?.invoke(tbRoot)
-            return ctx.dsl()
+            val rows = ctx.dsl()
                 .select(dialect.jsonArrayAgg(projection(ctx, tbRoot, prjBean), sort).`as`(tableName + "_json"))
                 .from(sliceQuery.asTable(tbRoot.name))
                 .query
+            return ctx.attachJoins(rows, tbRoot)
         }
 
         override fun projectsBeyond(prjBean: B?, fields: Collection<String>): Boolean {
@@ -706,11 +939,166 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
 
         override fun fetchToList(prjBean: B?, whereClause: JsonWhereClause<T>): List<B> =
             select(prjBean, whereClause).fetch().mapNotNull { rec -> rec.value1()?.let(::parseJson) }
+
+        override fun fetchOne(prjBean: B?, whereClause: JsonContextWhereClause<T>): B? =
+            select(prjBean, whereClause).fetchOne()?.value1()?.let(::parseJson)
+
+        override fun fetchToList(prjBean: B?, whereClause: JsonContextWhereClause<T>): List<B> =
+            select(prjBean, whereClause).fetch().mapNotNull { rec -> rec.value1()?.let(::parseJson) }
+
+        override fun fetchAndCount(
+            prjBean: B?,
+            where: JsonConditions<T>,
+            order: JsonOrder<T>?,
+            offset: Int,
+            limit: Int,
+        ): Counted<B> {
+            if (prjBean != null) projectionCheck?.invoke(prjBean)
+            runLazyInit()
+            val ctx = newContext()
+            val dsl = ctx.dsl()
+
+            // The count: a select of its own, with its own alias, in the slice's select list as an uncorrelated scalar
+            // subquery, which the database may run once and plan apart from the slice. A window count was set aside:
+            // it shares one scan, so the count would read in the slice's order and the slice would wait for the
+            // count's full read.
+            val tbCount = tables()(tableName + ctx.nextUniqueInt())
+            val count = dsl.selectCount().from(tbCount).query
+            ctx.attachJoins(count, tbCount)
+            where(tbCount, ctx)?.let(count::addConditions)
+
+            val tbRoot = tables()(tableName + ctx.nextUniqueInt())
+            val json = projection(ctx, tbRoot, prjBean).`as`(tableName + "_json")
+            val query = dsl.select(json, DSL.field(count).`as`(TOTAL_COLUMN)).from(tbRoot).query
+            ctx.attachJoins(query, tbRoot)
+            where(tbRoot, ctx)?.let(query::addConditions)
+            order?.invoke(tbRoot, ctx)?.takeIf { it.isNotEmpty() }?.let { query.addOrderBy(it) }
+            if (limit > 0) query.addLimit(limit)
+            if (offset > 0) query.addOffset(offset)
+            ctx.checkJoins()
+
+            val items = ArrayList<B>()
+            var totalItems: Int? = null
+            for (rec in query.fetch()) {
+                totalItems = rec.get(TOTAL_COLUMN, Int::class.java)
+                rec.get(0, String::class.java)?.let { items.add(parseJson(it)) }
+            }
+            // No row brought the total: none match (when nothing was skipped), or the slice starts past the last one
+            // — the one case that asks again.
+            val total = totalItems ?: if (offset > 0) count.fetchOne()!!.value1() else 0
+            return Counted(items, total)
+        }
+
+        override fun aggregate(spec: AggregateSpec<T>): List<AggregateRow> {
+            runLazyInit()
+            val ctx = newContext()
+            val table = tables()(ctx.alias(tableName))
+            return Aggregates.run(spec, ctx, table, ::sourceOf)
+        }
+
+        override fun distinctValues(
+            field: String,
+            where: JsonConditions<T>?,
+            options: DistinctValues.Options,
+        ): DistinctValues {
+            runLazyInit()
+            val checked = DistinctValues.check(options)
+            val what = "$tableName.$field"
+            val scalar = scalars[field]
+                ?: throw InvalidRequestException("distinct values: $what is not a scalar field of the mapping")
+            if (scalar.type == JsonFieldType.BINARY || scalar.type == JsonFieldType.DATETIME ||
+                scalar.type == JsonFieldType.RAW_JSON
+            ) {
+                throw InvalidRequestException("distinct values of $what, a field of type ${scalar.type}")
+            }
+            val labelName = checked.label
+            val label = labelName?.let { scalars[it] }
+            if (labelName != null && (label == null || label.type != JsonFieldType.STRING || labelName == field)) {
+                throw InvalidRequestException(
+                    "distinct values of $what labelled by $labelName, which is not another text field of the mapping"
+                )
+            }
+            val text = checked.text
+            if (text == "") return DistinctValues(emptyList(), false)
+            // a text is looked for in the label, when there is one
+            if (text != null && label == null && scalar.type != JsonFieldType.STRING) {
+                throw InvalidRequestException("distinct values of $what by a text need a text field")
+            }
+            val labelled = label != null
+            val size = DistinctValues.candidates(checked.limit)
+
+            class Read(val values: List<DistinctValues.Value>, val more: Boolean)
+            val read = { extra: JsonConditions<T> ->
+                val spec = AggregateSpec<T>()
+                if (labelled) spec.groupBy("l", labelName!!).orderBy("l")
+                spec.groupBy("v", field)
+                    .orderBy("v")
+                    .measure("n", Measure.count())
+                    .where { t, ctx ->
+                        DSL.and(conditionOf(where, t, ctx), scalar.column(t, ctx).isNotNull, extra(t, ctx))
+                    }
+                    .limit(size + 1)
+                val rows = aggregate(spec)
+                val values = rows.take(size).map {
+                    val labelOf = if (labelled) it.get("l", String::class) else null
+                    DistinctValues.Value(it["v"], it.get("n", Long::class)!!, labelOf)
+                }
+                Read(values, rows.size > size)
+            }
+
+            if (text == null) {
+                val all = read { _, _ -> DSL.noCondition() }
+                val values = ArrayList(all.values)
+                if (checked.blank) {
+                    val blank = aggregate(
+                        AggregateSpec<T>().measure("n", Measure.count())
+                            .where { t, ctx -> DSL.and(conditionOf(where, t, ctx), scalar.column(t, ctx).isNull) }
+                    )
+                    val n = blank.firstOrNull()?.get("n", Long::class) ?: 0L
+                    if (n > 0) values.add(0, DistinctValues.Value(null, n, null))
+                }
+                return DistinctValues.answer(values, checked, all.more, labelled)
+            }
+
+            // the values that start with the text first; those that have it elsewhere, if the first do not fill
+            val pattern = TextCriterion.escape(text)
+            val searched = { t: T, ctx: QueryContext ->
+                @Suppress("UNCHECKED_CAST")
+                CriterionTranslator.folded((if (labelled) label!! else scalar).column(t, ctx) as Field<String?>)
+            }
+            val starts: JsonConditions<T> = { t, ctx -> searched(t, ctx).like("$pattern%", TextCriterion.ESCAPE) }
+            val first = read(starts)
+            if (first.values.size > checked.limit) {
+                return DistinctValues.answer(first.values, checked, true, labelled)
+            }
+            val rest = read { t, ctx ->
+                DSL.and(searched(t, ctx).like("%$pattern%", TextCriterion.ESCAPE), DSL.not(starts(t, ctx)!!))
+            }
+            return DistinctValues.answer(first.values + rest.values, checked, first.more || rest.more, labelled)
+        }
     }
 
+    /** The expression of a field of the mapping (by name) or of an expression of its table. */
+    private fun sourceOf(source: Measure.Source<T>, table: T, ctx: QueryContext): Field<*> {
+        source.expression?.let { return it(table, ctx) }
+        val scalar = scalars[source.field]
+            ?: throw InvalidRequestException(
+                "aggregate: ${source.field} is not a scalar field of the mapping $tableName",
+            )
+        return scalar.column(table, ctx)
+    }
+
+    /** The caller's conditions, none when it gives none. */
+    private fun conditionOf(where: JsonConditions<T>?, table: T, ctx: QueryContext): Condition =
+        where?.invoke(table, ctx) ?: DSL.noCondition()
+
     private companion object {
+        /** The column of `fetchAndCount`'s total, beside each row's JSON. */
+        const val TOTAL_COLUMN = "_total"
+
         val INSTANT_SENTINEL: Instant = Instant.fromEpochMilliseconds(0L)
         val LOCAL_DATE_SENTINEL: LocalDate = LocalDate.of(1970, 1, 1)
+        val LOCAL_DATE_TIME_SENTINEL: LocalDateTime = LocalDateTime.of(1970, 1, 1, 0, 0)
         val UUID_SENTINEL: UUID = UUID(0L, 0L)
 
         /**
@@ -755,12 +1143,6 @@ class JsonQueryBuilder<B : Any, T : Table<*>> {
          * @throws IllegalStateException if the table declares no primary key, or if it is composite — a
          *         single-column `IN` cannot express it, and approximate SQL would silently return the wrong collection
          */
-        /** The alias of the inserted row, in the query that reads it back. */
-        private const val INSERTED_ALIAS = "inserted"
-
-        /** The table behind an aliased instance (the `INSERT` goes to the table, not the alias). */
-        private fun unaliased(table: Table<*>): Table<*> = (table as? org.jooq.impl.TableImpl<*>)?.`$aliased`() ?: table
-
         fun primaryKeyOf(table: Table<*>): Field<Any?> {
             val pk = table.primaryKey
             if (pk == null || pk.fields.isEmpty()) {

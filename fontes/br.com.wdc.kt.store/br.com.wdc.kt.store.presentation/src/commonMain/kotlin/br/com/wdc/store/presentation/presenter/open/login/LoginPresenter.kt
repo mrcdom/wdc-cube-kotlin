@@ -2,6 +2,7 @@ package br.com.wdc.store.presentation.presenter.open.login
 
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException
+import br.com.wdc.framework.api.session.SessionStructs
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeIntent
@@ -14,9 +15,7 @@ import br.com.wdc.store.presentation.i18n.errorSigninSessionEnded
 import br.com.wdc.store.presentation.i18n.errorSigninTooMany
 import br.com.wdc.store.presentation.i18n.errorSigninTooManySeconds
 import br.com.wdc.store.presentation.i18n.errorSigninUnrecognized
-import br.com.wdc.store.presentation.presenter.hasApiError
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
-import br.com.wdc.store.presentation.presenter.signIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -88,11 +87,17 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
 
     private suspend fun onEnter(userName: String?, password: String) {
         scope.userName = userName
+        if (userName.isNullOrBlank()) {
+            // nobody is named so: refused here as a user not recognized, without asking the server
+            app.subject = null
+            alertUserOrPasswordNotRecognize()
+            return
+        }
         scope.loading = true
         scope.error = null
 
         val signedIn = try {
-            app.signIn(userName = userName ?: "", password = password)
+            app.session.signIn(userName, password)
         } catch (caught: CancellationException) {
             scope.loading = false
             throw caught
@@ -102,10 +107,14 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
             throw caught
         } catch (caught: Exception) {
             scope.loading = false
-            when {
-                caught.hasApiError(Api.Error.UNAVAILABLE) -> alertDatabaseIsOffline()
-                caught.hasApiError(Api.Error.TOO_MANY_REQUESTS) ->
-                    alertTooManyAttempts((caught as ApiException).params["seconds"]?.toLongOrNull())
+            app.subject = null
+            // the application ended while the sign-in was on its way: the session ended with it, and no one is told
+            if (app.session.isClosed) return
+            when ((caught as? ApiException)?.error) {
+                SessionStructs.Error.INVALID_CREDENTIALS -> alertUserOrPasswordNotRecognize()
+                Api.Error.UNAVAILABLE -> alertDatabaseIsOffline()
+                // the seconds to wait come with the refusal
+                Api.Error.TOO_MANY_REQUESTS -> alertTooManyAttempts((caught as ApiException).params["seconds"]?.toLongOrNull())
                 else -> {
                     LOG.error("onEnter", caught)
                     alertConnectionError(caught)
@@ -114,18 +123,12 @@ class LoginPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplica
             return
         }
 
-        if (signedIn == null) {
-            scope.loading = false
-            app.subject = null
-            alertUserOrPasswordNotRecognize()
-            return
-        }
-
         // The credentials are checked apart from the way to the home: the home may fail to open (the navigation is
         // then undone, and the login is back as it was), and then the sign-in is undone too, and the login says so.
-        // The fields stay disabled (loading) until the home opened or the sign-in was undone.
-        app.startSession(signedIn)
+        // The fields stay disabled (loading) until the home opened or the sign-in was undone. The start of the session
+        // is inside: what the application reads for its user there may fail too, and the sign-in is undone the same way.
         try {
+            app.startSession(signedIn.user, signedIn.persistentToken)
             HomeKeys(app).flip()
             scope.loading = false
         } catch (caught: Throwable) {

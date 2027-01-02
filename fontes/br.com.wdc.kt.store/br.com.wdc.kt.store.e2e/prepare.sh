@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
-# Builds what the browser tests open: the TypeScript client's bundle (into the remote host's resources), the
-# native web, Compose web and Kotlin remote clients (deployed to fontes/work/deployment), and the backend.
+# Builds what the browser tests open: the web clients, each deployed to its context in fontes/work/deployment (the
+# TypeScript remote client by its build, the native web, Compose web and Kotlin remote clients by their deploy.sh),
+# and the backend.
 set -euo pipefail
 
 E2E_DIR="$(cd "$(dirname "$0")" && pwd)"

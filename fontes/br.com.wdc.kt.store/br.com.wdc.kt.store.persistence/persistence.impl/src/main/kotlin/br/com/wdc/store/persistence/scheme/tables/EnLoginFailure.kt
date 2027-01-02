@@ -4,6 +4,7 @@
 package br.com.wdc.store.persistence.scheme.tables
 
 
+import br.com.wdc.framework.jooq.Zoneless.WallClockBinding
 import br.com.wdc.store.persistence.scheme.Public
 import br.com.wdc.store.persistence.scheme.keys.PK_LOGIN_FAILURE
 
@@ -65,7 +66,7 @@ open class EnLoginFailure(
 
     val FAILURES: TableField<Record, Int?> = createField(DSL.name("FAILURES"), SQLDataType.INTEGER.nullable(false), this, "")
 
-    val LAST_FAILURE: TableField<Record, LocalDateTime?> = createField(DSL.name("LAST_FAILURE"), SQLDataType.LOCALDATETIME(6).nullable(false), this, "")
+    val LAST_FAILURE: TableField<Record, LocalDateTime?> = createField(DSL.name("LAST_FAILURE"), SQLDataType.LOCALDATETIME(6).nullable(false), this, "", WallClockBinding())
 
     private constructor(alias: Name, aliased: Table<Record>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<Record>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)

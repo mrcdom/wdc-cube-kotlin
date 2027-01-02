@@ -1,7 +1,7 @@
 # 0067. A work directory keeps its own key
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Amends [0044](0044-the-store-calls-actions.md) (what the backend does without `security.jwt.secret`); amends [0014](0014-explicit-work-directory.md)
+- **Status:** Accepted. Amends [0044](0044-the-store-calls-actions.md) (what the backend does without `security.jwt.secret`); amends [0014](0014-explicit-work-directory.md). Amended by [0179](0179-the-jwt-secret-rule-is-the-sign-ins.md): the host checks the key the file holds with the rule, as it checks a configured one, and the file is read as it is. Amended by [0180](0180-the-work-directory-is-the-frameworks.md): the kept key is the framework sign-in's `JwtSecretFile`. Amended by [0184](0184-the-configuration-is-versioned-and-the-secrets-are-local.md): `application.toml` is versioned, and the secret goes in `application.local.toml`.
 
 ## Context
 

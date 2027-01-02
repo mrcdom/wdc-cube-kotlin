@@ -9,12 +9,8 @@ import br.com.wdc.store.api.product.ProductQuery
 import br.com.wdc.store.api.purchase.PurchaseCreate
 import br.com.wdc.store.api.purchase.PurchasesPageQuery
 import br.com.wdc.store.api.purchase.ReceiptQuery
-import br.com.wdc.store.api.session.SessionQuery
-import br.com.wdc.store.api.session.SessionRenew
-import br.com.wdc.store.api.session.SessionResume
-import br.com.wdc.store.api.session.SignIn
-import br.com.wdc.store.api.session.SignInChallenge
-import br.com.wdc.store.api.session.SignOut
+import br.com.wdc.framework.api.session.SessionApi
+import br.com.wdc.store.api.session.IntentKeyQuery
 
 /**
  * The WDC Store's actions: what its presenters ask of the server, and nothing else. A package per subject holds its
@@ -26,7 +22,10 @@ import br.com.wdc.store.api.session.SignOut
  */
 object StoreApi {
 
-    /** Every action, for the server to serve and to check it does each. */
+    /** The most rows a list action answers: the cap the server's reads have (its `RowCap.MAX_ROWS`). */
+    const val MAX_ROWS: Int = 1000
+
+    /** Every action, for the server to serve and to check it does each: the Store's, then the session's ([SessionApi]). */
     val ALL: List<ActionContract<*, *, *>> = listOf(
         ProductListQuery.Contract,
         ProductPricesQuery.Contract,
@@ -36,11 +35,6 @@ object StoreApi {
         PurchasesPageQuery.Contract,
         ReceiptQuery.Contract,
         PurchaseCreate.Contract,
-        SignInChallenge.Contract,
-        SignIn.Contract,
-        SessionResume.Contract,
-        SessionRenew.Contract,
-        SignOut.Contract,
-        SessionQuery.Contract,
-    )
+        IntentKeyQuery.Contract,
+    ) + SessionApi.ALL
 }

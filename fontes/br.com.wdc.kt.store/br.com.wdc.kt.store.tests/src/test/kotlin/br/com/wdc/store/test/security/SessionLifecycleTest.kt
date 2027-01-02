@@ -1,9 +1,7 @@
 package br.com.wdc.store.test.security
 
-import br.com.wdc.framework.api.Api
-import br.com.wdc.framework.api.ApiException
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
-import br.com.wdc.store.api.impl.StoreCaller
+import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
@@ -22,6 +20,7 @@ import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.RestTestEnvironment
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
+import br.com.wdc.store.test.util.inRealTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -33,7 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.extension.RegisterExtension
 
@@ -58,7 +57,7 @@ class RestSessionLifecycleTest {
     fun signOut() = env.logout()
 
     @Test
-    fun aRenewal_replacesTheRefreshToken(): Unit = runBlocking {
+    fun aRenewal_replacesTheRefreshToken() = runTest {
         env.loginAs("jdoe")
         val client = env.session!!
         val oldRefreshToken = client.refreshToken!!
@@ -70,7 +69,7 @@ class RestSessionLifecycleTest {
     }
 
     @Test
-    fun aRenewalTheServerRefuses_losesTheSession(): Unit = runBlocking {
+    fun aRenewalTheServerRefuses_losesTheSession() = runTest {
         env.loginAs("jdoe")
         val client = env.session!!
         server.logout(client.refreshToken!!)
@@ -128,7 +127,7 @@ class AppSessionLifecycleTest {
     }
 
     /** Waits for the navigation the application started on its own. */
-    private suspend fun untilTheLogin(): LoginViewMock = withTimeout(5_000) {
+    private suspend fun untilTheLogin(): LoginViewMock = inRealTime {
         while (app.getRootView()?.contentView !is LoginViewMock) delay(10)
         LoginViewMock.cast(app.getRootView()!!.contentView)
     }
@@ -140,7 +139,7 @@ class AppSessionLifecycleTest {
         StoreDSLContext.BEAN.get().fetchCount(EN_USER_SESSION, EN_USER_SESSION.USERID.eq(DBReset.JOHN_DOE_ID))
 
     @Test
-    fun signingIn_opensASession_andKeepsItsTokenForTheNextRun(): Unit = runBlocking {
+    fun signingIn_opensASession_andKeepsItsTokenForTheNextRun() = runTest {
         signIn()
         assertTrue(app.session.isOpen)
         assertNotNull(persistentStore.get(StorageKeys.AUTH_TOKEN))
@@ -148,19 +147,18 @@ class AppSessionLifecycleTest {
     }
 
     @Test
-    fun anActionRefusedForItsToken_renewsTheSession_andGoesOn(): Unit = runBlocking {
+    fun anActionRefusedForItsToken_renewsTheSession_andGoesOn() = runTest {
         val home = signIn()
         val before = storedRefreshToken()
         // the next action is refused as if its token had expired, the server's answer for one: the app's runner renews
         // the session and runs it again (a renewal in the same second may give the same access token: the refusal is
         // counted, not told by the token)
         var refusals = 0
-        app.actions = app.runnerFor { token ->
-            if (refusals++ == 0) throw ApiException(Api.Error.SESSION_EXPIRED)
-            StoreCaller.of(token?.let { server.resolveToken(it) })
-        }
+        app.runner = app.runnerFor(
+            StoreApiImpls.registry { token -> if (refusals++ == 0) null else server.resolveToken(token) },
+        )
 
-        withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
+        inRealTime { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
 
         assertEquals(2, refusals, "refused once, and run again")
         assertEquals(1, sessionsOfJdoe(), "the same session")
@@ -170,33 +168,32 @@ class AppSessionLifecycleTest {
     }
 
     @Test
-    fun aRenewalTheRunnerMakes_givesTheUserTheRolesTheyHaveNow(): Unit = runBlocking {
+    fun aRenewalTheRunnerMakes_givesTheUserTheRolesTheyHaveNow() = runTest {
         val home = signIn()
         assertEquals(setOf("CUSTOMER"), app.subject!!.roles)
         // changed behind the repository's back: the session goes on, and its renewal reads the user again
         StoreDSLContext.BEAN.get().update(EN_USER).set(EN_USER.ROLES, "MANAGER").where(EN_USER.ID.eq(DBReset.JOHN_DOE_ID)).execute()
         var refusals = 0
-        app.actions = app.runnerFor { token ->
-            if (refusals++ == 0) throw ApiException(Api.Error.SESSION_EXPIRED)
-            StoreCaller.of(token?.let { server.resolveToken(it) })
-        }
+        app.runner = app.runnerFor(
+            StoreApiImpls.registry { token -> if (refusals++ == 0) null else server.resolveToken(token) },
+        )
 
-        withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
+        inRealTime { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
 
         assertEquals(setOf("MANAGER"), app.subject!!.roles, "the screens offer what the user may do now")
     }
 
     @Test
-    fun aLostSession_takesTheUserToTheLogin_toldWhy_keepingTheSavedCart_andTheApplicationGoesOnWorking(): Unit = runBlocking {
+    fun aLostSession_takesTheUserToTheLogin_toldWhy_keepingTheSavedCart_andTheApplicationGoesOnWorking() = runTest {
         val home = signIn()
         sessionStore.set(StorageKeys.CART, "the saved cart")
         // the user's sessions are ended (a new password, say): the next action is refused, and so is the renewal
         server.endSessionsOf(DBReset.JOHN_DOE_ID)
 
-        withTimeout(5_000) { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
+        inRealTime { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
 
         val login = untilTheLogin()
-        withTimeout(5_000) { while (login.scope.error?.message != Message.errorSigninSessionEnded()) delay(10) }
+        inRealTime { while (login.scope.error?.message != Message.errorSigninSessionEnded()) delay(10) }
         assertNull(app.subject)
         assertTrue(!app.session.isOpen)
         assertNull(persistentStore.get(StorageKeys.AUTH_TOKEN))
@@ -204,37 +201,40 @@ class AppSessionLifecycleTest {
         assertNull(app.rootScope.errorMessage, "no unexpected-error alert")
 
         // nothing is left waiting: the user signs in again
-        withTimeout(5_000) { signIn() }
+        inRealTime { signIn() }
         assertNotNull(app.subject)
     }
 
     @Test
-    fun aRefusalThatArrivesAfterTheRelease_doesNothing(): Unit = runBlocking {
+    fun aRefusalThatArrivesAfterTheRelease_doesNothing() = runTest {
         val home = signIn()
         val token = persistentStore.get(StorageKeys.AUTH_TOKEN)
         val asked = CompletableDeferred<Unit>()
         val released = CompletableDeferred<Unit>()
-        app.actions = app.runnerFor {
-            asked.complete(Unit)
-            runBlocking { released.await() }
-            throw ApiException(Api.Error.SESSION_EXPIRED)
-        }
+        // the token is refused as one the server no longer knows, once the app was released
+        app.runner = app.runnerFor(
+            StoreApiImpls.registry {
+                asked.complete(Unit)
+                runBlocking { released.await() }
+                null
+            },
+        )
         val pending = launch(Dispatchers.Default) {
             runCatching { home.getProductsPanelScope().onOpenProduct(DBReset.WILSON_BALL_ID) }
         }
-        withTimeout(5_000) { asked.await() }
+        inRealTime { asked.await() }
         val before = app.navigationsStarted
         app.release()
         released.complete(Unit)
-        withTimeout(5_000) { pending.join() }
-        delay(100)
+        inRealTime { pending.join() }
+        inRealTime { delay(100) }
 
         assertEquals(before, app.navigationsStarted, "no way to the login")
         assertEquals(token, persistentStore.get(StorageKeys.AUTH_TOKEN), "the persistent sign-in stays, for the next run")
     }
 
     @Test
-    fun signingOut_endsTheSessionOnTheServer_andForgetsEverything(): Unit = runBlocking {
+    fun signingOut_endsTheSessionOnTheServer_andForgetsEverything() = runTest {
         val home = signIn()
 
         home.scope.onExit()

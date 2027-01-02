@@ -52,6 +52,15 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
     /** The request of the last Back or Forward whose answer has not been drawn; `null` when none waits. */
     private var historyRequestId: Int? = null
 
+    /**
+     * Whether the page is not connected: from the moment its socket drops until a handshake is answered, once one of
+     * its handshakes was answered. Meanwhile the page takes no event of its views ([RemoteBridge.submit]), and the
+     * browser's scope shows the attempt (`error`). A page whose handshake was never answered is not down: it has no
+     * view of the host's yet, and its start waits for the connection.
+     */
+    var down = false
+        private set
+
     /** The request just submitted is a Back or Forward of the browser's: its answer gives the entry the browser is at. */
     fun historyRequested() {
         historyRequestId = requestCount - 1
@@ -246,12 +255,13 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
 
         // the browser may tell the end of a socket twice — an error, then the close: it ends once
         var ended = false
-        fun disconnected(cause: Any?) {
+        fun disconnected() {
             if (ended || socket !== ws) return
             ended = true
             socket = null
             handshaking = false
             firstMessageDue = false
+            goDown()
             bridge.isConnected = false
             // what is held came on this connection, which the host counts as delivered: it is drawn, its storage and
             // its answered requests included (a reattached session then sends every scope whole again)
@@ -262,7 +272,7 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             stepAddressShown = false
             stopSubmitting()
             // an out-of-date page does not come back by reconnecting
-            if (!bridge.outdated) bridge.reconnect.reconnect(cause)
+            if (!bridge.outdated) bridge.reconnect.reconnect()
         }
 
         ws.onopen = {
@@ -287,6 +297,7 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
                 hello.newPage = !pageAnswered
                 hello.path = bridge.path
                 hello.clientKey = clientKey
+                hello.appId = bridge.id
                 hello.protocol = RemoteBridge.PROTOCOL_VERSION
                 try {
                     ws.send(JSON.stringify(hello))
@@ -298,7 +309,7 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
                 }
             }
         }
-        ws.onerror = { disconnected(it) }
+        ws.onerror = { disconnected() }
         fun closed(event: CloseEvent) {
             // a socket this page already let go of: what the host says on it is about no session it has now
             if (socket !== ws) return
@@ -306,20 +317,21 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
                 CLOSE_SESSION_REPLACED -> {
                     // another tab or window took the session over: stop, and do not reconnect, which would take it back
                     bridge.markTakenOver()
-                    disconnected(event)
+                    disconnected()
                 }
                 CLOSE_SESSION_INVALID -> {
                     // the host does not know the session: the page reloads, to take another, or stops when refused
                     // again
                     bridge.sessionInvalid()
                     if (bridge.outdated) {
-                        disconnected(event)
+                        disconnected()
                     } else {
                         // ends as any other connection does, but the page reloads instead of reconnecting
                         ended = true
                         socket = null
                         handshaking = false
                         firstMessageDue = false
+                        goDown()
                         bridge.isConnected = false
                         releaseHeldLater(held)
                         stopKeepAliveChecks()
@@ -332,9 +344,9 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
                     // the host does not speak this page's version: out of date, also when the answer that said so was
                     // lost
                     bridge.markOutdated()
-                    disconnected(event)
+                    disconnected()
                 }
-                else -> disconnected(event)
+                else -> disconnected()
             }
         }
         ws.onclose = { event -> closed(event as CloseEvent) }
@@ -353,6 +365,16 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
     }
 
     /**
+     * The socket dropped: a page that was answered is down, and what its views set for an event that has not gone is
+     * dropped, so that nothing the user did before the drop goes with an event after it.
+     */
+    private fun goDown() {
+        if (!pageAnswered) return
+        down = true
+        bridge.dropForm()
+    }
+
+    /**
      * The answer to the handshake: the connection's key, and the last request the host ran — the queue drops what it
      * answered and sends the rest again, in the first message, which goes at once. The rest of it (an address, scopes)
      * is drawn as in any message. Whether the answer is this connection's.
@@ -368,6 +390,10 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         if (socket !== ws) return false
         bridge.sessionAccepted()
         handshaking = false
+        down = false
+        // the page takes events again: the attempt it showed goes with it (the count stays until the host answers past
+        // the handshake)
+        bridge.reconnect.connected()
         pageAnswered = true
 
         val answered = (answer.requestId as Number).toInt()
@@ -500,30 +526,6 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
         }
     }
 
-    /**
-     * Shows [uri] as the page's address. The first one of the page and the answer to a Back or Forward take the place
-     * of the browser's entry ([replace]): the first would otherwise leave behind the address the page was opened at,
-     * which Back would revisit, and the answer to a Back is the entry the browser is on. Any other address is a new
-     * entry, which keeps the address of the entry before it (`before`); the address the page is at already, none. An
-     * address that replaces the entry as the application asked ([stepBack]) and is the entry before goes back to it
-     * instead, so Back from there does not come to the entry left; the `popstate` of that Back tells the host
-     * nothing, since the page is at that address already. Whether the address changed.
-     */
-    private fun showAddress(uri: String, replace: Boolean, stepBack: Boolean): Boolean {
-        val hash = "#$uri"
-        if (window.location.hash == hash) return false
-        if (replace) {
-            val state = window.history.state
-            val before = state?.asDynamic()?.before
-            if (stepBack && before == hash) window.history.back() else window.history.replaceState(state, "", hash)
-        } else {
-            val state = js("({})")
-            state.before = window.location.hash
-            window.history.pushState(state, "", hash)
-        }
-        return true
-    }
-
     private fun draw(response: dynamic) {
         val answered = response.requestId as? Number
         if (answered != null) dropAnswered(answered.toInt())
@@ -537,12 +539,17 @@ internal class RequestChannel(private val bridge: RemoteBridge) {
             bridge.path = uri as String
             // the page's first address, and the answer to a Back, take the place of the browser's entry; so does every
             // address of a step after the one that made its entry (an action's progress, and then its answer): one
-            // entry per step of the user's; and so does an address the application said replaces the entry, which goes
-            // back to the entry before when it is that address (a dialog opened from a record and closed)
-            val asked = response.uriReplace == true && back == null
-            val replace = asked || back != null || bridge.firstAddressDue || (step != null && stepAddressShown)
-            if (showAddress(uri, replace, asked) && step != null) stepAddressShown = true
+            // entry per step of the user's; and so does an address the application said replaces the entry, and the
+            // entries before it under the places it names, which goes back to the entry before them when it is that
+            // address (a dialog opened from a record and closed); and so does the host's address after a Back or
+            // Forward made while the page was not connected, which the host never saw: the two agree again
+            val marked = response.uriReplace == true && back == null
+            val asked = if (marked) BrowserHistory.placesUnder(response.uriReplaceUnder) else null
+            val replace = asked != null || back != null || bridge.firstAddressDue || bridge.addressMovedWhileDown ||
+                (step != null && stepAddressShown)
+            if (BrowserHistory.showAddress(uri, replace, asked) && step != null) stepAddressShown = true
             bridge.firstAddressDue = false
+            bridge.addressMovedWhileDown = false
             historyRequestId = null
         }
         if (step == "ends") stepAddressShown = false

@@ -4,14 +4,23 @@ import br.com.wdc.framework.commons.gson.JsonExtensibleObjectOutput
 import br.com.wdc.framework.commons.locale.ClientLocale
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
+import br.com.wdc.framework.commons.storage.ClientStorage
 import br.com.wdc.framework.cube.ChosenFile
+import br.com.wdc.framework.cube.ClientHost
 import br.com.wdc.framework.cube.ClientInputException
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.framework.cube.Download
+import br.com.wdc.framework.cube.HistoryReplace
 import br.com.wdc.framework.cube.Scope
 import com.google.gson.stream.JsonWriter
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import java.io.StringWriter
@@ -20,6 +29,7 @@ import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import kotlin.time.Duration
@@ -178,6 +188,14 @@ class RemoteApplicationSupport(
     @Volatile
     private var lastClientAddress: String? = null
 
+    /**
+     * The client address the session was made for ([RemoteApplicationRegistry.getOrCreate]), set in the same step as
+     * the registry's check of that address's share, before any connection is attached: what the share counts. `null`
+     * for a session made with no address.
+     */
+    @Volatile
+    internal var madeFor: String? = null
+
     /** [clientAddress], or `127.0.0.1` when there is none: for the log. */
     val clientIp: String get() = clientAddress ?: "127.0.0.1"
 
@@ -283,12 +301,17 @@ class RemoteApplicationSupport(
     private var sentPublications = 0L
 
     /**
-     * The last publication whose address takes the place of the history's current entry
-     * ([CubeApplication.replaceHistoryEntry]): a message that carries a publication up to it, and after the one the
-     * last message carried, says so (`uriReplace`).
+     * The last publication whose address takes the place of the history's current entry, and what it does to the
+     * history ([CubeApplication.replaceHistoryEntry], [CubeApplication.replaceHistoryEntries]): a message that
+     * carries a publication up to it, and after the one the last message carried, says so (`uriReplace`, and
+     * `uriReplaceUnder` with the names of the places under the place it names). One value, written in the turn of the
+     * actions and read once per message, so a message never pairs one publication's number with another's mark.
      */
     @Volatile
-    private var replacingPublication = 0L
+    private var replacing = Replacing(0L, HistoryReplace.CURRENT)
+
+    /** A marked publication: its number and its mark. */
+    private class Replacing(val publication: Long, val replace: HistoryReplace)
 
     /** The address the last message carried; `null` after a handshake, so that the new connection gets it. */
     private var lastSentUri: String? = null
@@ -328,9 +351,55 @@ class RemoteApplicationSupport(
     /** Whether the session is past its life at [now] (epoch millis). */
     fun isExpired(now: Long): Boolean = expireMoment < now
 
-    /** Releases the browser's view (and with it every view), the browser, and leaves the registry. */
-    fun release() {
+    private val releaseDone = AtomicBoolean(false)
+
+    /**
+     * Where the [client host][clientHost] runs the calls of a delivery: blocking I/O, off the turn of the actions.
+     * Cancelled with the session.
+     */
+    private val offTurn = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO +
+            CoroutineExceptionHandler { _, failure -> LOG.error("A call off the turn failed", failure) }
+    )
+
+    /** Whether the session was let go of ([release]). */
+    internal val isReleased: Boolean get() = releaseDone.get()
+
+    /**
+     * Lets go of the application once, whatever comes to it first (a close, the expiry, its client gone elsewhere):
+     * the session first, which leaves the registry with it, then [releaseApp], which releases the application itself
+     * (its presenters, what it holds on the server). A session whose release fails still has its application
+     * released. The application's [RemoteApplication.release] calls it: `remote.release { super.release() }`.
+     */
+    fun release(releaseApp: () -> Unit) {
+        val first = try {
+            releaseSession()
+        } catch (caught: Exception) {
+            // it was let go of: what failed in it does not keep the application from being released
+            LOG.error("Releasing remote session {}", RemoteAppSecurity.logName(id), caught)
+            true
+        }
+        if (!first) return
         try {
+            releaseApp()
+        } catch (caught: Exception) {
+            LOG.error("Releasing remote session {}", RemoteAppSecurity.logName(id), caught)
+        } finally {
+            // the release of its calls may have marked it for a flush again
+            registry?.forget(this)
+        }
+    }
+
+    /**
+     * Lets go of the session — once: the calls off the turn its host started stop, the files asked for fail, the
+     * browser's view (and with it every view) and the browser are released, and the session leaves the registry.
+     *
+     * @return `true` the first time; `false` when it was released already, and the caller has nothing to do
+     */
+    private fun releaseSession(): Boolean {
+        if (!releaseDone.compareAndSet(false, true)) return false
+        try {
+            offTurn.cancel()
             clientFiles.failAll("the session was released")
             browserView.release()
             browser.release()
@@ -338,6 +407,33 @@ class RemoteApplicationSupport(
             registry?.forget(this)
             LOG.debug("Session released: {}", RemoteAppSecurity.logName(id))
         }
+        return true
+    }
+
+    /**
+     * The client as its application's hooks see it ([CubeApplication.useHost]): the calls of a delivery on this
+     * session's I/O scope, the files and the ciphered values from this connection, what the browser keeps, the address
+     * and the client's network address.
+     */
+    fun clientHost(): ClientHost = object : ClientHost {
+        override fun startOffTurn(call: suspend () -> Unit) {
+            offTurn.launch { call() }
+        }
+
+        override fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray =
+            this@RemoteApplicationSupport.requestClientFile(file, limit, head)
+
+        override fun deliveriesSettled() = this@RemoteApplicationSupport.deliveriesSettled()
+
+        override fun decipherClientValue(text: String): String = dataSecurity.b64Decipher(text)
+
+        override fun sessionStore(): ClientStorage = clientStorage.session()
+
+        override fun persistentStore(): ClientStorage = clientStorage.persistent()
+
+        override fun updateHistory() = this@RemoteApplicationSupport.updateHistory()
+
+        override fun clientAddress(): String? = this@RemoteApplicationSupport.clientAddress
     }
 
     // :: Views
@@ -455,7 +551,7 @@ class RemoteApplicationSupport(
      */
     fun updateHistory() {
         // taken before the address is read: a read that fails does not leave the mark to a later address
-        val replace = app.takeHistoryReplace()
+        val replace = app.takeHistoryReplacement()
         val address = try {
             val intent = app.newIntent()
             if (intent.place == null) intent.place = rootOfTheApp()
@@ -468,12 +564,14 @@ class RemoteApplicationSupport(
         uri = address
         // one writer: the turn of the actions
         val publication = publications + 1
-        if (replace) replacingPublication = publication
+        if (replace != null) {
+            replacing = Replacing(publication, replace)
+        }
         publications = publication
     }
 
     /** The root of the application's places, where an address that names none goes; `null` for one without places. */
-    private fun rootOfTheApp(): CubeTreePlace? = app.places.firstOrNull { it.isRoot }
+    private fun rootOfTheApp(): CubePlace? = app.places.firstOrNull { it.isRoot }
 
     /** Navigates to [path] if its signature is the host's; otherwise stays where it is, and the client is corrected. */
     suspend fun safeGo(path: String?) {
@@ -546,8 +644,13 @@ class RemoteApplicationSupport(
     /** Whether [connection] is the one attached. */
     internal fun isAttached(connection: WebSocketConnection): Boolean = this.connection === connection
 
-    /** Copies what the user typed into the scopes of the views, before the events of the same message. */
-    private fun syncForms(request: Map<String, Any?>) {
+    /**
+     * Takes what the user typed into the scopes of the views, before the events of the same message: each view's form
+     * fields that go with the next event ([Scope.sync]). Answers the views whose form data was not taken: their events
+     * in the same message do not run, since they would read the values from before.
+     */
+    private suspend fun syncForms(request: Map<String, Any?>): Set<String> {
+        val refused = HashSet<String>()
         for ((key, value) in request) {
             val view = viewMap[key] ?: continue
             @Suppress("UNCHECKED_CAST")
@@ -558,12 +661,15 @@ class RemoteApplicationSupport(
                 // what the client sent cannot be taken: discarded, and the view drawn again as it is
                 discarded("form data of $key", e)
                 view.redraw()
+                refused += key
             } catch (e: Throwable) {
                 // the application's own failure: told as one of an event is, and the message goes on
                 app.alertUnexpectedError(LOG, "During the form data of $key", e)
                 view.redraw()
+                refused += key
             }
         }
+        return refused
     }
 
     /**
@@ -619,8 +725,8 @@ class RemoteApplicationSupport(
         // and holds the screen while the loads it started are on their way (`pending`)
         val published = publications
         val address = if (screen) uri?.takeIf { published != sentPublications || it != lastSentUri } else null
-        val replacing = replacingPublication
-        val replaces = address != null && replacing > sentPublications && replacing <= published
+        val marked = replacing
+        val replaces = address != null && marked.publication > sentPublications && marked.publication <= published
         val announced = pendingAnnounced
         // not in the answer to the handshake of a session not started: the views it lists are the ones the start
         // answer brings, under ids a session made anew hands out again — listed before them, the client would take
@@ -642,7 +748,7 @@ class RemoteApplicationSupport(
                 serverKey = serverKey,
                 protocol = protocol,
                 address = address,
-                replaces = replaces,
+                replace = marked.replace.takeIf { replaces },
                 released = released,
                 taken = taken,
                 storage = storage,
@@ -839,9 +945,14 @@ class RemoteApplicationSupport(
         dispatching = true
 
         // what the user typed, before the events — as an action of the application: never in the middle of a navigation
-        // that runs as one, which a failure would undo along with what the user typed. A message with no form data (the
-        // keep-alive) syncs nothing, and does not wait for the turn of the actions
-        if (request.any { (key, value) -> value is Map<*, *> && viewMap.containsKey(key) }) app.runAction { syncForms(request) }
+        // that runs as one, which a failure would undo along with what the user typed. A message with no form data
+        // syncs nothing, and does not wait for the turn of the actions; a keep-alive may carry the fields kept for the
+        // next event, which are taken then. A view whose form data was not taken runs none of its events here
+        val refused = if (request.any { (key, value) -> value is Map<*, *> && viewMap.containsKey(key) }) {
+            app.runAction { syncForms(request) }
+        } else {
+            emptySet()
+        }
 
         val events = (request["event"] as? List<*>)?.filterIsInstance<String>()
         if (events.isNullOrEmpty()) return false
@@ -865,6 +976,10 @@ class RemoteApplicationSupport(
             val view = viewMap[viewId]
             if (view == null) {
                 viewNotFound = true
+                continue
+            }
+            if (viewId in refused) {
+                LOG.debug("Session {}: skipping an event of a refused form", RemoteAppSecurity.logName(id))
                 continue
             }
             try {
@@ -908,23 +1023,32 @@ class RemoteApplicationSupport(
      * The handshake [request] of [connection], whose key the dispatcher agreed ([key], and [serverKey] for the
      * client): the connection is the session's from now on, and the answer carries the host's key and version.
      *
-     * The answer goes out later, from [HandshakeAnswer.send], once the dispatcher lets go of its connection's lock, so
-     * a takeover or a close of the connection does not wait for it. Until then the session's message lock stays held,
-     * so nothing else reaches the socket before that answer.
+     * The dispatcher calls it holding no lock of its own: a write of the session that fails on a closed socket may be
+     * told that close on the writing thread, and the close takes the dispatcher's lock. Once the session's message
+     * lock is held, [stillCurrent] says whether [connection] is still the session's: one a newer connection replaced
+     * meanwhile puts neither its key nor its socket in place of the newer one's.
      *
-     * @return the answer to send, at once and on the same thread, or `null` when the session was let go of meanwhile
-     *   ([claimIfIdle]): the dispatcher makes it anew
+     * The answer goes out later, from [HandshakeAnswer.send], so a takeover or a close of the connection does not wait
+     * for it. Until then the session's message lock stays held, so nothing else reaches the socket before that answer.
+     *
+     * @return the answer to send, at once and on the same thread; or why there is none, holding no lock
      */
     internal fun acceptHandshake(
         connection: WebSocketConnection,
         key: RemoteDataSecurity.Agreed,
         request: Map<String, Any?>,
-    ): HandshakeAnswer? {
+        stillCurrent: () -> Boolean,
+    ): HandshakeOutcome {
         messageLock.lock()
         try {
-            if (!attach(connection)) {
+            val refused = when {
+                !stillCurrent() -> HandshakeRefused.Superseded
+                !attach(connection) -> HandshakeRefused.Claimed
+                else -> null
+            }
+            if (refused != null) {
                 messageLock.unlock()
-                return null
+                return refused
             }
             dataSecurity.useKey(key.key)
             protocolAccepted = true
@@ -939,7 +1063,7 @@ class RemoteApplicationSupport(
     }
 
     /** The answer to a handshake [acceptHandshake] took, which holds the session's message lock until it is sent. */
-    internal inner class HandshakeAnswer(private val request: Map<String, Any?>) {
+    internal inner class HandshakeAnswer(private val request: Map<String, Any?>) : HandshakeOutcome {
         /** Writes the answer, at once, and lets go of the message lock. */
         @Throws(IOException::class)
         fun send() {
@@ -1069,7 +1193,7 @@ class RemoteApplicationSupport(
         serverKey: String?,
         protocol: Boolean,
         address: String?,
-        replaces: Boolean,
+        replace: HistoryReplace?,
         released: MutableList<String>,
         taken: MutableList<RemoteViewImpl<*>>,
         storage: Map<String, Map<String, String?>>?,
@@ -1102,7 +1226,15 @@ class RemoteApplicationSupport(
             clientFiles.write(json, files)
             if (address != null) {
                 json.name("uri").value(address)
-                if (replaces) json.name("uriReplace").value(true)
+                if (replace != null) {
+                    json.name("uriReplace").value(true)
+                    val under = replace.placesUnder
+                    if (under.isNotEmpty()) {
+                        json.name("uriReplaceUnder").beginArray()
+                        for (name in under.sorted()) json.value(name)
+                        json.endArray()
+                    }
+                }
             }
             // loads still on their way (the screen's deliveries): more is coming, and then the message that says not.
             // Recorded as written, and put back by [send] when the answer does not go
@@ -1176,3 +1308,15 @@ class RemoteApplicationSupport(
  * failure of the socket by itself ([RemoteDispatcher.isDisconnection] tells it apart by its type, and looks at its cause).
  */
 internal class ResponseNotSent(cause: Throwable) : IOException("Sending response", cause)
+
+/** What [RemoteApplicationSupport.acceptHandshake] did with a handshake: its answer, or why it took none. */
+internal sealed interface HandshakeOutcome
+
+/** A handshake [RemoteApplicationSupport.acceptHandshake] did not take: nothing changed, and nothing goes out. */
+internal enum class HandshakeRefused : HandshakeOutcome {
+    /** A newer connection replaced this one first: its own handshake answers the client. */
+    Superseded,
+
+    /** The session was let go of meanwhile ([RemoteApplicationSupport.claimIfIdle]): the dispatcher makes it anew. */
+    Claimed,
+}

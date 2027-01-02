@@ -141,13 +141,13 @@ object DBReset {
         id = 1
         ADMIN_FIRST_PURCHASE_ID = id++
         ADMIN_FIRST_PURCHASE_ITEM0_ID = 1
-        addPurchase(repositories, ADMIN_FIRST_PURCHASE_ID, ADMIN_ID, intArrayOf(2010, 1, 1, 14, 30),
+        addPurchase(repositories, ADMIN_FIRST_PURCHASE_ID, ADMIN_ID, LocalDateTime.of(2010, 1, 1, 14, 30),
             item(ADMIN_FIRST_PURCHASE_ITEM0_ID, COFFEE_MAKER_ID, 1, 200.0))
 
         ADMIN_SECOND_PURCHASE_ID = id++
         ADMIN_SECOND_PURCHASE_ITEM0_ID = 2
         ADMIN_SECOND_PURCHASE_ITEM1_ID = 3
-        addPurchase(repositories, ADMIN_SECOND_PURCHASE_ID, ADMIN_ID, intArrayOf(2011, 4, 3, 9, 15),
+        addPurchase(repositories, ADMIN_SECOND_PURCHASE_ID, ADMIN_ID, LocalDateTime.of(2011, 4, 3, 9, 15),
             item(ADMIN_SECOND_PURCHASE_ITEM0_ID, WILSON_BALL_ID, 1, 45.30),
             item(ADMIN_SECOND_PURCHASE_ITEM1_ID, THREAD_SEAL_TAPE_ID, 1, 2.67))
         restartSequence(c, "SQ_PURCHASE", id)
@@ -187,15 +187,14 @@ object DBReset {
         it.price = price
     }
 
-    /** [date] is the purchase instant in UTC — the column's convention, which stores no time zone. */
-    private suspend fun addPurchase(repositories: StoreRepositoryBootstrap.SeedRepositories, id: Long, userId: Long, date: IntArray, vararg items: PurchaseItem) {
-        val buyDate = LocalDateTime.of(date[0], date[1], date[2], date.getOrElse(3) { 0 }, date.getOrElse(4) { 0 })
+    /** [buyDate] is the purchase's day and time in UTC — the column's convention, which stores no time zone. */
+    private suspend fun addPurchase(repositories: StoreRepositoryBootstrap.SeedRepositories, id: Long, userId: Long, buyDate: LocalDateTime, vararg items: PurchaseItem) {
         val paid = items.map { checkNotNull(it.price) }
         val purchase = Purchase().also {
             it.id = id
             it.user = User().also { user -> user.id = userId }
             it.buyDate = Instant.fromEpochSeconds(buyDate.toEpochSecond(ZoneOffset.UTC))
-            it.items = items.toMutableList()
+            it.items = items.toList()
         }
         check(repositories.purchases.insert(purchase)) { "the seed's purchase $id did not go in" }
 

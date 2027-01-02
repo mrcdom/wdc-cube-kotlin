@@ -2,14 +2,16 @@ package br.com.wdc.store.persistence.repository.user
 
 import br.com.wdc.framework.api.security.ScramVerifier
 import br.com.wdc.framework.domain.exception.InvalidRequestException
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.domain.repository.RowCap
+import br.com.wdc.framework.jooq.ChangedColumns
 import br.com.wdc.framework.jooq.CriterionTranslator
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
 import br.com.wdc.framework.jooq.JsonQuery
 import br.com.wdc.framework.jooq.JsonQueryBuilder
+import br.com.wdc.framework.jooq.NewColumns
 import br.com.wdc.framework.domain.security.AuthenticationService
-import br.com.wdc.store.domain.user.LoginKey
+import br.com.wdc.framework.domain.security.LoginKey
 import br.com.wdc.store.domain.user.User
 import br.com.wdc.store.domain.user.UserCriteria
 import br.com.wdc.store.domain.user.UserCriteria.OrderBy
@@ -21,10 +23,8 @@ import br.com.wdc.store.persistence.scheme.tables.references.EN_PERSISTENT_LOGIN
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_INTENT_SECRET
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
-import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
-import java.util.Base64
 import org.jooq.Condition
+import org.jooq.Field
 import org.jooq.SortField
 import org.jooq.impl.DSL
 
@@ -41,56 +41,47 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
         }
     }
 
+    /**
+     * The columns a login is written in, by an insert and an update alike: the login as it is typed, and its key
+     * ([LoginKey]) — which goes wherever the login goes and is never read into a user: it is what keeps the login one
+     * user's, and what a sign-in finds. The database keeps the key unique: a login that is another user's, however it
+     * is typed, is refused there (a value that is already taken).
+     */
+    private fun loginColumns(userName: String?): Map<Field<*>, Any?> {
+        requireLoginThatSignsIn(userName)
+        return mapOf(EN_USER.USERNAME to userName, EN_USER.USERNAME_KEY to userName?.let(LoginKey::of))
+    }
+
     override suspend fun insert(bean: User, projection: User?): Boolean {
-        if (projection == null || projection.password != null) bean.password?.let(::requireVerifier)
-        requireLoginThatSignsIn(bean.userName)
+        val dsl = dsl()
         // the given id is kept (the demo data load writes fixed ids)
-        if (bean.id == null) bean.id = dsl().nextval(SQ_USER)
-        return INSERT.insert(bean, projection)
+        val id = bean.id ?: dsl.nextval(SQ_USER).also { bean.id = it }
+        return NewColumns(dsl, EN_USER, bean, projection)
+            .put(EN_USER.ID, id)
+            .setAll(User::userName, ::loginColumns)
+            .set(EN_USER.PASSWORD, User::password) { it?.also(::requireVerifier) }
+            .set(EN_USER.NAME, User::name)
+            .set(EN_USER.ROLES, User::roles)
+            .execute() > 0
     }
 
     override suspend fun update(newBean: User, oldBean: User?, projection: User?): Boolean {
         val id = newBean.id ?: throw InvalidRequestException("update of User without the key (id)")
         // without a projection, the password too: a field with a value is written, as through the API (the default
         // projection of a read leaves the password out, but an update that carries one means to write it)
-        val prj = projection ?: ownFieldsProjection().apply { password = ProjectionValues.str }
+        val prj = projection ?: ownFieldsProjection().apply { password = PV.str }
         // no projection nor oldBean: compares with the empty entity, and only fields with a value go into the UPDATE
         val base = oldBean ?: if (projection == null) User() else null
 
-        val step = dsl().update(EN_USER).set(EN_USER.ID, id)
-        var hasChanges = false
-        // what the user's sessions were made with: a change of it ends them
-        var endsSessions = false
-        if (changed(newBean, base, prj) { it.userName }) {
-            requireLoginThatSignsIn(newBean.userName)
-            step.set(EN_USER.USERNAME, newBean.userName)
-            // the key goes wherever the login goes: it is what keeps the login one user's, and what a sign-in finds
-            step.set(EN_USER.USERNAME_KEY, newBean.userName?.let(LoginKey::of))
-            hasChanges = true
-            endsSessions = true
-        }
+        val columns = ChangedColumns(dsl(), EN_USER, newBean, base, prj)
+        val loginChanged = columns.setAll(User::userName, ::loginColumns)
         // no value never clears the password (the column requires one): it is left as it is
-        val password = newBean.password
-        if (password != null && changed(newBean, base, prj) { it.password }) {
-            requireVerifier(password)
-            step.set(EN_USER.PASSWORD, password)
-            hasChanges = true
-            endsSessions = true
-        }
-        if (changed(newBean, base, prj) { it.name }) {
-            step.set(EN_USER.NAME, newBean.name)
-            hasChanges = true
-        }
-        if (changed(newBean, base, prj) { it.roles }) {
-            step.set(EN_USER.ROLES, newBean.roles)
-            hasChanges = true
-            endsSessions = true
-        }
-        if (!hasChanges) {
-            return false
-        }
-        val updated = step.where(EN_USER.ID.eq(id)).execute() > 0
-        if (updated && endsSessions) endSessionsOf(id)
+        val passwordChanged = columns.setIfNotNull(EN_USER.PASSWORD, User::password) { it.also(::requireVerifier) }
+        columns.set(EN_USER.NAME, User::name)
+        val rolesChanged = columns.set(EN_USER.ROLES, User::roles)
+        val updated = columns.execute(EN_USER.ID.eq(id))
+        // what the user's sessions were made with: a change of it ends them
+        if (updated && (loginChanged || passwordChanged || rolesChanged)) endSessionsOf(id)
         return updated
     }
 
@@ -155,7 +146,7 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
     }
 
     companion object {
-        private fun mapping(): JsonQueryBuilder<User, EnUser> = JsonQueryBuilder<User, EnUser>()
+        val QUERY: JsonQuery<User, EnUser> = JsonQueryBuilder<User, EnUser>()
             .setAlias("u")
             .setBeanFactory(::User)
             .setTableFactory { alias -> EN_USER.`as`(alias) }
@@ -166,57 +157,7 @@ class UserRepositoryImpl : BaseRepositoryImpl(), UserRepository {
             .addStr("password", { it.password }, { b, v -> b.password = v }, { it.PASSWORD })
             .addStr("name", { it.name }, { b, v -> b.name = v }, { it.NAME })
             .addStr("roles", { it.roles }, { b, v -> b.roles = v }, { it.ROLES })
-
-        val QUERY: JsonQuery<User, EnUser> = mapping().build()
-
-        /**
-         * The mapping an insert goes through: [QUERY] and the login's key ([LoginKey]), worked out from the login —
-         * written whenever the login is, and never read into a user. The database keeps the key unique: a login that
-         * is another user's, however it is typed, is refused there (a value that is already taken).
-         */
-        private val INSERT: JsonQuery<User, EnUser> = mapping()
-            .addStr("userNameKey", { user -> user.userName?.let(LoginKey::of) }, { _, _ -> }, { it.USERNAME_KEY })
             .build()
-
-        /** The verifier the user has now; `null` when there is no such user. */
-        fun verifierOf(userId: Long): String? =
-            dsl().select(EN_USER.PASSWORD).from(EN_USER).where(EN_USER.ID.eq(userId)).fetchOne()?.value1()
-
-        /**
-         * What a user's sessions stand on — login, roles and verifier — digested into one value that changes when any
-         * of them does: what a persistent sign-in keeps of the user it was given to. It never leaves the server.
-         */
-        fun sessionStampOf(userName: String?, roles: String?, verifier: String?): String {
-            val digest = MessageDigest.getInstance("SHA-256")
-            for (value in listOf(userName, roles, verifier)) {
-                // each part with its length: a login that ends as another's roles begin gives another digest
-                val bytes = (value ?: "").toByteArray(StandardCharsets.UTF_8)
-                digest.update("${bytes.size}:".toByteArray(StandardCharsets.UTF_8))
-                digest.update(bytes)
-            }
-            return Base64.getEncoder().encodeToString(digest.digest())
-        }
-
-        /** The user whose login is [userName] as a sign-in compares it ([LoginKey]): the row's id, login, verifier and roles. */
-        fun findByLogin(userName: String): User? = findWhere(EN_USER.USERNAME_KEY.eq(LoginKey.of(userName)))
-
-        /** The user [userId]: the row's id, login, verifier, roles and name; `null` when there is no such user. */
-        fun findById(userId: Long): User? = findWhere(EN_USER.ID.eq(userId))
-
-        private fun findWhere(condition: org.jooq.Condition): User? =
-            dsl().select(EN_USER.ID, EN_USER.USERNAME, EN_USER.PASSWORD, EN_USER.ROLES, EN_USER.NAME)
-                .from(EN_USER)
-                .where(condition)
-                .fetchOne()
-                ?.let { row ->
-                    User().apply {
-                        id = row.value1()
-                        this.userName = row.value2()
-                        password = row.value3()
-                        roles = row.value4()
-                        name = row.value5()
-                    }
-                }
 
         /**
          * Every ordering by a non-unique field breaks ties by the key. Without one, the key: rows in no order come in

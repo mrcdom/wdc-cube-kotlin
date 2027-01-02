@@ -11,9 +11,11 @@ import java.nio.charset.StandardCharsets
 
 /**
  * Serves the downloads a session's scopes offered ([Download]), at the address the host wrote for each one:
- * `GET /dispatcher/<session>/download/<n>?exp=…&sig=…`, under each context path too. The address is good for its
- * session only, until it expires: any other answers 404, and so does a session that is gone. The path starts with the
- * session's, so a load balancer that routes a session's socket by it routes its downloads with it.
+ * `GET /dispatcher/<route>/download/<n>?exp=…&sig=…`, under each context path too. The route (of the session's id,
+ * [br.com.wdc.framework.cube.remote.RemoteAppSecurity.routeOf]) finds the session, and the signature, its session's,
+ * gives the file: the address is good for its session only, until it expires; any other answers 404, and so does a
+ * session that is gone. The path starts with the socket's, so a load balancer that routes a session's socket by it
+ * routes its downloads with it.
  *
  * The answer is never cached, never sniffed for another type, and runs nothing: a file a user sent, served back,
  * cannot act as the page (`Content-Security-Policy: sandbox`). Once it is written, the download is fetched
@@ -26,15 +28,18 @@ object DownloadController {
     /** Registers the route on [config] for the sessions of [registry], at the root and under each of [contextPaths]. */
     fun configure(config: JavalinConfig, registry: RemoteApplicationRegistry, vararg contextPaths: String) {
         for (path in listOf("") + contextPaths.map { "/$it" }) {
-            config.routes.get("$path/dispatcher/{id}/download/{download}") { ctx -> handle(ctx, registry) }
+            config.routes.get("$path/dispatcher/{route}/download/{download}") { ctx -> handle(ctx, registry) }
         }
     }
 
     private fun handle(ctx: Context, registry: RemoteApplicationRegistry) {
         IndexHtmlController.noCache(ctx)
         ctx.header("X-Content-Type-Options", "nosniff")
-        val app = registry.get(ctx.pathParam("id"))
-        val download = app?.remote?.findDownload(ctx.pathParam("download"), ctx.queryParam("exp") ?: "", ctx.queryParam("sig") ?: "")
+        // the route finds the session; the address's own signature, the session's, is what gives the file
+        val app = registry.security.sessionIdOfRoute(ctx.pathParam("route"))?.let(registry::get)
+        val download = app?.remote?.findDownload(
+            ctx.pathParam("download"), ctx.queryParam("exp") ?: "", ctx.queryParam("sig") ?: "",
+        )
         if (app == null || download == null) {
             ctx.status(404).result("")
             return

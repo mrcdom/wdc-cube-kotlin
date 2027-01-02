@@ -4,7 +4,7 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
 import br.com.wdc.store.persistence.repository.product.ProductImageCache
-import br.com.wdc.store.persistence.security.SessionEvents
+import br.com.wdc.framework.auth.SessionEvents
 import io.micrometer.core.instrument.Metrics
 
 /**

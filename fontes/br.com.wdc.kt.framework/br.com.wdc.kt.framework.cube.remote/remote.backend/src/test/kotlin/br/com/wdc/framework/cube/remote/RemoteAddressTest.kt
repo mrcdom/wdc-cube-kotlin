@@ -8,7 +8,7 @@ import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.framework.cube.Scope
 import com.google.gson.JsonParser
 import kotlinx.coroutines.runBlocking
@@ -62,7 +62,7 @@ internal class LibraryApplication(id: String) : CubeApplication(listOf(ROOT, SHE
     private class Root(app: LibraryApplication) : AbstractCubePresenter<LibraryApplication, EmptyScope>(app, EmptyScope())
 
     companion object {
-        val ROOT = CubeTreePlace.root("library") { app: LibraryApplication -> Root(app) }
+        val ROOT = CubePlace.root("library") { app: LibraryApplication -> Root(app) }
         val SHELF = ROOT.child("shelf") { app: LibraryApplication ->
             PlacePresenter(
                 app = app,
@@ -97,10 +97,7 @@ internal class LibraryApplication(id: String) : CubeApplication(listOf(ROOT, SHE
 
     override fun updateHistory() = remote.updateHistory()
 
-    override fun release() {
-        remote.release()
-        super.release()
-    }
+    override fun release() = remote.release { super.release() }
 }
 
 /** The address a remote client shows: signed by the host, and followed back only with that signature. */
@@ -111,7 +108,7 @@ class RemoteAddressTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::LibraryApplication)
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id -> LibraryApplication(id) }.registry()
     private val client = TestClient(registry)
     private val app = client.makeSession() as LibraryApplication
     private val sent = client.open().sent

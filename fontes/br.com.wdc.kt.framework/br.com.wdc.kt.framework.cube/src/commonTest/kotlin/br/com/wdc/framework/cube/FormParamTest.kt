@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** What a form value's failure says: the client's mistake, but for a ciphered value the server cannot decipher. */
 class FormParamTest {
@@ -40,6 +41,45 @@ class FormParamTest {
             override fun decipherClientValue(text: String): String = throw ClientInputException("no key yet")
         }
         assertFailsWith<ClientInputException> { FormParam.ciphered("p.secret").read(mapOf("p.secret" to "x"), early) }
+    }
+
+    @Test
+    fun anEnum_readsByItsConstantsName_andNoneIsNull() {
+        val severity = FormParam.asEnum<AlertSeverity>("p.severity")
+        assertEquals(AlertSeverity.WARNING, severity.read(mapOf("p.severity" to "WARNING")))
+        // absent, null and the "every one" choice's "" are none
+        assertNull(severity.read(emptyMap()))
+        assertNull(severity.read(mapOf("p.severity" to null)))
+        assertNull(severity.read(mapOf("p.severity" to "")))
+    }
+
+    @Test
+    fun anEnumsNameItDoesNotHave_isTheClients() {
+        val severity = FormParam.asEnum<AlertSeverity>("p.severity")
+        for (value in listOf("warning", "NOTICE", " ")) {
+            assertFailsWith<ClientInputException>(value) { severity.read(mapOf("p.severity" to value)) }
+        }
+    }
+
+    @Test
+    fun theClientsText_isCutShort_inTheFailure_ofANumberADayAnEnumAndAnOrder() {
+        val long = "x".repeat(FormParam.QUOTED_MAX + 10)
+        val cut = "'" + "x".repeat(FormParam.QUOTED_MAX) + "…'"
+        val failures = listOf(
+            FormParam.asInt("p.quantity"),
+            FormParam.asLong("p.id"),
+            FormParam.asDate("p.day"),
+            FormParam.asEnum<AlertSeverity>("p.severity"),
+            FormParam.asSort<SortTermsTest.ProductSort>("p.sort"),
+        ).map { param -> assertFailsWith<ClientInputException> { param.read(mapOf(param.name to long)) } }
+        for (failure in failures) {
+            assertTrue(cut in failure.message!!, failure.message)
+            // nowhere in the chain of causes, which a log line prints whole
+            for (cause in generateSequence<Throwable>(failure) { it.cause }) {
+                assertTrue(long !in cause.message.orEmpty(), cause.message)
+            }
+        }
+        assertEquals("'short'", FormParam.quoted("short"))
     }
 
     @Test

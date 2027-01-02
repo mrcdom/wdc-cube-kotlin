@@ -1,7 +1,7 @@
 # 0099. A presenter reads an action's failure by its code
 
 - **Date:** 2026-12-23
-- **Status:** Accepted; amends [0053](0053-an-actions-failure-is-shown-by-the-text-of-its-code.md) (what a presenter catches)
+- **Status:** Accepted; amends [0053](0053-an-actions-failure-is-shown-by-the-text-of-its-code.md) (what a presenter catches); amended by [0169](0169-small-forms-settled-by-the-review-of-the-deviations.md): `UnauthenticatedException` is gone; and by [0171](0171-the-presenters-run-the-actions-and-the-repository-keeps-the-images.md): `StoreActionCalls` is gone, and a presenter runs an action itself and reads its code
 
 ## Context
 

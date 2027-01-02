@@ -15,7 +15,7 @@ import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.TestEnvironment
 import br.com.wdc.store.test.util.TestEnvironmentExtension
 import br.com.wdc.framework.commons.storage.InMemoryClientStorage
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -63,7 +63,7 @@ class CartReloadTest {
     }
 
     @Test
-    fun theCart_survivesAReload_withItsQuantities_andTheHeaderCount() = runBlocking {
+    fun theCart_survivesAReload_withItsQuantities_andTheHeaderCount() = runTest {
         val first = newApp()
         signIn(first, "admin", "admin")
         addToCart(first, DBReset.FLASH_DRIVE_2GB_ID, 2)
@@ -78,7 +78,7 @@ class CartReloadTest {
     }
 
     @Test
-    fun anEmptiedCart_isForgotten() = runBlocking {
+    fun anEmptiedCart_isForgotten() = runTest {
         val first = newApp()
         signIn(first, "admin", "admin")
         addToCart(first, DBReset.WILSON_BALL_ID, 1)
@@ -93,7 +93,7 @@ class CartReloadTest {
     }
 
     @Test
-    fun signingOut_forgetsTheCart() = runBlocking {
+    fun signingOut_forgetsTheCart() = runTest {
         val first = newApp()
         signIn(first, "admin", "admin")
         addToCart(first, DBReset.WILSON_BALL_ID, 1)
@@ -104,7 +104,7 @@ class CartReloadTest {
     }
 
     @Test
-    fun anotherUsersCart_isIgnored() = runBlocking {
+    fun anotherUsersCart_isIgnored() = runTest {
         // the session kept a cart that belongs to someone else
         sessionStore.set(StorageKeys.CART, CartManager.Snapshot(-1L, mapOf(DBReset.WILSON_BALL_ID to 2)).format())
         val app = newApp()

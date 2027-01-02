@@ -27,7 +27,7 @@ import kotlin.test.Test
 class DesktopLanguageTest {
 
     private class TestApp : StoreApplication() {
-        override val actions: ActionRunner get() = error("not used")
+        override val runner: ActionRunner get() = error("not used")
     }
 
     private val savedLocale: Locale = Locale.getDefault()

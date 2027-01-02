@@ -1,5 +1,13 @@
 package br.com.wdc.framework.api
 
+import br.com.wdc.framework.api.sample.CatalogQuery
+import br.com.wdc.framework.api.sample.LogoQuery
+import br.com.wdc.framework.api.sample.ORDER_CONTRACTS
+import br.com.wdc.framework.api.sample.OrderForget
+import br.com.wdc.framework.api.sample.OrderQuery
+import br.com.wdc.framework.api.sample.OrderStructs
+import br.com.wdc.framework.api.sample.OrdersQuery
+import br.com.wdc.framework.api.sample.PlaceOrder
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -14,10 +22,10 @@ import kotlin.time.Duration.Companion.nanoseconds
 class ActionContractTest {
 
     /** Answers what [answer] says, and keeps the calls. */
-    private class FakeTransport(private val answer: (ApiCall) -> ApiAnswer) : ActionTransport {
-        val calls = ArrayList<ApiCall>()
+    private class FakeTransport(private val answer: (ActionCall) -> ApiAnswer) : ActionTransport {
+        val calls = ArrayList<ActionCall>()
 
-        override suspend fun send(call: ApiCall): ApiAnswer {
+        override suspend fun send(call: ActionCall): ApiAnswer {
             calls += call
             return answer(call)
         }
@@ -116,7 +124,7 @@ class ActionContractTest {
 
     @Test
     fun aFailureWithoutACode_isTheApiErrorOfItsStatus() = runTest {
-        // the server's pipeline answered before the action: its per-minute limit, here
+        // something before the action answered without the API's body: a proxy's limit, here
         val runner = HttpActionRunner(FakeTransport { json(429, """{"error":"Too many"}""", mapOf("Retry-After" to "30")) })
         val e = assertFailsWith<ApiException> { runner.run(CatalogQuery()) }
         assertEquals(Api.Error.TOO_MANY_REQUESTS, e.error)

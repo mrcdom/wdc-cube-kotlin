@@ -3,7 +3,7 @@ plugins {
 }
 
 application {
-    mainClass.set("br.com.wdc.store.backend.JavalinApplication")
+    mainClass.set("br.com.wdc.store.backend.BackendServer")
 }
 
 // The backend requires the work directory; in development it is fontes/work (configuration, database, logs and
@@ -22,6 +22,8 @@ dependencies {
     api(project(":store-persistence"))
     api(project(":store-domain"))
     api(project(":framework-commons"))
+    // the landing page's texts, in the request's language
+    implementation(project(":store-i18n"))
     api(libs.javalin)
     api(libs.gson)
     implementation(libs.h2)

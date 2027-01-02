@@ -10,15 +10,15 @@ import br.com.wdc.framework.cube.ClientFileException
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeKeys
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.framework.cube.Download
 import br.com.wdc.framework.cube.EmptyScope
 import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
+import br.com.wdc.framework.cube.remote.RemoteAppSecurity
 import br.com.wdc.framework.cube.remote.RemoteApplication
-import br.com.wdc.framework.cube.remote.RemoteApplicationRegistry
-import br.com.wdc.framework.cube.remote.RemoteApplicationSupport
 import br.com.wdc.framework.cube.remote.RemoteDispatcher
+import br.com.wdc.framework.cube.remote.RemoteHosting
 import br.com.wdc.framework.cube.remote.TEST_SECURITY
 import br.com.wdc.framework.cube.remote.TestConnection
 import br.com.wdc.framework.cube.remote.newClientKey
@@ -39,13 +39,26 @@ import org.junit.jupiter.api.TestFactory
  * The conformance application (`conformance/README.md`): a counter, and rows that can be added and removed. Event `3`
  * shows the client's language and time zone in `locale`. Events `4`
  * and `5` go to the tab `p.tab` (`ct-tab` in the address), the second in the place of the history's current entry; the
- * tab `moved` goes on to `there`.
+ * tab `moved` goes on to `there`. Event `9` goes to the tab `p.tab` in the place of the entries under the place
+ * `record`, whose child is `dialog`; the place `other` is beside `record`. No event goes to those three. The form
+ * field `note` goes with the next event, and event `11` copies it into `saved`; the form field `amount` goes at once,
+ * as event `10`, kept at most 100, and `doubled` follows it.
  */
-internal class ConformanceApplication(id: String) : CubeApplication(listOf(ROOT)), RemoteApplication {
+internal class ConformanceApplication(id: String, hosting: RemoteHosting<ConformanceApplication>) :
+    CubeApplication(listOf(ROOT, RECORD, DIALOG, OTHER)), RemoteApplication {
 
     companion object {
         /** The application's one place: its presenter reads and publishes the tab the counter shows. */
-        val ROOT = CubeTreePlace.root("conformance") { app: ConformanceApplication -> TabPresenter(app) }
+        val ROOT = CubePlace.root("conformance") { app: ConformanceApplication -> TabPresenter(app) }
+
+        /** A place under the root whose entries a history replace may name, and its child; [OTHER] is beside it. */
+        val RECORD = ROOT.child("record") { app: ConformanceApplication -> LeafPresenter(app) }
+        val DIALOG = RECORD.child("dialog") { app: ConformanceApplication -> LeafPresenter(app) }
+        val OTHER = ROOT.child("other") { app: ConformanceApplication -> LeafPresenter(app) }
+
+        /** The sessions of the conformance application, signed with [TEST_SECURITY]. */
+        fun hosting(): RemoteHosting<ConformanceApplication> =
+            RemoteHosting(TEST_SECURITY) { hosting, id -> ConformanceApplication(id, hosting) }
     }
 
     /** The counter's place and its one name, the tab it shows (`ct-tab`). */
@@ -76,6 +89,16 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(ROOT)
         val onReadFiles = eventOf(6, FormParam.files("p.files"))
         val onReadHead = eventOf(7, FormParam.file("p.file"))
         val onOfferDownload = event(8)
+        val onReplaceUpToRecord = eventOf(9, FormParam.asString("p.tab"))
+
+        /** A field of the form that goes with the next event; event `11` copies it into [saved]. */
+        var note: String? by field(FormParam.asString("note"), null)
+        var saved: String? by prop(null)
+        val onSaveNote = event(11)
+
+        /** A field of the form that goes at once, as event `10`: kept at most 100, and [doubled] follows it. */
+        var amount: Int? by liveField(10, FormParam.asInt("amount"), null)
+        var doubled: Int? by prop(null)
     }
 
     class RowScope : Scope() {
@@ -98,6 +121,7 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(ROOT)
             }
             scope.onOpenTab.bind { CounterKeys(app).apply { tab = it }.flip() }
             scope.onReplaceTab.bind { CounterKeys(app).apply { tab = it }.flipReplacing() }
+            scope.onReplaceUpToRecord.bind { CounterKeys(app).apply { tab = it }.flipReplacing(RECORD) }
             scope.onReadFiles.bind { chosen ->
                 val calls = chosen.map { it to app.clientFile(it, 8) }
                 reads.start { calls.map { (file, call) -> shown(file, call, "=") }.joinToString(",") }
@@ -107,6 +131,11 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(ROOT)
                 reads.start { shown(file, call, "^") }
             }
             scope.onOfferDownload.bind { scope.download = Download.of("hello.txt", "text/plain", "hello".encodeToByteArray()) }
+            scope.onSaveNote.bind { scope.saved = scope.note }
+            scope.onInput(scope::amount) { amount ->
+                scope.amount = amount?.coerceAtMost(100)
+                scope.doubled = scope.amount?.let { it * 2 }
+            }
         }
 
         /** The files read, as `files` shows them. */
@@ -158,22 +187,17 @@ internal class ConformanceApplication(id: String) : CubeApplication(listOf(ROOT)
         }
     }
 
-    override val remote = RemoteApplicationSupport(
-        id,
-        this,
-        content = counter.scope,
-        security = TEST_SECURITY,
-    )
+    /** A place no event goes to: it is only there to be under, or beside, the place a history replace names. */
+    private class LeafPresenter(app: ConformanceApplication) :
+        AbstractCubePresenter<ConformanceApplication, EmptyScope>(app, EmptyScope())
 
-    override fun updateHistory() = remote.updateHistory()
+    override val remote = hosting.attach(this, id, content = counter.scope)
 
-    override fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray =
-        remote.requestClientFile(file, limit, head)
-
-    override fun release() {
-        remote.release()
-        super.release()
+    init {
+        useHost(remote.clientHost())
     }
+
+    override fun release() = remote.release { super.release() }
 }
 
 /**
@@ -204,11 +228,12 @@ class HostConformanceTest {
 
     /** Through the host's [RemoteDispatcher], on a connection the test holds, as a WebSocket route hands it over. */
     private fun run(fixture: JsonObject) {
-        val registry = RemoteApplicationRegistry(TEST_SECURITY, ::ConformanceApplication)
+        val registry = ConformanceApplication.hosting().registry()
         val dispatcher = RemoteDispatcher(registry)
         val appId = TEST_SECURITY.newSessionId()
+        val route = RemoteAppSecurity.routeOf(appId)!!
         val connection = TestConnection()
-        dispatcher.connected(appId, connection)
+        dispatcher.connected(route, connection)
         val matcher = FixtureMatcher()
         try {
             fixture["steps"].asJsonArray.forEachIndexed { index, element ->
@@ -217,8 +242,14 @@ class HostConformanceTest {
                 val closesBefore = connection.closes.size
                 var fetched: JsonObject? = null
                 when {
-                    step.has("send") -> dispatcher.received(appId, connection, withClientKey(matcher.substitute(step["send"])).toString())
-                    step.has("sendBinary") -> dispatcher.receivedBinary(appId, connection, frameOf(matcher.substitute(step["sendBinary"]).asJsonObject))
+                    step.has("send") ->
+                        dispatcher.received(
+                            route, connection, withClientKey(matcher.substitute(step["send"]), appId).toString(),
+                        )
+                    step.has("sendBinary") ->
+                        dispatcher.receivedBinary(
+                            route, connection, frameOf(matcher.substitute(step["sendBinary"]).asJsonObject),
+                        )
                     step.has("fetch") -> fetched = fetch(registry.get(appId), matcher.substitute(step["fetch"]).asString)
                 }
                 var answers = connection.sent.drop(sentBefore)
@@ -275,9 +306,13 @@ class HostConformanceTest {
         return out
     }
 
-    /** `"$clientKey"`: a new P-256 public key, as a client makes one for its handshake. */
-    private fun withClientKey(message: JsonElement): JsonElement {
+    /**
+     * `"$clientKey"`: a new P-256 public key, as a client makes one for its handshake; `"$appId"`: the session id the
+     * socket proves its session with.
+     */
+    private fun withClientKey(message: JsonElement, appId: String): JsonElement {
         val obj = message.asJsonObject
+        if (obj["appId"]?.takeIf { it.isJsonPrimitive }?.asString == "\$appId") obj.addProperty("appId", appId)
         if (obj["clientKey"]?.asString == "\$clientKey") obj.addProperty("clientKey", newClientKey())
         return obj
     }

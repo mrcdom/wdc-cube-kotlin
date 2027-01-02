@@ -44,13 +44,16 @@ wdc-cube-kotlin/
 ```bash
 cd fontes
 
-# React client bundle, served by the backend (not versioned: build it once, and again after changing the client)
+# React client bundle, into work/deployment/remote.react.typescript, served by the backend (not versioned: build it
+# once, and again after changing the client)
 pnpm install && pnpm --filter wdc-store-react run build
 
-# Configuration, once: without security.jwt.secret, the first start makes a key and keeps it in work/config/jwt.secret
-cp work/config/application.example.toml work/config/application.toml   # for several instances, set jwt.secret in it: 32 bytes or more (openssl rand -hex 32)
+# Configuration: work/config/application.toml is versioned, with no secret and no development setting; those go in
+# work/config/application.local.toml (ignored by git). Without security.jwt.secret, the first
+# start makes a key and keeps it in work/config/jwt.secret. For several instances, set [security] jwt.secret in
+# work/config/application.local.toml (ignored by git): 32 bytes or more (openssl rand -hex 32)
 
-# Backend (port 8080): http://localhost:8080/ is a landing page that introduces the clients and links to the deployed ones
+# Backend (port 8080): http://localhost:8080/ is a landing page that lists the deployed clients and links to them
 # Demo users, each with the login as password: admin (administrator), jdoe and jroe (customers)
 ./gradlew :backend:run
 

@@ -20,6 +20,7 @@ import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseI
 import br.com.wdc.store.presentation.presenter.restricted.receipt.ReceiptScope
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptForm
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptItem
+import kotlinx.datetime.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
@@ -61,7 +62,7 @@ class ScopeJsonTest {
         // and a local view shows it, the nested one in the same language
         assertEquals(
             "An unexpected error occurred: A cart holds at most 9,999 of each product: the quantity was kept at that.",
-            Messages(Language.EnUs).text(nested),
+            Messages(Language.EN_US).text(nested),
         )
     }
 
@@ -100,14 +101,25 @@ class ScopeJsonTest {
 
     @Test
     fun purchasesPanel_andReceipt_keepTheirShape() {
-        val purchase = PurchaseInfo(id = 9, date = 1000, total = 7.5, items = listOf("Ball"))
+        // a day travels as its ISO text, a page counted from 1
+        val day = LocalDate(2026, 12, 29)
+        val purchase = PurchaseInfo(id = 9, date = day, total = 7.5, items = listOf("Ball"))
+        val panel = PurchasesPanelScope().apply {
+            purchases = listOf(purchase)
+            page = 2
+            pageSize = 5
+            totalCount = 6
+        }
         assertEquals(
-            """{"#":"b:3","purchases":[{"id":9,"date":1000,"total":7.5,"items":["Ball"]}],"page":1,"pageSize":5,"totalCount":6}""",
-            PurchasesPanelScope().apply { purchases = listOf(purchase); page = 1; pageSize = 5; totalCount = 6 }.toJson("b:3"),
+            """{"#":"b:3","purchases":[{"id":9,"date":"2026-12-29","total":7.5,"items":["Ball"]}],""" +
+                """"page":2,"pageSize":5,"totalCount":6}""",
+            panel.toJson("b:3"),
         )
-        val receipt = ReceiptForm(date = 1000, total = 7.5, items = listOf(ReceiptItem(description = "Ball", value = 7.5, quantity = 1)))
+        val item = ReceiptItem(description = "Ball", value = 7.5, quantity = 1)
+        val receipt = ReceiptForm(date = day, total = 7.5, items = listOf(item))
         assertEquals(
-            """{"#":"r:4","notifySuccess":true,"receipt":{"date":1000,"total":7.5,"items":[{"id":0,"description":"Ball","value":7.5,"quantity":1}]}}""",
+            """{"#":"r:4","notifySuccess":true,"receipt":{"date":"2026-12-29",""" +
+                """"total":7.5,"items":[{"id":0,"description":"Ball","value":7.5,"quantity":1}]}}""",
             ReceiptScope().apply { notifySuccess = true; this.receipt = receipt }.toJson("r:4"),
         )
     }

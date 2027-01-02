@@ -3,6 +3,7 @@ package br.com.wdc.framework.jooq
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.util.UUID
 import org.jooq.Field
@@ -54,7 +55,10 @@ class RelationKey<T : Table<*>> internal constructor() {
     fun addLdt(fn: String, column: (T) -> Field<out LocalDateTime?>) = add(fn, column, JsonFieldType.DATETIME)
 
     /** Day (DATE) field of the child's key, stored in this column. */
-    fun addDay(fn: String, column: (T) -> Field<out LocalDate?>) = add(fn, column, JsonFieldType.DATETIME)
+    fun addDay(fn: String, column: (T) -> Field<out LocalDate?>) = add(fn, column, JsonFieldType.DATE)
+
+    /** Time-of-day (TIME) field of the child's key, stored in this column. */
+    fun addTim(fn: String, column: (T) -> Field<out LocalTime?>) = add(fn, column, JsonFieldType.TIME)
 
     /** [UUID] field of the child's key, stored in this column. */
     fun addUid(fn: String, column: (T) -> Field<out UUID?>) = add(fn, column, JsonFieldType.STRING)

@@ -1,9 +1,12 @@
-# WDC Store — backend configuration (example)
+# WDC Store — backend configuration (the reference)
 #
-# Copy to application.toml, in this same folder, and adjust it: that file is local and not versioned.
+# Every key, with its default and what it does. The backend reads <work directory>/config/application.toml, which is
+# versioned and holds no secret, then config/application.local.toml over it, which git ignores: secrets, what belongs to
+# one machine and the development settings go there. This file is read by no host.
+# The reference holds no secret and turns no development setting on.
 #
-# The backend always reads <work directory>/config/application.toml. The work directory is given when
-# starting the service (--workdir=<folder> or the STORE_WORKDIR variable); in development it is fontes/work.
+# The work directory is given when starting the service (--workdir=<folder> or the STORE_WORKDIR variable); in
+# development it is fontes/work.
 #
 # Every key but security.jwt.secret is optional: commented out, the indicated default applies. The reader accepts sections and
 # key = value pairs, and lists of double-quoted strings, without commas inside, on one line (["a", "b"]); it does not accept end-of-line comments.
@@ -43,6 +46,11 @@
 # HTTP port. A port given after --workdir on the command line replaces it, and the SERVER_PORT variable wins over both.
 # port = 8080
 
+# Development mode: enables the live-reload endpoints (/__dev/ws, /__dev/notify), POST /__dev/db-reset, which
+# empties and seeds the database, and the heap and GC endpoints (GET /__dev/heap, POST /__dev/gc). Never in
+# production. Default false.
+# devMode = true
+
 # CORS. allowAll lets any origin read the answers ("*", development), without credentials: the two together stop the
 # start. Otherwise only the origins in allowedHosts get the CORS headers: scheme://host[:port] as the browser sends it,
 # a host without a scheme meaning https, *.example.org for its subdomains. None listed: a desktop shell's three origins,
@@ -58,6 +66,19 @@
 # no limit.
 # maxSessions = 1000
 
+# Per client address (as trustedProxies resolves it): the most sessions alive at once (a socket that would make one more
+# closes with 4003), and the most session ids it takes a minute (GET /api/session/init answers 429 with Retry-After past
+# it). A client that loops asking for ids and opening sockets fills its own share, not the host. Set them high enough
+# for the clients behind one NAT; 0 = no limit.
+# sessionsPerAddress = 50
+# sessionInitsPerMinute = 60
+
+# Whether a remote view's socket must come over TLS (its own, or X-Forwarded-Proto from a trusted proxy); a client on
+# this machine may always come. The socket's key is agreed by an unauthenticated ECDH, which only TLS keeps from an
+# active attacker on the way: turn it on in production. A socket whose Origin header is not this host's own, nor one
+# the CORS settings allow, is refused with 403 before the upgrade. Default false.
+# requireTls = true
+
 # How long a remote-view session of a signed-in user waits for its page once its socket closed: a page that comes back
 # within it finds its screen as it was. 0 releases every session as its socket closes, after the 30 seconds' grace for a
 # network that drops for a moment. None, or a negative number: 180 seconds.
@@ -68,6 +89,10 @@
 # header only on a connection from one of them; from anyone else, the header is whatever the client sent, and the
 # connection's address is the client's. None by default. The per-address limit of the sign-in counts this address.
 # trustedProxies = ["172.30.0.0/24"]
+
+# The hosts the web cache (/web-cache/<host>/<path>) fetches from; any other is 404, and a redirect goes only to one
+# of them. Default: the hosts the Store's pages load from.
+# webCache.hosts = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com", "jspm.dev"]
 
 [security]
 # JWT secret: the key that signs the sessions; the actions (but the public ones) require authentication. The remote

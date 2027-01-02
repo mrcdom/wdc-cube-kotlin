@@ -8,10 +8,10 @@ cd fontes && ./gradlew :view-compose-web:wasmJsBrowserDevelopmentRun
 
 The webpack proxy forwards `/api/*` and `/image/*` to the backend on port 8080 (another one: the `BASE_URL` environment variable).
 
-`./deploy.sh` (no options) builds the production bundle (`wasmJsBrowserDistribution`) and copies it to `fontes/work/deployment/compose/`, with a gzip copy next to each `.js`, `.css` and `.wasm`; the backend serves it at `http://localhost:8080/compose/`. Run it again whenever the views or what they depend on change. The app talks to the backend it was loaded from (the page's origin) and needs it started with `security.jwt.secret` (it signs in through the session's actions, `/api/auth/*`).
+`./deploy.sh` (no options) builds the production bundle (`wasmJsBrowserDistribution`) and copies it to `fontes/work/deployment/compose/`, with a gzip copy next to each `.js`, `.css` and `.wasm` (and `context.html`, the client's description on the backend's landing page); the backend serves it at `http://localhost:8080/compose/`. Run it again whenever the views or what they depend on change. The app talks to the backend it was loaded from (the page's origin) and needs it started with `security.jwt.secret` (it signs in through the session's actions, `/api/auth/*`).
 
 - **Language:** the browser's (`Locale.current`): Brazilian Portuguese or, for any other, US English.
-- **Session:** the app's API session (`app.session`, `StoreSession`) lives in memory; only the persistent token of the sign-in is kept, in `window.localStorage` through the secure view of `BrowserClientStorage` (namespace `store.compose-web:`; AES-256-GCM under a key the page cannot export, kept in IndexedDB), so a reload or a later visit opens a new session with it (`app.resumeSession()`). The saved cart is in `window.sessionStorage` and ends with the tab. `main()` reads both storages first (their factories suspend), then starts the app. When the server no longer renews the session, the app goes back to the login with a notice.
+- **Session:** the app's API session (`app.session`, `UserSession`) lives in memory; only the persistent token of the sign-in is kept, in `window.localStorage` through the secure view of `BrowserClientStorage` (namespace `store.compose-web:`; AES-256-GCM under a key the page cannot export, kept in IndexedDB), so a reload or a later visit opens a new session with it (`app.resumeSession()`). The saved cart is in `window.sessionStorage` and ends with the tab. `main()` reads both storages first (their factories suspend), then starts the app. When the server no longer renews the session, the app goes back to the login with a notice.
 - **Address:** the place and its parameters are in the hash (`#home`, `#product?pr-id=1&sign=…`). The first navigation, and every change of the hash (back, forward, an edited address), run as an action of the application (`StoreApplication.launchNavigation`): an address change waits for the action in progress instead of navigating in the middle of it.
 - **Headless testing:** Compose draws on a canvas through WebGL; headless Chrome needs `--use-angle=swiftshader --enable-unsafe-swiftshader` (not `--disable-gpu`).
 
@@ -37,9 +37,12 @@ sequenceDiagram
     participant S as Server
     participant C as Client (Browser)
 
-    S->>S: generates random secret (32 bytes)
-    S->>C: login/resume/refresh response { ..., intentSignKey }
-    C->>C: keeps the secret in the app's session (memory)
+    C->>S: sign-in or resume
+    S->>C: the session's tokens
+    C->>S: GET /session/intent-key
+    S->>S: loads or generates the secret (32 bytes)
+    S->>C: { key }
+    C->>C: keeps the secret in the application (memory)
 
     Note over C: Navigation
     C->>C: HMAC-SHA256(key, intentString)
@@ -51,12 +54,15 @@ sequenceDiagram
     C->>C: fallback: tries the anonymous key
 ```
 
-1. **On login, resume or refresh**, the backend loads (or generates and persists) the user's
-   secret in the `EN_USER_INTENT_SECRET` table through `IntentSecretStore`. The
-   secret is permanent per user — once created, it never changes. It is returned
-   in the `intentSignKey` field of the JSON response.
-2. **The client** keeps the secret in its API session (`StoreSession.intentSignKey`,
-   in memory only); `getSigningKey()` in `Main.kt` reads `app.session.intentSignKey`.
+1. **After a sign-in or a resume**, the application asks for the user's secret with the
+   Store's own action, `GET /session/intent-key` (`IntentKeyQuery`), in
+   `StoreApplication.sessionStarted`. Only a client that signs its addresses asks
+   (`signsItsAddresses`, which this one sets). The backend loads (or generates and
+   persists) the secret in the `EN_USER_INTENT_SECRET` table through `IntentSecretStore`.
+   The secret is permanent per user — once created, it never changes. A secret that
+   cannot be read leaves the client signing with the anonymous key.
+2. **The client** keeps the secret in the application (`StoreApplication.intentSignKey`,
+   in memory only, gone when the session ends); `getSigningKey()` in `Main.kt` reads it.
 3. **When navigating**, `Main.kt` computes `HMAC-SHA256(key, intentString)` and
    encodes the result in Base62 (URL-safe). The resulting hash looks like:
    `#product?pr-id=42&sign=7kT9x...`
@@ -75,7 +81,7 @@ verified after login).
 On page refresh, the session is resumed from the persistent token kept in
 the browser's storage **before** the first address is verified (`app.resumeSession()`,
 first thing in the initial `launchNavigation` of `main()`): the new session
-brings the user's secret again. This ensures that URLs signed with the user's
+reads the user's secret again. This ensures that URLs signed with the user's
 secret are verified correctly, without falling back to the anonymous key.
 
 An address whose signature does not verify is not followed: the hash is put
@@ -86,8 +92,8 @@ back to the current place, or to the root when there is none yet.
 | Step | File | Function/Field |
 |---|---|---|
 | Secret generation | `IntentSecretStore.kt` | `getOrCreate(userId)` — persists in `EN_USER_INTENT_SECRET` |
-| Transport in auth | `SignedIn.intentSignKey` (`:store-api`, `session`) | field in the login/resume/refresh JSON |
-| Client storage | `StoreSession.kt` (`:store-presentation`) | `intentSignKey`, in memory |
+| Transport | `IntentKeyQuery` (`:store-api`, `session`) | `GET /session/intent-key`, after a sign-in or a resume |
+| Client storage | `StoreApplication.kt` (`:store-presentation`) | `intentSignKey`, in memory |
 | F5 persistence | `StoreApplication.kt` | the persistent token only (`StorageKeys.AUTH_TOKEN`, in `clientPersistentStore().secure()`) |
 | Restore before go | `Main.kt` | `app.resumeSession()` in `main()`, before the first address |
 | Local signing | `Main.kt` | `signIntent()` → `CryptoProvider.hmacSha256()` + `Base62` |

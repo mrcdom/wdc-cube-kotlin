@@ -2,13 +2,15 @@ package br.com.wdc.store.persistence.repository.product
 
 import br.com.wdc.framework.domain.repository.RowCap
 import br.com.wdc.framework.domain.exception.InvalidRequestException
-import br.com.wdc.framework.domain.projection.ProjectionValues
+import br.com.wdc.framework.domain.projection.PV
 import br.com.wdc.framework.domain.exception.NotFoundException
+import br.com.wdc.framework.jooq.ChangedColumns
 import br.com.wdc.framework.jooq.CriterionTranslator
 import br.com.wdc.framework.jooq.DataGuard
 import br.com.wdc.framework.jooq.JsonChildQueryBuilder
 import br.com.wdc.framework.jooq.JsonQuery
 import br.com.wdc.framework.jooq.JsonQueryBuilder
+import br.com.wdc.framework.jooq.NewColumns
 import br.com.wdc.store.domain.product.Product
 import br.com.wdc.store.domain.product.ProductCriteria
 import br.com.wdc.store.domain.product.ProductCriteria.OrderBy
@@ -19,65 +21,76 @@ import br.com.wdc.store.persistence.scheme.sequences.SQ_PRODUCT
 import br.com.wdc.store.persistence.scheme.tables.EnProduct
 import br.com.wdc.store.persistence.scheme.tables.references.EN_PRODUCT
 import org.jooq.Condition
+import org.jooq.SQLDialect
 import org.jooq.SortField
 import org.jooq.impl.DSL
 
 class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
 
     override suspend fun insert(bean: Product, projection: Product?): Boolean {
-        if (bean.image?.isEmpty() == true) bean.image = null // an empty image is no image
+        val dsl = dsl()
         // the given id is kept (the demo data load writes fixed ids)
-        if (bean.id == null) bean.id = dsl().nextval(SQ_PRODUCT)
+        val id = bean.id ?: dsl.nextval(SQ_PRODUCT).also { bean.id = it }
+        // the bean keeps what is recorded: an empty image is no image, and the description is the one sanitized
+        if (bean.image?.isEmpty() == true) bean.image = null
         bean.description = ProductDescriptions.sanitized(bean.description)
-        return QUERY.insert(bean, projection)
+
+        // the price as the column keeps it (2.675 is recorded as 2.68), so the bean holds what a fetch reads; like
+        // every write, in a transaction (see PurchaseItemRepositoryImpl.insertRow on RETURNING in H2)
+        val inserted = NewColumns(dsl, EN_PRODUCT, bean, projection)
+            .put(EN_PRODUCT.ID, id)
+            .set(EN_PRODUCT.NAME, Product::name)
+            .set(EN_PRODUCT.PRICE, Product::price) { it?.let(DataGuard::decimal) }
+            .set(EN_PRODUCT.DESCRIPTION, Product::description)
+            .set(EN_PRODUCT.IMAGE, Product::image)
+            .insert()
+            .returning(EN_PRODUCT.PRICE)
+            .fetchOne() ?: return false
+        bean.price = inserted.get(EN_PRODUCT.PRICE)?.toDouble()
+        return true
     }
 
     override suspend fun update(newBean: Product, oldBean: Product?, projection: Product?): Boolean {
         val id = newBean.id ?: throw InvalidRequestException("update of Product without the key (id)")
         // without a projection, the image too: a field with a value is written, as through the API (the default
         // projection of a read leaves the image out, but an update that carries one means to write it)
-        val prj = projection ?: ownFieldsProjection().also { it.image = ProjectionValues.bin }
+        val prj = projection ?: ownFieldsProjection().also { it.image = PV.bin }
         // no projection nor oldBean: compares with the empty entity, and only fields with a value go into the UPDATE
         val base = oldBean ?: if (projection == null) Product() else null
 
-        val step = dsl().update(EN_PRODUCT).set(EN_PRODUCT.ID, id)
-        var hasChanges = false
-        if (changed(newBean, base, prj) { it.name }) {
-            step.set(EN_PRODUCT.NAME, newBean.name)
-            hasChanges = true
-        }
-        if (changed(newBean, base, prj) { it.price }) {
-            step.set(EN_PRODUCT.PRICE, newBean.price?.let(DataGuard::decimal))
-            hasChanges = true
-        }
-        if (changed(newBean, base, prj) { it.description }) {
-            step.set(EN_PRODUCT.DESCRIPTION, ProductDescriptions.sanitized(newBean.description))
-            hasChanges = true
-        }
-        val imageWritten = changed(newBean, base, prj) { it.image }
-        if (imageWritten) {
-            step.set(EN_PRODUCT.IMAGE, newBean.image?.takeIf { it.isNotEmpty() }) // an empty image is no image
-            hasChanges = true
-        }
-        if (!hasChanges) {
-            return false
-        }
-        val updated = step.where(EN_PRODUCT.ID.eq(id)).execute() > 0
+        val columns = ChangedColumns(dsl(), EN_PRODUCT, newBean, base, prj)
+        columns.set(EN_PRODUCT.NAME, Product::name)
+        columns.set(EN_PRODUCT.PRICE, Product::price) { it?.let(DataGuard::decimal) }
+        columns.set(EN_PRODUCT.DESCRIPTION, Product::description, ProductDescriptions::sanitized)
+        // an empty image is no image
+        val imageWritten = columns.set(EN_PRODUCT.IMAGE, Product::image) { it?.takeIf(ByteArray::isNotEmpty) }
+        val updated = columns.execute(EN_PRODUCT.ID.eq(id))
         if (updated && imageWritten) imageChanged(id)
         return updated
     }
 
     /**
      * Deletes the products the criteria picks; a product a purchase holds is refused by the database, and the delete
-     * with it.
+     * with it. The images of exactly the rows deleted go from the cache with them, by id: the route that serves them
+     * is public, and a row that starts to match the criteria while the delete runs is not deleted without its image.
      */
     override suspend fun delete(criteria: ProductCriteria): Int {
         requireFilter(criteria, "Product")
+        val dsl = dsl()
         val condition = conditions(EN_PRODUCT, criteria)
-        // a deleted product's image goes from the cache with it: the route that serves it is public
-        val ids = dsl().select(EN_PRODUCT.ID).from(EN_PRODUCT).where(condition).fetch(EN_PRODUCT.ID)
-        val deleted = dsl().deleteFrom(EN_PRODUCT).where(condition).execute()
-        for (id in ids) if (id != null) imageChanged(id)
+        if (dsl.dialect().family() == SQLDialect.POSTGRES) {
+            // one statement, which the database carries out whole or not at all, and which names the rows it took
+            val deleted = dsl.deleteFrom(EN_PRODUCT).where(condition).returning(EN_PRODUCT.ID).fetch(EN_PRODUCT.ID)
+            for (id in deleted) if (id != null) imageChanged(id)
+            return deleted.size
+        }
+        // H2 has no DELETE … RETURNING of its own (jOOQ makes one of a select over the delete): the keys are read first,
+        // and only the rows of those keys are deleted, by a plain DELETE that a reference refuses whole
+        val ids = dsl.select(EN_PRODUCT.ID).from(EN_PRODUCT).where(condition).fetch(EN_PRODUCT.ID).filterNotNull()
+        if (ids.isEmpty()) return 0
+        val deleted = dsl.deleteFrom(EN_PRODUCT).where(EN_PRODUCT.ID.`in`(ids)).execute()
+        // a key another delete took meanwhile left the cache with that delete: dropping it again is harmless
+        if (deleted > 0) for (id in ids) imageChanged(id)
         return deleted
     }
 
@@ -97,12 +110,37 @@ class ProductRepositoryImpl : BaseRepositoryImpl(), ProductRepository {
         )
     }
 
-    override suspend fun fetchImage(productId: Long): ByteArray? {
+    /**
+     * Outside a transaction, what was read is kept in [ProductImageCache], and read from it the next time: the original
+     * once, and each size it was resized to. Inside one, the database alone: the transaction may have written the
+     * image itself, and the cache keeps only what was committed. A product with no image is not kept: it is read again.
+     */
+    override suspend fun fetchImage(productId: Long, size: Int?): ByteArray? {
+        if (size != null && size < 1) throw InvalidRequestException("An image is resized to 1 pixel or more, not $size")
+        if (inTransaction()) {
+            val original = readImage(productId) ?: return null
+            return if (size == null) original else ProductImageScaling.scaled(original, size)
+        }
+
+        ProductImageCache[productId, size]?.let { return it }
+        // taken before the read: an image changed meanwhile is not put back by this read, which saw the old one
+        val generation = ProductImageCache.generation()
+        val original = ProductImageCache[productId]
+            ?: readImage(productId)?.also { ProductImageCache.put(productId, null, it, generation) }
+            ?: return null
+        if (size == null) return original
+        return ProductImageScaling.scaled(original, size).also { ProductImageCache.put(productId, size, it, generation) }
+    }
+
+    /** The image as the database has it; [NotFoundException] when there is no such product. */
+    private suspend fun readImage(productId: Long): ByteArray? {
         val projection = Product().apply { id = 0L; image = ByteArray(0) }
         val product = QUERY.fetchOne(projection) { t, q -> q.where(t.ID.eq(productId)) }
             ?: throw NotFoundException("Product not found: $productId")
         return product.image
     }
+
+    private suspend fun inTransaction(): Boolean = StoreTransactions.BEAN.getOrNull()?.supports { it.isActive() } ?: false
 
     /** An empty [image] is no image: the column goes back to `NULL`, and [fetchImage] answers `null`. */
     override suspend fun updateImage(productId: Long, image: ByteArray): Boolean {

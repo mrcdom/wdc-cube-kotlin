@@ -4,7 +4,6 @@ import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
-import br.com.wdc.framework.cube.ClientInputException
 import com.google.gson.JsonParser
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -27,7 +26,7 @@ class RemoteProtocolTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::TestRemoteApplication)
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id -> TestRemoteApplication(id) }.registry()
     private val client = TestClient(registry)
     private val app = client.makeSession() as TestRemoteApplication
 
@@ -388,8 +387,9 @@ class RemoteProtocolTest {
         hello()
         val before = sent.size
         // the client goes away while its message runs: the socket closes as what the user typed is read
-        app.page.onSync { client.close(line) }
-        assertTrue(send(mapOf("requestId" to 1.0, "event" to listOf(KEEP_ALIVE), "0123456789ab:1" to mapOf("x" to 1.0))))
+        app.onTyped = { client.close(line) }
+        val typed = mapOf("requestId" to 1.0, "event" to listOf(KEEP_ALIVE), "0123456789ab:1" to mapOf("typed" to "x"))
+        assertTrue(send(typed))
         assertEquals(before, sent.size, "nothing is sent")
         assertEquals(emptyList<String>(), app.alerts)
     }
@@ -453,8 +453,11 @@ class RemoteProtocolTest {
 
         // the client reconnects: what was sent to the old socket may never have arrived
         val second = client.open()
-        assertEquals(listOf(RemoteProtocol.CLOSE_SESSION_REPLACED), first.closes.toList(), "the socket it replaced is closed")
+        assertEquals(listOf(), first.closes.toList(), "a socket takes nothing over before its handshake")
         assertTrue(client.hello(requestId = 0.0))
+        assertEquals(
+            listOf(RemoteProtocol.CLOSE_SESSION_REPLACED), first.closes.toList(), "the socket it replaced is closed",
+        )
         assertTrue(app.remote.wsSession === second)
         val scopes = JsonParser.parseString(second.sent.single()).asJsonObject["scopes"].asJsonArray.map { it.asJsonObject["#"].asString }
         assertEquals(setOf(RemoteBrowserPresenter.BROWSER_VSID, "0123456789ab:1"), scopes.toSet(), "every view, though none changed")
@@ -524,13 +527,15 @@ class RemoteProtocolTest {
     }
 
     @Test
-    fun aSyncThatFails_isToldAsAnEventsFailureIs_andTheMessageGoesOn() {
+    fun aFieldsReactionThatFails_isToldAsAnActionsFailureIs_andTheMessageGoesOn() {
+        val page = "0123456789ab:1"
         hello()
         send(mapOf("requestId" to 1.0))
-        app.remote.browser.scope.onSync { error("the application's own failure") }
-        send(mapOf("requestId" to 2.0, "event" to listOf(KEEP_ALIVE), RemoteBrowserPresenter.BROWSER_VSID to mapOf("x" to 1.0)))
-        assertEquals(listOf("During the form data of ${RemoteBrowserPresenter.BROWSER_VSID}"), app.alerts)
+        app.onTyped = { error("the application's own failure") }
+        send(mapOf("requestId" to 2.0, "event" to listOf(KEEP_ALIVE), page to mapOf("typed" to "x")))
+        assertEquals(listOf("During an action of PagePresenter"), app.alerts)
         assertEquals(2, lastAnswer()["requestId"].asInt, "the message was answered")
+        assertEquals("x", app.page.typed, "what the user typed is held: the view shows it")
     }
 
     // :: What brings the views again
@@ -564,18 +569,17 @@ class RemoteProtocolTest {
         val page = "0123456789ab:1"
         hello()
 
-        // the client's mistake: discarded, no alert, and the client gets the view as the host has it
-        app.page.onSync { throw ClientInputException("not what this view takes") }
+        // the client's mistake, a name that is no field of the form: discarded, no alert, and the client gets the view
+        // as the host has it
         send(mapOf("requestId" to 1.0, page to mapOf("x" to 1.0)))
         assertEquals(1, lastAnswer()["requestId"].asInt)
         assertEquals(listOf(page), scopesOfTheLastAnswer())
         assertEquals(emptyList<String>(), app.alerts)
 
-        // the application's own failure: told in the alert, and the view goes along
-        app.page.onSync { error("the application's own failure") }
-        send(mapOf("requestId" to 2.0, page to mapOf("x" to 1.0)))
-        assertEquals(setOf(RemoteBrowserPresenter.BROWSER_VSID, page), scopesOfTheLastAnswer().toSet())
-        assertEquals(listOf("During the form data of $page"), app.alerts)
+        // with it, the field the form data names is not taken either
+        send(mapOf("requestId" to 2.0, page to mapOf("typed" to "y", "x" to 1.0)))
+        assertEquals(listOf(page), scopesOfTheLastAnswer())
+        assertNull(app.page.typed)
     }
 
     @Test

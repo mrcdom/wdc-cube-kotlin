@@ -1,0 +1,44 @@
+{
+  "description": "What the host changes in the page's storage is kept when its message is drawn, after the scopes it brings, not as the message arrives: a message held for its loads (\"pending\": true) keeps its storage only when the hold is released, with the screen it brings.",
+  "steps": [
+    { "start": { "hash": "", "kept": { "persistent": { "lang": "en-US" } } } },
+    { "expectSent": { "requestId": -1, "protocol": 3 } },
+    { "receive": { "requestId": -1, "serverKey": "$serverKey", "protocol": 3 } },
+    {
+      "expectSent": {
+        "requestId": "$capture:start",
+        "event": ["7b32e816a191:0:-1"],
+        "storage": { "persistent": { "lang": "en-US" } }
+      }
+    },
+    {
+      "receive": {
+        "requestId": "${start}",
+        "uri": "first?sign=a",
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 1 } },
+    { "expectSent": { "requestId": "$capture:open", "event": ["c0ffee000001:1:1"] } },
+    {
+      "receive": {
+        "requestId": "${open}",
+        "uri": "second?sign=b",
+        "pending": true,
+        "scopes": [{ "#": "c0ffee000001:1", "count": 1, "rowsViewIds": [] }],
+        "storage": { "persistent": { "lang": "pt-BR" } }
+      }
+    },
+    { "expectNothingSent": true },
+    { "expectScope": { "vsid": "c0ffee000001:1", "scope": { "count": 0 } } },
+    { "expectKept": { "persistent": { "lang": "en-US" } } },
+
+    { "receive": { "requestId": "${open}", "uri": "second?sign=b", "pending": false } },
+    { "expectScope": { "vsid": "c0ffee000001:1", "scope": { "count": 1 } } },
+    { "expectKept": { "persistent": { "lang": "pt-BR" } } }
+  ]
+}

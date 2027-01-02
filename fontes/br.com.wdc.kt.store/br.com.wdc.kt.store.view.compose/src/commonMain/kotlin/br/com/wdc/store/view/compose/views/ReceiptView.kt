@@ -92,7 +92,7 @@ fun ReceiptView(scope: ReceiptScope) {
                                 color = MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Text(
-                                    formatDate(epochMs = it, messages = messages),
+                                    formatDate(date = it, messages = messages),
                                     modifier = Modifier.padding(horizontal = StoreTokens.Spacing.Md.dp, vertical = 6.dp),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant

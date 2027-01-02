@@ -1,0 +1,63 @@
+package br.com.wdc.framework.api.session
+
+import br.com.wdc.framework.api.ApiError
+import br.com.wdc.framework.api.JsonCodec
+import br.com.wdc.framework.api.JsonField
+import br.com.wdc.framework.api.JsonRecord
+import br.com.wdc.framework.api.doc.ApiDoc
+
+/** What more than one action of the session uses. */
+object SessionStructs {
+
+    /** The session's errors: `session.INVALID_CREDENTIALS`. */
+    enum class Error(override val status: Int, override val message: String) : ApiError {
+        /** A user name and password, or a token, that open no session: which one was wrong is not told. */
+        INVALID_CREDENTIALS(401, "The user name or the password is wrong."),
+        ;
+
+        override val subject: String get() = "session"
+    }
+
+    /** A token of the session: the refresh token, or the persistent one. */
+    @ApiDoc("A token of a session, in a request body: the refresh token or the persistent one")
+    @JsonRecord(what = "the token")
+    data class SessionToken(@ApiDoc("The token") @JsonField(required = true) val token: String) {
+        companion object Codec : JsonCodec<SessionToken> by SessionStructsSessionTokenCodec
+    }
+
+    /** Who the session is for, as the server knows the user now. */
+    @ApiDoc("The signed-in user, as the server knows it now")
+    @JsonRecord(what = "a session user")
+    data class SessionUser(
+        @ApiDoc("The user's id") val id: Long,
+        @ApiDoc("The name the user goes by") val name: String,
+        @ApiDoc(
+            "The names of the user's roles, in alphabetical order: what the screens offer depends on them; an action " +
+                "that asks for a role checks it again on the server",
+        ) val roles: List<String>,
+    ) {
+        companion object Codec : JsonCodec<SessionUser> by SessionStructsSessionUserCodec
+    }
+
+    /**
+     * A session opened (or renewed): who it is for and its tokens. The access token goes with each call; the refresh
+     * token renews the session once the access token expires, and is replaced each time; the persistent token, given
+     * only by a sign-in with the password, opens a new session later ([SessionResume]).
+     */
+    @ApiDoc("A session opened or renewed: who it is for, and its tokens")
+    @JsonRecord(what = "a session")
+    data class SignedIn(
+        @ApiDoc("Who the session is for") val user: SessionUser,
+        @ApiDoc("The token each action carries, as `Authorization: Bearer`, until it expires") val accessToken: String,
+        @ApiDoc("The token that renews the session; replaced at each renewal") val refreshToken: String,
+        @ApiDoc("When the access token expires (ISO-8601, UTC)") val expiresAt: String,
+        @ApiDoc("The server's SCRAM signature (Base64): proof that it holds the user's verifier; only on a sign-in with the password")
+        @JsonField(omitNull = true)
+        val serverSignature: String? = null,
+        @ApiDoc("The token that opens a new session later, without the password; only on a sign-in with the password")
+        @JsonField(omitNull = true)
+        val persistentToken: String? = null,
+    ) {
+        companion object Codec : JsonCodec<SignedIn> by SessionStructsSignedInCodec
+    }
+}

@@ -2,11 +2,13 @@
 package br.com.wdc.store.view.remote.react.kotlin.contract.presenter.restricted.home.structs
 
 import br.com.wdc.framework.cube.remote.bridge.RemoteScope
+import kotlinx.datetime.LocalDate
 
 /** A past purchase as the Home lists it. Equal by value: the same history loaded again is no change. */
 class PurchaseInfo(val scope: RemoteScope) {
     val id: Long get() = requireNotNull(scope.long("id")) { "id is missing" }
-    val date: Long get() = requireNotNull(scope.long("date")) { "date is missing" }
+    /** The day it was made, in the client's time zone. */
+    val date: LocalDate? get() = scope.date("date")
     val total: Double get() = requireNotNull(scope.double("total")) { "total is missing" }
     val items: List<String> get() = scope.strings("items")
 }

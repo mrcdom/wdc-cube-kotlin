@@ -1,7 +1,9 @@
 package br.com.wdc.framework.domain.repository
 
+import br.com.wdc.framework.domain.exception.InvalidRequestException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlinx.coroutines.test.runTest
 
@@ -63,28 +65,82 @@ class ReadOnlyRepositoryTest {
     }
 
     @Test
-    fun aPageFarPastTheLastRow_isEmpty_notSomePageNearTheStart() = runTest {
-        // 4,294,968 * 1000 wraps around an Int to 704: with enough rows, that page would bring the rows from 704 on
+    fun fetchAndCount_isTheSliceWithTheTotal_andChecksTheSlice() = runTest {
+        val counted = dashboard.fetchAndCount(SalesCriteria(minTotal = 40.5), offset = 1, limit = 1)
+        assertEquals(listOf<Long?>(3), counted.items.map { it.productId })
+        assertEquals(3, counted.totalItems)
+        assertFailsWith<InvalidRequestException> {
+            dashboard.fetchAndCount(SalesCriteria(), offset = 0, limit = RowCap.MAX_ROWS + 1)
+        }
+    }
+
+    /** A repository of [rows] rows that records the offsets it is asked for. */
+    private class Rows(private val rows: Int) : ReadOnlyRepository<Int, Unit, Long> {
         val offsets = ArrayList<Int>()
-        val many = object : ReadOnlyRepository<Int, Unit, Long> {
-            override suspend fun count(criteria: Unit): Int = 5_000
-            override suspend fun fetch(criteria: Unit, offset: Int, limit: Int): List<Int> {
-                offsets += offset
-                return (offset until minOf(offset + limit, 5_000)).toList()
-            }
-            override suspend fun fetchById(id: Long, projection: Int?): Int? = null
-            override fun ownFieldsProjection() = 0
+
+        override suspend fun count(criteria: Unit): Int = rows
+
+        override suspend fun fetch(criteria: Unit, offset: Int, limit: Int): List<Int> {
+            offsets += offset
+            return (offset until minOf(offset.toLong() + limit, rows.toLong()).toInt()).toList()
         }
 
-        val page = many.fetchPage(Unit, page = 4_294_968, pageSize = 1000)
+        override suspend fun fetchById(id: Long, projection: Int?): Int? = null
+        override fun ownFieldsProjection() = 0
+    }
+
+    @Test
+    fun aPageThatIsThere_isAskedOnce() = runTest {
+        val rows = Rows(25)
+        val page = rows.fetchPage(Unit, page = 1, pageSize = 10)
+        assertEquals(listOf(10), rows.offsets)
+        assertEquals(1, page.page)
+        assertEquals((10 until 20).toList(), page.items)
+        assertEquals(3, page.totalPages)
+        assertEquals(25, page.totalItems)
+    }
+
+    @Test
+    fun aPagePastTheLast_isTheLast_andSaysSo() = runTest {
+        val rows = Rows(25)
+        val page = rows.fetchPage(Unit, page = 7, pageSize = 10)
+        assertEquals(listOf(70, 20), rows.offsets)
+        assertEquals(2, page.page)
+        assertEquals((20 until 25).toList(), page.items)
+        assertEquals(25, page.totalItems)
+    }
+
+    @Test
+    fun aPagePastAFullLastPage_isThatPage_notTheOneAfterIt() = runTest {
+        val page = Rows(20).fetchPage(Unit, page = 5, pageSize = 10)
+        assertEquals(1, page.page)
+        assertEquals((10 until 20).toList(), page.items)
+    }
+
+    @Test
+    fun anyPageOfNoRows_isTheFirst_askedNoFurther() = runTest {
+        val rows = Rows(0)
+        val page = rows.fetchPage(Unit, page = 3, pageSize = 10)
+        assertEquals(listOf(30), rows.offsets)
+        assertEquals(0, page.page)
         assertEquals(emptyList(), page.items)
+        assertEquals(0, page.totalItems)
+    }
+
+    @Test
+    fun aPageFarPastTheLastRow_isTheLast_neverAskedWithAWrappedOffset() = runTest {
+        // 4,294,968 * 1000 wraps around an Int to 704: with enough rows, that page would bring the rows from 704 on
+        val rows = Rows(5_000)
+        val page = rows.fetchPage(Unit, page = 4_294_968, pageSize = 1000)
+        assertEquals(4, page.page)
+        assertEquals((4_000 until 5_000).toList(), page.items)
         assertEquals(5_000, page.totalItems)
-        assertEquals(4_294_968, page.page)
-        assertEquals(emptyList(), offsets)
+        assertEquals(listOf(4_000), rows.offsets, "only the last page asked: the far one was only counted")
 
         // the last page an Int offset reaches is still asked of the repository
-        assertEquals(emptyList(), many.fetchPage(Unit, page = 2_147_483, pageSize = 1000).items)
-        assertEquals(listOf(2_147_483_000), offsets)
+        rows.offsets.clear()
+        assertEquals(4, rows.fetchPage(Unit, page = 2_147_483, pageSize = 1000).page)
+        assertEquals(listOf(2_147_483_000, 4_000), rows.offsets)
     }
 
     @Test
@@ -94,6 +150,6 @@ class ReadOnlyRepositoryTest {
 
         assertEquals(2, howMany(asReader, Unit))
         assertEquals(4, howMany(dashboard, SalesCriteria()))
-        assertEquals(listOf<Long?>(2), asReader.fetch(Unit, offset = 1).map { it.id })
+        assertEquals(listOf<Long?>(2), asReader.fetch(Unit, offset = 1, limit = 0).map { it.id })
     }
 }

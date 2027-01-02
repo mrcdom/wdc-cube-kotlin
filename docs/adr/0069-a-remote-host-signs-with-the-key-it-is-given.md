@@ -1,7 +1,7 @@
 # 0069. A remote host signs with the key it is given
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. `SessionInitController.configure` takes the registry, and signs with its key, since [0070](0070-the-live-views-after-a-reconnection-and-a-limit-to-the-sessions.md).
+- **Status:** Accepted. `SessionInitController.configure` takes the registry, and signs with its key, since [0070](0070-the-live-views-after-a-reconnection-and-a-limit-to-the-sessions.md). Amended by [0136](0136-the-client-is-one-host-and-the-framework-makes-the-remote-sessions.md): the registry's factory makes and starts a session from the client's first message (`(id, request)`), and `RemoteHosting` makes the registry and checks each session's key. Amended by [0185](0185-the-backend-starts-with-one-clean-up.md): the remote host (`RemoteHostBootstrap`) makes the registry, with the key `RemoteSigningKey` derives, now in the remote host module.
 
 ## Context
 

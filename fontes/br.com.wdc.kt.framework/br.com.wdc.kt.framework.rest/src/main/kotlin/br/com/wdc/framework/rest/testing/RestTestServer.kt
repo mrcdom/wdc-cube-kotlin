@@ -1,8 +1,8 @@
 package br.com.wdc.framework.rest.testing
 
-import br.com.wdc.framework.rest.RestApi
-import com.google.gson.JsonElement
-import com.google.gson.JsonParser
+import br.com.wdc.framework.api.server.ApiDispatcher
+import br.com.wdc.framework.api.server.ApiRegistry
+import br.com.wdc.framework.rest.JavalinApiRoutes
 import io.javalin.Javalin
 import io.javalin.config.JavalinConfig
 import java.net.URI
@@ -14,22 +14,38 @@ import java.nio.charset.StandardCharsets
 import java.time.Duration
 
 /**
- * Starts a [RestApi] in process, on a free port, and hits it over real HTTP — with the same pipeline,
- * security, CORS and compression as production.
+ * Starts a Javalin in process, on a free port, on virtual threads as a server runs, with what [configure] puts in it
+ * — the actions' routes ([JavalinApiRoutes]), CORS, the routes of the application —, and hits it over real HTTP.
  *
  * ```kotlin
- * RestTestServer(api).use { server ->
- *     val response = server.client().bearer(token).get("/order/1")
+ * RestTestServer(registry).use { server ->
+ *     val response = server.client().bearer(token).get("/api/orders/1")
  *     assertEquals(200, response.status)
- *     assertEquals("open", response.json().asJsonObject["status"].asString)
  * }
  * ```
  */
-class RestTestServer(api: RestApi, configure: (JavalinConfig) -> Unit = {}) : AutoCloseable {
+class RestTestServer(configure: (JavalinConfig) -> Unit) : AutoCloseable {
+
+    /**
+     * A server of [registry]'s actions, answered by [dispatcher], at `<prefix>/api`, with what [configure] adds after
+     * them.
+     */
+    constructor(
+        registry: ApiRegistry,
+        dispatcher: ApiDispatcher = ApiDispatcher(registry),
+        prefix: String = "",
+        configure: (JavalinConfig) -> Unit = {},
+    ) : this({ config ->
+        JavalinApiRoutes.configure(config, prefix, registry, dispatcher)
+        configure(config)
+    })
 
     // Loopback only: on all interfaces, the system may hand out a port another process already listens on at
     // 127.0.0.1 (macOS allows it, with SO_REUSEADDR), and the client, which calls loopback, lands on the other process.
-    private val javalin: Javalin = api.createServer(configure).start(HOST, 0)
+    private val javalin: Javalin = Javalin.create { config ->
+        config.concurrency.useVirtualThreads = true
+        configure(config)
+    }.start(HOST, 0)
 
     val port: Int get() = javalin.port()
 
@@ -108,8 +124,6 @@ class TestResponse(val status: Int, val headers: Map<String, List<String>>, val 
     fun header(name: String): String? = headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value?.firstOrNull()
 
     val contentType: String? get() = header("Content-Type")
-
-    fun json(): JsonElement = JsonParser.parseString(body)
 
     override fun toString(): String = "$status $body"
 }

@@ -54,11 +54,14 @@ class PurchasesPanelScope : Scope() {
     }
 
     var purchases: List<PurchaseInfo> by prop(emptyList())
-    var page: Int by prop(0)
+
+    /** The page shown, counted from 1 as a person counts: what the view shows, and what it sends to change it. */
+    var page: Int by prop(1)
     var pageSize: Int by prop(-1)
     var totalCount: Int by prop(0)
 
     val onOpenReceipt: EventOf<Long?> = eventOf(1, FormParam.asLong("p.purchaseId"))
+    /** Shows a page, counted from 1; one past the last shows the last. */
     val onPageChange: EventOf<Int?> = eventOf(2, FormParam.asInt("p.page"))
     /** How many rows fit on the screen, as the view measured them: it fires it without the user, so it is silent. */
     val onItemSizeCapacityChanged: EventOf<Int?> = eventOf(3, FormParam.asInt("p.capacity"), silent = true)

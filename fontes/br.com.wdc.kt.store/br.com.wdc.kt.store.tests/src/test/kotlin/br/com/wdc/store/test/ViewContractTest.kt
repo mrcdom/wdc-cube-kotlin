@@ -1,5 +1,6 @@
 package br.com.wdc.store.test
 
+import br.com.wdc.framework.commons.lang.IsoText
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.cube.Download
@@ -8,15 +9,20 @@ import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.store.presentation.i18n.Message
 import br.com.wdc.framework.codegen.GenerateViewContract
 import br.com.wdc.framework.codegen.GenerateViewContract.AnyMap
+import br.com.wdc.framework.codegen.GenerateViewContract.EnumRef
 import br.com.wdc.framework.codegen.GenerateViewContract.FileRef
 import br.com.wdc.framework.codegen.GenerateViewContract.ListOf
 import br.com.wdc.framework.codegen.GenerateViewContract.Scalar
+import br.com.wdc.framework.codegen.GenerateViewContract.SortOf
 import br.com.wdc.framework.codegen.GenerateViewContract.StructRef
 import br.com.wdc.framework.codegen.GenerateViewContract.WireType
 import br.com.wdc.framework.codegen.ScopeChecks
 import br.com.wdc.store.scripts.codegen.StoreCodegen
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 import kotlin.reflect.KClass
 import kotlin.reflect.KMutableProperty1
 import kotlin.reflect.KType
@@ -117,6 +123,11 @@ class ViewContractTest {
         when (type) {
             is Scalar -> when (type.kind) {
                 Scalar.Kind.STRING -> assertTrue(value.isJsonPrimitive && value.asJsonPrimitive.isString, "$where is no string: $value")
+                // a day, a moment or a time: the one ISO text the contract's clients read back
+                Scalar.Kind.DATE -> assertTrue(IsoText.date(text(value)) != null, "$where is no day: $value")
+                Scalar.Kind.DATE_TIME ->
+                    assertTrue(IsoText.dateTime(text(value)) != null, "$where is no moment: $value")
+                Scalar.Kind.TIME -> assertTrue(IsoText.time(text(value)) != null, "$where is no time: $value")
                 Scalar.Kind.BOOLEAN -> assertTrue(value.isJsonPrimitive && value.asJsonPrimitive.isBoolean, "$where is no boolean: $value")
                 else -> assertTrue(value.isJsonPrimitive && value.asJsonPrimitive.isNumber, "$where is no number: $value")
             }
@@ -126,9 +137,24 @@ class ViewContractTest {
             }
             AnyMap -> assertTrue(value.isJsonObject, "$where is no object: $value")
             is StructRef -> assertTrue(value.isJsonObject, "$where is no object: $value")
+            is EnumRef -> {
+                // the name of one of its constants, as the contract lists them
+                val names = type.type.java.enumConstants.map { (it as Enum<*>).name }
+                val isOne = value.isJsonPrimitive && value.asString in names
+                assertTrue(isOne, "$where is no ${type.type.simpleName}: $value")
+            }
+            is SortOf -> {
+                // a term of a list's order: its field's name and its direction
+                assertTrue(value.isJsonObject, "$where is no term: $value")
+                check(value.asJsonObject.get("field"), type.field, "$where.field")
+                check(value.asJsonObject.get("descending"), Scalar(Scalar.Kind.BOOLEAN), "$where.descending")
+            }
             FileRef -> fail("$where: a chosen file is an event value, never a field")
         }
     }
+
+    private fun text(value: JsonElement): String? =
+        if (value.isJsonPrimitive && value.asJsonPrimitive.isString) value.asString else null
 
     private fun json(value: ScopeValue): String {
         val out = JsonOutputFactory.createStringOutput()
@@ -165,7 +191,12 @@ class ViewContractTest {
             classifier == Long::class -> 7L
             classifier == Double::class -> 1.5
             classifier == Boolean::class -> true
-            classifier.java.isEnum -> classifier.java.enumConstants.first()
+            classifier == LocalDate::class -> LocalDate(2026, 12, 29)
+            classifier == LocalDateTime::class -> LocalDateTime(2026, 12, 29, 9, 30)
+            classifier == LocalTime::class -> LocalTime(9, 30)
+            // an enum with no constants has no value to give: the structure cannot be sampled
+            classifier.java.isEnum -> classifier.java.enumConstants.firstOrNull()
+                ?: fail("${classifier.qualifiedName} has no constants: a field of it can only be null")
             classifier.isSubclassOf(List::class) -> listOf(sampleOf(type.arguments.single().type!!))
             classifier.isSubclassOf(Set::class) -> setOf(sampleOf(type.arguments.single().type!!))
             classifier.isSubclassOf(Map::class) -> mapOf("name" to "value")

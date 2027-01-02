@@ -3,6 +3,7 @@ package br.com.wdc.framework.cube
 
 import br.com.wdc.framework.commons.concurrent.concurrentMutableMapOf
 import br.com.wdc.framework.commons.log.Log
+import kotlin.concurrent.Volatile
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
@@ -41,6 +42,14 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
     /** Going back, or running the effects: an effect asked for from here on runs at once. */
     private var effectsDone = false
 
+    /**
+     * It failed and is releasing what it made and giving the fields back: what its presenters ask as they leave is no
+     * part of any composition. Read from any thread; only that long, since a [Delivery] cannot tell who asks.
+     */
+    @Volatile
+    internal var isGoingBack = false
+        private set
+
     /** A probe's trial ([NavigationProbe]): everything but the commit, then undone as a failure would be. */
     internal var trial = false
 
@@ -58,13 +67,22 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
     }
 
     suspend fun execute(targetIntent: CubeIntent): Boolean {
+        // asked inside a trial after a redirect of it failed and gave the slot back: it must not commit either
+        if (currentCoroutineContext()[Marker]?.navigation?.let { it.app === app && it.trial } == true) trial = true
         val probe = app.probe
         if (probe != null && !trial && app.navigation == null) {
             try {
                 probe.beforeNavigation(app, steps.toList(), targetIntent)
             } catch (e: CancellationException) {
-                // the navigation the trial was made for will not follow it: whoever waits for it gives up
-                app.abandonTrial()
+                // the navigation the trial was made for will not follow it: it ends here, publishing the address as one
+                // cancelled without a probe does, and whoever waits for it gives up
+                try {
+                    app.updateHistory()
+                } catch (historyFailed: Throwable) {
+                    joined(e, historyFailed)
+                } finally {
+                    app.abandonTrial()
+                }
                 throw e
             }
         }
@@ -72,6 +90,8 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
             return false
         }
         try {
+            // the intent names where the navigation goes, for every step: each presenter knows its own place
+            steps.lastOrNull()?.let { targetIntent.place = it }
             var result = true
             val nextPresenters = ArrayList<PresenterHolder>()
 
@@ -81,16 +101,13 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
                 val place = steps[i]
                 val deepest = i == steps.size - 1
 
-                targetIntent.place = place
-
                 val holder = PresenterHolder()
                 holder.id = place.id
                 holder.deepest = deepest
 
                 val presenter = curPresenterMap[place.id] ?: newPresenterMap[place.id]
                 if (presenter == null) {
-                    val factory = place.presenterFactory<T>()
-                    val newPresenter = factory(app)
+                    val newPresenter = place.createPresenter(app)
                     // bound by an AbstractPresenter when it is made; bound here too for one that implements CubePresenter itself
                     newPresenter.scope.attachTo(app)
                     newPresenterMap[place.id] = newPresenter
@@ -214,6 +231,7 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
         // what waited for the commit never runs; an effect a release asks for from here on runs at once
         effectsDone = true
         effects.clear()
+        isGoingBack = true
         try {
             // the presenters made for the failed composition go first: what their release changes is undone too
             try {
@@ -229,8 +247,10 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
                 joined(caught, undoFailed)
             }
         } finally {
+            isGoingBack = false
             try {
-                app.updateHistory()
+                // a probe's trial publishes nothing: the navigation that follows it does
+                if (!trial) app.updateHistory()
             } catch (historyFailed: Throwable) {
                 joined(caught, historyFailed)
             } finally {
@@ -293,8 +313,11 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
         failure?.let { throw it }
     }
 
-    /** How a probe's trial ends: as a failure at its last moment, so that it is undone. */
-    internal class TrialEnd : RuntimeException("the trial of an undo probe")
+    /**
+     * How a probe's trial ends: as a failure at its last moment, so that it is undone. An [Error], so that the guard of
+     * an action that redirects inside the navigation lets it by: it is no failure of that action.
+     */
+    internal class TrialEnd : Error("the trial of an undo probe")
 
     private class PresenterHolder {
         var id: Int = 0
@@ -305,6 +328,19 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
 
     companion object {
         private val LOG = Log.getLogger("CubeNavigation")
+
+        /**
+         * Whether the caller runs inside a navigation of [app] whose composition is not accepted, the redirect that
+         * took its place included, or anywhere inside a probe's trial: the coroutine context tells it, so a coroutine
+         * of someone else's is not inside.
+         */
+        internal suspend fun isComposing(app: CubeApplication): Boolean {
+            val around = currentCoroutineContext()[Marker]?.navigation ?: return false
+            if (around.app !== app) return false
+            // a redirect takes over the journal of the navigation it interrupts: the same journal is the same chain
+            val running = app.navigation
+            return around.trial || (running != null && running.journal === around.journal && !running.committed)
+        }
 
         private fun releasePresenters(app: CubeApplication, presenterMap: MutableMap<Int, CubePresenter>) {
             val presenterIds = presenterMap.keys.sortedDescending().toList()

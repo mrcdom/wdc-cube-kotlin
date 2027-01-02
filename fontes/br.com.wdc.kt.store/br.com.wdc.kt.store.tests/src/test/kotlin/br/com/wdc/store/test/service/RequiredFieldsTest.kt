@@ -6,9 +6,9 @@ import br.com.wdc.framework.api.JsonCodec
 import br.com.wdc.framework.commons.serialization.JsonStreamReader
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter
 import br.com.wdc.store.api.purchase.PurchaseCreate
-import br.com.wdc.store.api.session.SessionStructs
-import br.com.wdc.store.api.session.SignIn
-import br.com.wdc.store.api.session.SignInChallenge
+import br.com.wdc.framework.api.session.SessionStructs
+import br.com.wdc.framework.api.session.SignIn
+import br.com.wdc.framework.api.session.SignInChallenge
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

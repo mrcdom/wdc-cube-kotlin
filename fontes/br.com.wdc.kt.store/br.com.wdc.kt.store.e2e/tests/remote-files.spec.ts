@@ -15,8 +15,8 @@ const PIXEL_PNG = Buffer.from(
  * put back.
  */
 for (const client of [
-  { name: 'TypeScript', path: '/index.html' },
-  { name: 'Kotlin', path: '/remote-kotlin/index.html' },
+  { name: 'TypeScript', path: '/remote.react.typescript/index.html' },
+  { name: 'Kotlin', path: '/remote.react.kotlin/index.html' },
 ]) {
   test(`remote view, ${client.name} client: an admin replaces a product's image`, async ({ page }) => {
     const errors = watchErrors(page)

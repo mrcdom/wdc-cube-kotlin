@@ -1,7 +1,7 @@
 # 0080. The sign-in service is the framework's
 
 - **Date:** 2026-12-22
-- **Status:** Accepted. Completes [0071](0071-the-sign-in-s-scram-is-in-the-framework.md): after the SCRAM computation, the service that runs the sign-in.
+- **Status:** Accepted. Completes [0071](0071-the-sign-in-s-scram-is-in-the-framework.md): after the SCRAM computation, the service that runs the sign-in. The service's implementation and the session actions are the framework's since [0138](0138-sign-in-and-sessions-are-modules-of-the-framework.md), and the address-signing key is the Store's own action there, no longer in the sign-in's answer: it comes from a bean of its own (`IntentSignKeys.BEAN`), which the Store installs together with the sign-in service, no longer from the service itself.
 
 ## Context
 

@@ -46,10 +46,10 @@ class TBook(alias: Name = DSL.name("BOOK"), aliased: Table<Record>? = null) : Ta
     val PRICE: TableField<Record, BigDecimal?> = createField(DSL.name("PRICE"), SQLDataType.NUMERIC(20, 2), this)
     val PAGES: TableField<Record, Int?> = createField(DSL.name("PAGES"), SQLDataType.INTEGER, this)
     val ACTIVE: TableField<Record, Boolean?> = createField(DSL.name("ACTIVE"), SQLDataType.BOOLEAN, this)
-    val PUBLISHED: TableField<Record, LocalDateTime?> = createField(DSL.name("PUBLISHED"), SQLDataType.LOCALDATETIME(6), this)
-    val RELEASED: TableField<Record, LocalDate?> = createField(DSL.name("RELEASED"), SQLDataType.LOCALDATE, this)
+    val PUBLISHED: TableField<Record, LocalDateTime?> = createField(DSL.name("PUBLISHED"), SQLDataType.LOCALDATETIME(6), this, "", Zoneless.WallClockBinding())
+    val RELEASED: TableField<Record, LocalDate?> = createField(DSL.name("RELEASED"), SQLDataType.LOCALDATE, this, "", Zoneless.DayBinding())
     val CATALOG: TableField<Record, UUID?> = createField(DSL.name("CATALOG"), SQLDataType.UUID, this)
-    val COVER: TableField<Record, ByteArray?> = createField(DSL.name("COVER"), SQLDataType.BLOB, this)
+    val COVER: TableField<Record, ByteArray?> = createField(DSL.name("COVER"), SQLDataType.BLOB, this, "", Binary.BytesBinding())
     val KIND: TableField<Record, String?> = createField(DSL.name("KIND"), SQLDataType.VARCHAR(20), this)
 
     override fun getPrimaryKey(): UniqueKey<Record> =
@@ -73,7 +73,7 @@ class TCoupon(alias: Name = DSL.name("COUPON"), aliased: Table<Record>? = null) 
     val STATUS: TableField<Record, String?> = createField(DSL.name("STATUS"), SQLDataType.VARCHAR(20).nullable(false), this)
     val DISCOUNT: TableField<Record, BigDecimal?> = createField(DSL.name("DISCOUNT"), SQLDataType.NUMERIC(5, 2), this)
     val AUTHOR_ID: TableField<Record, Long?> = createField(DSL.name("AUTHOR_ID"), SQLDataType.BIGINT, this)
-    val CREATED: TableField<Record, LocalDateTime?> = createField(DSL.name("CREATED"), SQLDataType.LOCALDATETIME(6), this)
+    val CREATED: TableField<Record, LocalDateTime?> = createField(DSL.name("CREATED"), SQLDataType.LOCALDATETIME(6), this, "", Zoneless.WallClockBinding())
 
     override fun getIdentity(): Identity<Record, Long?> = Internal.createIdentity(this, ID)
 
@@ -144,6 +144,9 @@ class BookCriteria : Criteria {
     val pages = ComparableCriterion<BookCriteria, Int>(this, "pages")
     val active = Criterion<BookCriteria, Boolean>(this, "active")
     val published = ComparableCriterion<BookCriteria, Instant>(this, "published")
+
+    fun withTitle(condition: (TextCriterion<BookCriteria>) -> Unit) = apply { condition(title) }
+    fun withPages(condition: (ComparableCriterion<BookCriteria, Int>) -> Unit) = apply { condition(pages) }
 
     var orderBy: OrderBy? = null
     fun withOrderBy(orderBy: OrderBy?) = apply { this.orderBy = orderBy }

@@ -1,7 +1,7 @@
 # 0133. The client tells its language and time zone
 
 - **Date:** 2026-12-26
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0154](0154-an-action-run-in-the-process-reads-the-applications-clock.md); amended by [0163](0163-every-implementation-is-an-object-made-for-each-call.md): the call as it goes over the wire is `ActionCall`, no longer `ApiCall`; amended by [0173](0173-one-authenticator-in-the-registry-and-the-session-in-the-transport.md): `SessionTransport` sends both headers, and `BaseHttpTransport` is gone; amended by [0169](0169-small-forms-settled-by-the-review-of-the-deviations.md): `setClock(clock)` fixes only the instant, the zone always comes from the client, and `setClock(clock, timeZone)` is gone
 
 ## Context
 

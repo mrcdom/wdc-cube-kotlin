@@ -12,8 +12,13 @@ public class br/com/wdc/framework/domain/criteria/ComparableCriterion : br/com/w
 }
 
 public abstract interface class br/com/wdc/framework/domain/criteria/Criteria {
+	public static final field Companion Lbr/com/wdc/framework/domain/criteria/Criteria$Companion;
 	public abstract fun criterions ()Ljava/util/List;
 	public fun getAnyOf ()Ljava/util/List;
+}
+
+public final class br/com/wdc/framework/domain/criteria/Criteria$Companion {
+	public final fun without (Lbr/com/wdc/framework/domain/criteria/Criteria;[Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/domain/criteria/Criteria;
 }
 
 public final class br/com/wdc/framework/domain/criteria/Criteria$DefaultImpls {
@@ -54,6 +59,7 @@ public final class br/com/wdc/framework/domain/criteria/Criterion$Predicate {
 public final class br/com/wdc/framework/domain/criteria/Operator : java/lang/Enum {
 	public static final field BETWEEN Lbr/com/wdc/framework/domain/criteria/Operator;
 	public static final field EQ Lbr/com/wdc/framework/domain/criteria/Operator;
+	public static final field FLIKE Lbr/com/wdc/framework/domain/criteria/Operator;
 	public static final field GE Lbr/com/wdc/framework/domain/criteria/Operator;
 	public static final field GT Lbr/com/wdc/framework/domain/criteria/Operator;
 	public static final field ILIKE Lbr/com/wdc/framework/domain/criteria/Operator;
@@ -64,6 +70,7 @@ public final class br/com/wdc/framework/domain/criteria/Operator : java/lang/Enu
 	public static final field LIKE Lbr/com/wdc/framework/domain/criteria/Operator;
 	public static final field LT Lbr/com/wdc/framework/domain/criteria/Operator;
 	public static final field NE Lbr/com/wdc/framework/domain/criteria/Operator;
+	public static final field WORDS Lbr/com/wdc/framework/domain/criteria/Operator;
 	public final fun accepts (I)Z
 	public final fun getArity ()I
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
@@ -79,16 +86,33 @@ public final class br/com/wdc/framework/domain/criteria/TextCriterion : br/com/w
 	public synthetic fun and ()Lbr/com/wdc/framework/domain/criteria/Criterion;
 	public fun and ()Lbr/com/wdc/framework/domain/criteria/TextCriterion;
 	public final fun containing (Ljava/lang/String;)Ljava/lang/Object;
+	public final fun containingFolded (Ljava/lang/String;)Ljava/lang/Object;
+	public final fun flike (Ljava/lang/String;)Ljava/lang/Object;
 	public final fun ilike (Ljava/lang/String;)Ljava/lang/Object;
 	public final fun like (Ljava/lang/String;)Ljava/lang/Object;
+	public final fun matchingWords (Ljava/lang/String;)Ljava/lang/Object;
 	public synthetic fun or ()Lbr/com/wdc/framework/domain/criteria/ComparableCriterion;
 	public synthetic fun or ()Lbr/com/wdc/framework/domain/criteria/Criterion;
 	public fun or ()Lbr/com/wdc/framework/domain/criteria/TextCriterion;
 	public final fun startingWith (Ljava/lang/String;)Ljava/lang/Object;
+	public final fun startingWithFolded (Ljava/lang/String;)Ljava/lang/Object;
 }
 
 public final class br/com/wdc/framework/domain/criteria/TextCriterion$Companion {
 	public final fun escape (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/domain/criteria/Words {
+	public static final field INSTANCE Lbr/com/wdc/framework/domain/criteria/Words;
+	public static final field MAX_WORD I
+	public static final fun fold (Ljava/lang/String;)Ljava/lang/String;
+	public final fun getFOLDS ()Ljava/util/Map;
+	public final fun getMARK ()Lkotlin/text/Regex;
+	public final fun getWORD_CHARACTER ()Lkotlin/text/Regex;
+	public final fun hasWord (Ljava/lang/String;)Z
+	public final fun matches (Ljava/lang/String;Ljava/util/List;)Z
+	public static final fun matchesText (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Boolean;
+	public final fun split (Ljava/lang/String;)Ljava/util/List;
 }
 
 public class br/com/wdc/framework/domain/exception/AccessDeniedException : java/lang/RuntimeException {
@@ -133,9 +157,13 @@ public class br/com/wdc/framework/domain/exception/TransactionConflictException 
 	public fun <init> (Ljava/lang/String;)V
 }
 
-public class br/com/wdc/framework/domain/exception/UnauthenticatedException : java/lang/RuntimeException {
-	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+public final class br/com/wdc/framework/domain/pagination/Counted {
+	public fun <init> (Ljava/util/List;I)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getItems ()Ljava/util/List;
+	public final fun getTotalItems ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class br/com/wdc/framework/domain/pagination/Page {
@@ -169,13 +197,15 @@ public abstract interface class br/com/wdc/framework/domain/projection/HasSlice 
 	public abstract fun getOffset ()Ljava/lang/Integer;
 }
 
-public final class br/com/wdc/framework/domain/projection/ProjectionList : br/com/wdc/framework/domain/projection/HasCriteria, br/com/wdc/framework/domain/projection/HasSlice, java/util/List, kotlin/jvm/internal/markers/KMutableList {
+public final class br/com/wdc/framework/domain/projection/ProjectionList : br/com/wdc/framework/domain/projection/HasCriteria, br/com/wdc/framework/domain/projection/HasSlice, java/util/List, kotlin/jvm/internal/markers/KMappedMarker {
 	public fun <init> (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Integer;Ljava/lang/Integer;)V
 	public synthetic fun <init> (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Integer;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun add (ILjava/lang/Object;)V
 	public fun add (Ljava/lang/Object;)Z
 	public fun addAll (ILjava/util/Collection;)Z
 	public fun addAll (Ljava/util/Collection;)Z
+	public fun addFirst (Ljava/lang/Object;)V
+	public fun addLast (Ljava/lang/Object;)V
 	public fun clear ()V
 	public fun contains (Ljava/lang/Object;)Z
 	public fun containsAll (Ljava/util/Collection;)Z
@@ -192,13 +222,16 @@ public final class br/com/wdc/framework/domain/projection/ProjectionList : br/co
 	public fun lastIndexOf (Ljava/lang/Object;)I
 	public fun listIterator ()Ljava/util/ListIterator;
 	public fun listIterator (I)Ljava/util/ListIterator;
-	public final fun remove (I)Ljava/lang/Object;
+	public fun remove (I)Ljava/lang/Object;
 	public fun remove (Ljava/lang/Object;)Z
 	public fun removeAll (Ljava/util/Collection;)Z
-	public fun removeAt (I)Ljava/lang/Object;
+	public fun removeFirst ()Ljava/lang/Object;
+	public fun removeLast ()Ljava/lang/Object;
+	public fun replaceAll (Ljava/util/function/UnaryOperator;)V
 	public fun retainAll (Ljava/util/Collection;)Z
 	public fun set (ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun size ()I
+	public fun sort (Ljava/util/Comparator;)V
 	public fun subList (II)Ljava/util/List;
 	public fun toArray ()[Ljava/lang/Object;
 	public fun toArray ([Ljava/lang/Object;)[Ljava/lang/Object;
@@ -222,15 +255,86 @@ public final class br/com/wdc/framework/domain/projection/ProjectionValues {
 	public final fun getI8 ()B
 	public final fun getInstant ()Lkotlin/time/Instant;
 	public final fun getLocalDate ()Lkotlinx/datetime/LocalDate;
+	public final fun getLocalDateTime ()Lkotlinx/datetime/LocalDateTime;
+	public final fun getLocalTime ()Lkotlinx/datetime/LocalTime;
 	public final fun getStr ()Ljava/lang/String;
 	public final fun singletonList (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Integer;Ljava/lang/Integer;)Lbr/com/wdc/framework/domain/projection/ProjectionList;
 	public static synthetic fun singletonList$default (Lbr/com/wdc/framework/domain/projection/ProjectionValues;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lbr/com/wdc/framework/domain/projection/ProjectionList;
 }
 
+public final class br/com/wdc/framework/domain/repository/DistinctValues {
+	public static final field CANDIDATES I
+	public static final field Companion Lbr/com/wdc/framework/domain/repository/DistinctValues$Companion;
+	public static final field MAX_LIMIT I
+	public fun <init> (Ljava/util/List;Z)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMore ()Z
+	public final fun getValues ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/domain/repository/DistinctValues$Companion {
+	public final fun answer (Ljava/util/List;Lbr/com/wdc/framework/domain/repository/DistinctValues$Options;ZZ)Lbr/com/wdc/framework/domain/repository/DistinctValues;
+	public final fun candidates (I)I
+	public final fun check (Lbr/com/wdc/framework/domain/repository/DistinctValues$Options;)Lbr/com/wdc/framework/domain/repository/DistinctValues$Options;
+}
+
+public final class br/com/wdc/framework/domain/repository/DistinctValues$Options {
+	public static final field Companion Lbr/com/wdc/framework/domain/repository/DistinctValues$Options$Companion;
+	public fun <init> (ILjava/lang/String;ZLjava/lang/String;)V
+	public synthetic fun <init> (ILjava/lang/String;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Z
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (ILjava/lang/String;ZLjava/lang/String;)Lbr/com/wdc/framework/domain/repository/DistinctValues$Options;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/domain/repository/DistinctValues$Options;ILjava/lang/String;ZLjava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/domain/repository/DistinctValues$Options;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBlank ()Z
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getLimit ()I
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+	public final fun withBlank (Z)Lbr/com/wdc/framework/domain/repository/DistinctValues$Options;
+	public final fun withLabel (Ljava/lang/String;)Lbr/com/wdc/framework/domain/repository/DistinctValues$Options;
+	public final fun withText (Ljava/lang/String;)Lbr/com/wdc/framework/domain/repository/DistinctValues$Options;
+}
+
+public final class br/com/wdc/framework/domain/repository/DistinctValues$Options$Companion {
+	public final fun limit (I)Lbr/com/wdc/framework/domain/repository/DistinctValues$Options;
+}
+
+public final class br/com/wdc/framework/domain/repository/DistinctValues$Value {
+	public fun <init> (Ljava/lang/Object;JLjava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/Object;JLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/Object;
+	public final fun component2 ()J
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/Object;JLjava/lang/String;)Lbr/com/wdc/framework/domain/repository/DistinctValues$Value;
+	public static synthetic fun copy$default (Lbr/com/wdc/framework/domain/repository/DistinctValues$Value;Ljava/lang/Object;JLjava/lang/String;ILjava/lang/Object;)Lbr/com/wdc/framework/domain/repository/DistinctValues$Value;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCount ()J
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getValue ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class br/com/wdc/framework/domain/repository/DistinctValuesRepository {
+	public abstract fun distinctValues (Ljava/lang/String;Ljava/lang/Object;Lbr/com/wdc/framework/domain/repository/DistinctValues$Options;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class br/com/wdc/framework/domain/repository/QueryAmbient {
+}
+
 public abstract interface class br/com/wdc/framework/domain/repository/ReadOnlyRepository {
 	public abstract fun count (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun fetch (Ljava/lang/Object;IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun fetch$default (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;IILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public fun fetch (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun fetchAndCount (Ljava/lang/Object;IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun fetchAndCount (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun fetchById (Ljava/lang/Object;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun fetchById$default (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public fun fetchPage (Ljava/lang/Object;IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -238,7 +342,9 @@ public abstract interface class br/com/wdc/framework/domain/repository/ReadOnlyR
 }
 
 public final class br/com/wdc/framework/domain/repository/ReadOnlyRepository$DefaultImpls {
-	public static synthetic fun fetch$default (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;IILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static fun fetch (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun fetchAndCount (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun fetchAndCount (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun fetchById$default (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static fun fetchPage (Lbr/com/wdc/framework/domain/repository/ReadOnlyRepository;Ljava/lang/Object;IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -254,6 +360,9 @@ public abstract interface class br/com/wdc/framework/domain/repository/Repositor
 }
 
 public final class br/com/wdc/framework/domain/repository/Repository$DefaultImpls {
+	public static fun fetch (Lbr/com/wdc/framework/domain/repository/Repository;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun fetchAndCount (Lbr/com/wdc/framework/domain/repository/Repository;Ljava/lang/Object;IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun fetchAndCount (Lbr/com/wdc/framework/domain/repository/Repository;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun fetchPage (Lbr/com/wdc/framework/domain/repository/Repository;Ljava/lang/Object;IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun insert$default (Lbr/com/wdc/framework/domain/repository/Repository;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static fun insertOrUpdate (Lbr/com/wdc/framework/domain/repository/Repository;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -364,6 +473,13 @@ public final class br/com/wdc/framework/domain/security/ChallengeResult {
 	public final fun getSalt ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/domain/security/LoginKey {
+	public static final field COLUMN_WIDTH I
+	public static final field INSTANCE Lbr/com/wdc/framework/domain/security/LoginKey;
+	public static final field MAX_LENGTH I
+	public final fun of (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public abstract interface class br/com/wdc/framework/domain/security/SecurityContext : br/com/wdc/framework/commons/serialization/Externalizable {

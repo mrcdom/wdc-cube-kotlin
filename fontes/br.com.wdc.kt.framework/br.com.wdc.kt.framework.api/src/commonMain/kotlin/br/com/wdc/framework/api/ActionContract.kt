@@ -1,5 +1,6 @@
 package br.com.wdc.framework.api
 
+import br.com.wdc.framework.commons.lang.SortTerm
 import br.com.wdc.framework.commons.serialization.JsonStreamReader
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter
 import kotlin.reflect.KType
@@ -50,6 +51,18 @@ enum class HttpMethod {
  */
 interface ApiAction<O> {
     val contract: ActionContract<*, *, O>
+
+    /**
+     * An action whose implementation reports how far it got while it runs: a value of type [R], which its contract
+     * declares (`reports(codec, type, doc)`). The implementation reports through `progress(action)` of its context; a
+     * caller that wants the reports runs it with [ActionRunner.run] and a sink: in the server's process they come as
+     * the implementation gives them, over REST as a task the runner follows. Run without a sink, it answers as any
+     * action does, and its reports go nowhere.
+     *
+     * @param O the action's `Outcome`
+     * @param R what the implementation reports
+     */
+    interface Reporting<O, R> : ApiAction<O>
 }
 
 /**
@@ -97,6 +110,13 @@ abstract class ActionContract<A : ApiAction<O>, B, O>(
     var body: ActionBody<*>? = null
         private set
 
+    /**
+     * What it reports while it runs; `null` when it reports nothing. Over REST, a request that prefers an answer later
+     * ([Api.PREFER_HEADER]: [Api.RESPOND_ASYNC]) is then answered with a task that carries the reports.
+     */
+    var progress: ActionProgress<*>? = null
+        private set
+
     /** Puts [action]'s fields where they go: `request[param] = value`, `request.body(body, value)`. */
     abstract fun write(request: ActionRequest, action: A)
 
@@ -118,10 +138,31 @@ abstract class ActionContract<A : ApiAction<O>, B, O>(
     protected fun <T : Any> queryList(name: String, type: ParamType<T>, doc: String): ActionParam<List<T>> =
         add(ActionParam.Many(name, type, doc))
 
+    /**
+     * A list's order: terms over [fields] ([ParamType.sortOf]), sent once each (`?sort=UNIT_PRICE:desc&sort=NAME`), at
+     * most [max]; none is an empty list. A field [fields] does not have, another direction or more terms is
+     * [Api.Error.INVALID_INPUT], before the implementation.
+     */
+    protected fun <F : Enum<F>> sortList(
+        name: String,
+        fields: List<F>,
+        max: Int,
+        doc: String,
+    ): ActionParam<List<SortTerm<F>>> = queryList(name, ParamType.sortOf(fields), doc).upTo(max)
+
     /** The body: one JSON value, of [type]. At most one; never on a `GET`. */
     protected fun <T> body(codec: JsonCodec<T>, type: KType, doc: String? = null): ActionBody<T> {
         check(body == null) { "$this has a body already" }
         return ActionBody(codec, type, doc).also { body = it }
+    }
+
+    /**
+     * What the action reports while it runs: one JSON value of [type] per report. Declared by an action that is
+     * [ApiAction.Reporting], of the same type; once.
+     */
+    protected fun <R> reports(codec: JsonCodec<R>, type: KType, doc: String? = null): ActionProgress<R> {
+        check(progress == null) { "$this reports already" }
+        return ActionProgress(codec, type, doc).also { progress = it }
     }
 
     private fun <P : ActionParam<*>> add(param: P): P {
@@ -187,6 +228,20 @@ inline fun <reified B> answer(codec: JsonCodec<B>): ActionAnswer<B> = ActionAnsw
 /** The body of an action. */
 class ActionBody<T>(val codec: JsonCodec<T>, val type: KType, val doc: String?)
 
+/**
+ * What an action reports while it runs ([ApiAction.Reporting]): one JSON value per report, written and read with its
+ * [codec], which a task over REST carries (`{"task": "...", "progress": ...}`).
+ *
+ * @param R the type of a report
+ */
+class ActionProgress<R> internal constructor(
+    val codec: JsonCodec<R>,
+    /** The type of a report, for the API's description. */
+    val type: KType,
+    /** What it is, for the API's description; `null` for nothing said. */
+    val doc: String?,
+)
+
 /** Where a parameter goes. */
 enum class ParamLocation { PATH, QUERY }
 
@@ -215,6 +270,17 @@ sealed class ActionParam<T>(val name: String, val location: ParamLocation, val t
 
     /** Takes no number over [most]: the OpenAPI document says so, and a request with one is refused. */
     fun atMost(most: Number): ActionParam<T> = apply { requireNumber(); maximum = most }
+
+    /** The most values a list parameter takes; `null` = any. A request with more is [Api.Error.INVALID_INPUT]. */
+    var maxItems: Int? = null
+        private set
+
+    /** Takes at most [count] values: the OpenAPI document says so (`maxItems`), and a request with more is refused. */
+    fun upTo(count: Int): ActionParam<T> = apply {
+        require(many) { "$name is no list: it takes no count" }
+        require(count >= 1) { "$name takes at least one value: $count" }
+        maxItems = count
+    }
 
     private fun requireNumber() =
         require(type.schemaType == "integer" || type.schemaType == "number") { "$name is not a number: it takes no bounds" }
@@ -259,23 +325,36 @@ sealed class ActionParam<T>(val name: String, val location: ParamLocation, val t
 
         override fun write(request: ActionRequest, value: List<T>) = value.forEach { request.put(this, parse.format(it)) }
 
-        override fun read(request: ActionRequest): List<T> = request.all(this).map { bounded(parse.parseOf(name, it)) }
+        override fun read(request: ActionRequest): List<T> {
+            val texts = request.all(this)
+            maxItems?.let { if (texts.size > it) throw invalid("$name takes at most $it values: ${texts.size}") }
+            return texts.map { bounded(parse.parseOf(name, it)) }
+        }
     }
 }
 
 /**
- * The type of a parameter: how its value is written in a URL and read back. [schemaType] and [schemaFormat] are its
- * OpenAPI type.
+ * The type of a parameter: how its value is written in a URL and read back. [schemaType], [schemaFormat] and
+ * [pattern] are its OpenAPI type.
  */
 class ParamType<T : Any>(
     val schemaType: String,
     val schemaFormat: String?,
+    /** The regular expression a text of this type matches, for the OpenAPI document; `null` when any does. */
+    val pattern: String?,
     private val formatter: (T) -> String,
     private val parser: (String) -> T?,
 ) {
+    /** A type with no [pattern]: any text its OpenAPI type allows. */
+    constructor(schemaType: String, schemaFormat: String?, formatter: (T) -> String, parser: (String) -> T?) :
+        this(schemaType, schemaFormat, null, formatter, parser)
+
     internal fun format(value: T): String = formatter(value)
 
-    internal fun parseOf(name: String, text: String): T = parser(text) ?: throw invalid("$name is not ${schemaFormat ?: schemaType}: '$text'")
+    internal fun parseOf(name: String, text: String): T {
+        val kind = pattern?.let { "a match of $it" } ?: schemaFormat ?: schemaType
+        return parser(text) ?: throw invalid("$name is not $kind: '$text'")
+    }
 
     companion object {
         val STRING = ParamType<String>("string", null, { it }, { it })
@@ -284,6 +363,17 @@ class ParamType<T : Any>(
         val INT = ParamType("integer", "int32", Int::toString) { it.trim().toIntOrNull() }
         val DOUBLE = ParamType("number", "double", Double::toString) { it.trim().toDoubleOrNull() }
         val BOOLEAN = ParamType("boolean", null, Boolean::toString) { it.toBooleanStrictOrNull() }
+
+        /**
+         * A term of a list's order over [fields], by name ([SortTerm.wire]): `NAME` or `NAME:asc` ascending,
+         * `NAME:desc` descending. A list of them is [ActionContract.sortList].
+         */
+        fun <F : Enum<F>> sortOf(fields: List<F>): ParamType<SortTerm<F>> {
+            require(fields.isNotEmpty()) { "an order takes at least one field" }
+            val pattern = "^(" + fields.joinToString("|") { it.name } + ")(:(asc|desc))?$"
+            // exactly what the pattern says: SortTerm.ofWire takes no spaces around the term
+            return ParamType("string", null, pattern, SortTerm<F>::wire) { SortTerm.ofWire(it, fields) }
+        }
     }
 }
 

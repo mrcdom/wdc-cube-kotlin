@@ -12,6 +12,7 @@ import {
 } from './constants.js'
 import { SecretValue } from './SecretValue.js'
 import type { FileRequest } from './ClientFiles.js'
+import { placesUnder, showAddress } from './BrowserHistory.js'
 
 /** A timer's handle, or 0 when none is armed. */
 type Timer = ReturnType<typeof globalThis.setTimeout> | 0
@@ -22,6 +23,8 @@ type HostMessage = {
   uri?: string
   /** The address takes the place of the history's current entry, as the application asked. */
   uriReplace?: boolean
+  /** With `uriReplace`: the places whose entries just before the current one the address takes the place of too. */
+  uriReplaceUnder?: unknown
   pending?: boolean
   scopes?: Parameters<ScopeCoordinator['applyScopes']>[0]
   storage?: Record<string, unknown>
@@ -52,6 +55,13 @@ export class FlushRequestContext {
   private pageAnswered = false
   /** The request of the last Back or Forward whose answer has not been drawn; `null` when none waits. */
   historyRequestId: number | null = null
+  /**
+   * Whether the page is not connected: from the moment its socket drops until a handshake is answered, once one of its
+   * handshakes was answered. Meanwhile the page takes no event of its views (`ScopeCoordinator.submit`), and the
+   * browser's scope shows the attempt (`error`). A page whose handshake was never answered is not down: it has no view
+   * of the host's yet, and its start waits for the connection.
+   */
+  down = false
   requestMap = new Map<number, FormMapType>()
   lastSentRequestId = -1
   requestCount = 0
@@ -271,7 +281,7 @@ export class FlushRequestContext {
 
     // the browser may tell the end of a socket twice — an error, then the close: it ends once
     let ended = false
-    const handleDisconnect = (cause: unknown) => {
+    const handleDisconnect = () => {
       if (ended || this.socket !== socket) {
         return
       }
@@ -279,6 +289,7 @@ export class FlushRequestContext {
       this.socket = null
       this.handshaking = false
       this.firstMessageDue = false
+      this.goDown()
       app.isConnected = false
       // what is held came on this connection, which the host counts as delivered: it is drawn, its storage and its
       // answered requests included (a reattached session then sends every scope whole again)
@@ -290,7 +301,7 @@ export class FlushRequestContext {
       this.stopSubmitting()
       // an out-of-date page does not come back by reconnecting
       if (!app.outdated) {
-        app.reconnectController.reconnect(cause)
+        app.reconnectController.reconnect()
       }
     }
 
@@ -311,6 +322,7 @@ export class FlushRequestContext {
                 newPage: !this.pageAnswered,
                 path: app.path,
                 clientKey,
+                appId: app.id,
                 protocol: PROTOCOL_VERSION,
               }),
             )
@@ -331,8 +343,8 @@ export class FlushRequestContext {
       )
     }
 
-    socket.onerror = (error) => {
-      handleDisconnect(error)
+    socket.onerror = () => {
+      handleDisconnect()
     }
 
     socket.onclose = (event: CloseEvent) => {
@@ -342,14 +354,14 @@ export class FlushRequestContext {
       if (event.code === CLOSE_SESSION_REPLACED) {
         // another tab or window took the session over: stop, and do not reconnect, which would take it back
         app.stop('takenOver')
-        handleDisconnect(event)
+        handleDisconnect()
         return
       }
       if (event.code === CLOSE_SESSION_INVALID) {
         // the host does not know the session: the page reloads, to take another, or stops when refused again
         app.sessionInvalid()
         if (app.outdated) {
-          handleDisconnect(event)
+          handleDisconnect()
           return
         }
         // ends as any other connection does, but the page reloads instead of reconnecting
@@ -357,6 +369,7 @@ export class FlushRequestContext {
         this.socket = null
         this.handshaking = false
         this.firstMessageDue = false
+        this.goDown()
         app.isConnected = false
         this.releaseHeldLater(this.held)
         this.stopKeepAliveChecks()
@@ -369,7 +382,7 @@ export class FlushRequestContext {
         // the host does not speak this page's version: out of date, also when the answer that said so was lost
         app.stop('outdated')
       }
-      handleDisconnect(event)
+      handleDisconnect()
     }
 
     socket.onmessage = (e) => {
@@ -378,6 +391,16 @@ export class FlushRequestContext {
         .then(() => (this.socket === socket ? this.handleMessage(socket, data) : undefined))
         .catch(CAUTHED)
     }
+  }
+
+  /**
+   * The socket dropped: a page that was answered is down, and what its views set for an event that has not gone is
+   * dropped, so that nothing the user did before the drop goes with an event after it.
+   */
+  private goDown() {
+    if (!this.pageAnswered) return
+    this.down = true
+    this.app.dropForm()
   }
 
   /**
@@ -403,6 +426,10 @@ export class FlushRequestContext {
     }
     app.sessionAccepted()
     this.handshaking = false
+    this.down = false
+    // the page takes events again: the attempt it showed goes with it (the count stays until the host answers past
+    // the handshake)
+    app.reconnectController.connected()
     this.pageAnswered = true
 
     const answered = answer.requestId
@@ -564,14 +591,22 @@ export class FlushRequestContext {
       app.path = response.uri
       // the page's first address, and the answer to a Back, take the place of the browser's entry; so does every
       // address of a step after the one that made its entry (an action's progress, and then its answer): one entry
-      // per step of the user's; and so does an address the application said replaces the entry, which goes back to the
-      // entry before when it is that address (a dialog opened from a record and closed)
-      const asked = response.uriReplace === true && back === null
-      const replace = asked || back !== null || app.firstAddressDue || (step !== undefined && this.stepAddressShown)
+      // per step of the user's; and so does an address the application said replaces the entry, and the entries before
+      // it under the places it names, which goes back to the entry before them when it is that address (a dialog
+      // opened from a record and closed); and so does the host's address after a Back or Forward made while the page
+      // was not connected, which the host never saw: the two agree again
+      const asked = response.uriReplace === true && back === null ? placesUnder(response.uriReplaceUnder) : null
+      const replace =
+        asked !== null ||
+        back !== null ||
+        app.firstAddressDue ||
+        app.addressMovedWhileDown ||
+        (step !== undefined && this.stepAddressShown)
       if (showAddress(response.uri, replace, asked) && step !== undefined) {
         this.stepAddressShown = true
       }
       app.firstAddressDue = false
+      app.addressMovedWhileDown = false
       this.historyRequestId = null
     }
     if (step === 'ends') {
@@ -690,30 +725,4 @@ export class FlushRequestContext {
     this.keepAliveNow()
     this.keepAliveHandler = globalThis.setTimeout(this.keepAlive, KEEP_ALIVE_INTERVAL)
   }
-}
-
-/** What the bridge keeps in each entry it makes: the address of the entry before it. */
-type EntryState = { before?: string }
-
-/**
- * Shows [uri] as the page's address. The first one of the page and the answer to a Back or Forward take the place of
- * the browser's entry ([replace]): the first would otherwise leave behind the address the page was opened at, which
- * Back would revisit, and the answer to a Back is the entry the browser is on. Any other address is a new entry, which
- * keeps the address of the entry before it; the address the page is at already, none. An address that replaces the
- * entry as the application asked ([stepBack]) and is the entry before goes back to it instead, so Back from there
- * does not come to the entry left; the `popstate` of that Back tells the host nothing, since the page is at that
- * address already. Whether the address changed.
- */
-function showAddress(uri: string, replace: boolean, stepBack: boolean): boolean {
-  const hash = `#${uri}`
-  if (globalThis.location.hash === hash) return false
-  if (replace) {
-    const state = globalThis.history.state as EntryState | null
-    if (stepBack && state?.before === hash) globalThis.history.back()
-    else globalThis.history.replaceState(state, '', hash)
-  } else {
-    const state: EntryState = { before: globalThis.location.hash }
-    globalThis.history.pushState(state, '', hash)
-  }
-  return true
 }

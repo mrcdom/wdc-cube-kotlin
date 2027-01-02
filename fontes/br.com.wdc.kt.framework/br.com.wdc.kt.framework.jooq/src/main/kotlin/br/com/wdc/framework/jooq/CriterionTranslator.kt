@@ -3,11 +3,14 @@ package br.com.wdc.framework.jooq
 import br.com.wdc.framework.domain.criteria.Criterion
 import br.com.wdc.framework.domain.criteria.Operator
 import br.com.wdc.framework.domain.criteria.TextCriterion
+import br.com.wdc.framework.domain.criteria.Words
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import org.jooq.Condition
 import org.jooq.Field
+import org.jooq.SQLDialect
 import org.jooq.Table
 import org.jooq.TableField
+import org.jooq.impl.CustomCondition
 import org.jooq.impl.DSL
 
 /**
@@ -125,12 +128,15 @@ object CriterionTranslator {
         }
     }
 
-    private fun <A : Any> condition(column: Field<Any?>, predicate: Criterion.Predicate<A>, converter: ((A) -> Any)?): Condition? {
+    private fun <A : Any> condition(field: Field<Any?>, predicate: Criterion.Predicate<A>, converter: ((A) -> Any)?): Condition? {
+        // a day or a wall-clock time bound as it is (Zoneless): jOOQ's own binding passes it through the JVM's zone
+        val column = Zoneless.of(field)
         val op = predicate.operator
         if (op == Operator.IS_NULL) return column.isNull
         if (op == Operator.IS_NOT_NULL) return column.isNotNull
 
-        val values: List<Any?> = predicate.values.map { v -> if (v == null || converter == null) v else converter(v) }
+        val values: List<Any?> =
+            predicate.values.map { v -> if (v == null || converter == null) v else converter(v) }
         // Operator and values disagree: refuse. Ignoring it would drop the predicate from the SQL with the field still
         // counting as a given filter, and a delete "with criterion" would wipe the table. From the wire, Criterion.restore already refuses.
         require(op.accepts(values.size)) { "criterion: $op does not accept ${values.size} value(s)" }
@@ -138,19 +144,62 @@ object CriterionTranslator {
             // a null operand is "has no value": `= NULL` and `<> NULL` are never true, and would match no row at all
             Operator.EQ -> if (values[0] == null) column.isNull else column.eq(values[0])
             Operator.NE -> if (values[0] == null) column.isNotNull else column.ne(values[0])
-            Operator.GT -> column.gt(values[0])
-            Operator.GE -> column.ge(values[0])
-            Operator.LT -> column.lt(values[0])
-            Operator.LE -> column.le(values[0])
+            Operator.GT -> column.gt(compared(op, values[0]))
+            Operator.GE -> column.ge(compared(op, values[0]))
+            Operator.LT -> column.lt(compared(op, values[0]))
+            Operator.LE -> column.le(compared(op, values[0]))
             // like/ilike are only offered on TextCriterion, which whoever declares the field picks by the column type
             // The escape is declared: it is what containing/startingWith use, and some databases have no default escape.
             Operator.LIKE -> column.like(pattern(op, values[0]), TextCriterion.ESCAPE)
             Operator.ILIKE -> column.likeIgnoreCase(pattern(op, values[0]), TextCriterion.ESCAPE)
-            Operator.BETWEEN -> column.between(values[0], values[1])
+            // both sides folded by wdc_fold: the column side is the expression of FoldedText.foldIndex, so a trigram
+            // index can serve the condition
+            Operator.FLIKE ->
+                folded(textual(column)).like(folded(DSL.`val`(pattern(op, values[0]))), TextCriterion.ESCAPE)
+            Operator.WORDS -> words(textual(column), words(op, values[0]))
+            Operator.BETWEEN -> column.between(compared(op, values[0]), compared(op, values[1]))
             Operator.IN -> membership(column, values)
             Operator.IS_NULL, Operator.IS_NOT_NULL -> null
         }
     }
+
+    /** The text without accents and in lower case, by `wdc_fold` (`FoldedText`). */
+    fun folded(text: Field<out String?>): Field<String> = DSL.field("wdc_fold({0})", String::class.java, text)
+
+    @Suppress("UNCHECKED_CAST")
+    private fun textual(column: Field<*>): Field<String?> = column as Field<String?>
+
+    /**
+     * Each word of [query] starts some word of the column ([Words]): on PostgreSQL the words' text search,
+     * `wdc_words(column) @@ wdc_words_query(?)`, which an index of `FoldedText.wordsIndex` is meant to serve;
+     * elsewhere `wdc_words_match(column, ?)`, the rule itself. A query whose every word has [Words.MAX_WORD] characters or more
+     * asks for no word, and matches no row.
+     */
+    private fun words(column: Field<String?>, query: String): Condition {
+        if (Words.split(query).isEmpty()) return DSL.falseCondition()
+        val asked = DSL.`val`(query)
+        return CustomCondition.of { ctx ->
+            val postgres = ctx.family() == SQLDialect.POSTGRES
+            ctx.visit(
+                if (postgres) DSL.condition("wdc_words({0}) @@ wdc_words_query({1})", column, asked)
+                else DSL.condition("wdc_words_match({0}, {1})", column, asked)
+            )
+        }
+    }
+
+    /** The text of a `WORDS`: one with a word in it, or a refusal (400). Criterion.restore refuses first. */
+    private fun words(op: Operator, value: Any?): String {
+        val text = value as? String ?: throw InvalidRequestException("criterion: $op only applies to text")
+        if (!Words.hasWord(text)) throw InvalidRequestException("criterion: $op needs a text with a word in it")
+        return text
+    }
+
+    /**
+     * A value compared by order: nothing is not before or after anything, so a `null` is refused (400) rather than
+     * matching no row. Criterion.restore refuses it first, from the wire.
+     */
+    private fun compared(op: Operator, value: Any?): Any =
+        value ?: throw InvalidRequestException("criterion: $op needs a value")
 
     /** The pattern of a `LIKE`: text, or a refusal (400) — a cast failure here was a 500. Criterion.restore refuses first. */
     private fun pattern(op: Operator, value: Any?): String {

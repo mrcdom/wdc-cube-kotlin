@@ -2,7 +2,7 @@ package br.com.wdc.store.presentation.presenter
 
 import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.CubeKeys
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.framework.cube.Scope
 import br.com.wdc.framework.cube.ScopeSlot
 import br.com.wdc.store.presentation.StoreApplication
@@ -33,7 +33,7 @@ import br.com.wdc.store.presentation.StoreApplication
  * - **Redirecting from inside `applyParameters` uses the intent in transit** (`HomeKeys(app, intent).flip()`), not a new
  *   one: that presenter is not accepted yet, and a new intent would lose what the address just brought.
  */
-open class RootKeys protected constructor(app: StoreApplication, intent: CubeIntent?, place: CubeTreePlace) :
+open class RootKeys protected constructor(app: StoreApplication, intent: CubeIntent?, place: CubePlace) :
     CubeKeys<StoreApplication>(app, intent, place) {
 
     constructor(app: StoreApplication, intent: CubeIntent? = null) : this(app, intent, PLACE)
@@ -42,7 +42,7 @@ open class RootKeys protected constructor(app: StoreApplication, intent: CubeInt
         const val PREFIX = "rt"
 
         /** The root: the page frame ([RootPresenter]); alone, it goes on to the restricted area. */
-        val PLACE: CubeTreePlace = CubeTreePlace.root("public") { app: StoreApplication -> RootPresenter(app) }
+        val PLACE: CubePlace = CubePlace.root("public") { app: StoreApplication -> RootPresenter(app) }
     }
 
     private object A {

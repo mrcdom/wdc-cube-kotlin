@@ -2,7 +2,7 @@ package br.com.wdc.store.backend.supports
 
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.util.Defer
-import br.com.wdc.store.domain.config.AppConfig
+import br.com.wdc.framework.domain.config.AppConfig
 import io.agroal.api.AgroalDataSource
 import io.agroal.api.configuration.AgroalConnectionPoolConfiguration.ConnectionValidator
 import io.agroal.api.configuration.AgroalConnectionPoolConfiguration.ExceptionSorter

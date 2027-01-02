@@ -11,6 +11,7 @@ import br.com.wdc.framework.cube.CubeIntent
 import br.com.wdc.framework.cube.ScopeError
 import br.com.wdc.store.api.product.ProductImageUpdate
 import br.com.wdc.store.api.product.ProductPriceUpdate
+import br.com.wdc.store.api.product.ProductQuery
 import br.com.wdc.store.api.product.ProductStructs
 import br.com.wdc.store.presentation.StoreApplication
 import br.com.wdc.store.presentation.exception.ProductNotFoundException
@@ -22,14 +23,13 @@ import br.com.wdc.store.presentation.i18n.errorProductImageInvalid
 import br.com.wdc.store.presentation.i18n.errorProductPriceMalformed
 import br.com.wdc.store.presentation.i18n.productChangePriceQuestion
 import br.com.wdc.store.presentation.i18n.productImageChanged
+import br.com.wdc.store.presentation.i18n.productImageChecking
 import br.com.wdc.store.presentation.i18n.productImageReading
 import br.com.wdc.store.presentation.i18n.productImageSaving
 import br.com.wdc.store.presentation.i18n.productPriceChanged
-import br.com.wdc.store.presentation.presenter.changeImage
-import br.com.wdc.store.presentation.presenter.changePrice
-import br.com.wdc.store.presentation.presenter.fetchProduct
 import br.com.wdc.store.presentation.presenter.restricted.cart.CartKeys
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeKeys
+import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 import br.com.wdc.store.presentation.util.priceText
 
 class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreApplication, ProductScope>(app, ProductScope()) {
@@ -70,7 +70,7 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
         }
 
         if (scope.product == null || newProductId != oldProductId) {
-            scope.product = app.fetchProduct(newProductId)
+            scope.product = loadProduct(newProductId)
         }
 
         if (initialization) {
@@ -91,6 +91,17 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
 
     override fun publishParameters(intent: CubeIntent) {
         ProductKeys(app, intent).productId = scope.product?.id
+    }
+
+    /** The product with its description; one that does not exist fails the navigation ([ProductNotFoundException]). */
+    private suspend fun loadProduct(productId: Long): ProductInfo {
+        val product = try {
+            app.actions.run(ProductQuery(productId)).product
+        } catch (caught: ApiException) {
+            if (caught.error == ProductStructs.Error.NOT_FOUND) throw ProductNotFoundException()
+            throw caught
+        }
+        return ProductInfo.of(product)
     }
 
     // :: User Actions
@@ -139,10 +150,14 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
         app.dialogs.confirm(this, question) { yes -> if (yes && scope.product?.id == product.id) changePrice(product.id, price) }
     }
 
-    /** The price the user confirmed: written, and the user told so. */
+    /**
+     * The price the user confirmed: written, and the user told so. Only a user holding one of
+     * [ProductPriceUpdate.ROLES] may: anyone else is refused with `api.FORBIDDEN`. Every refusal is said by the text of
+     * its code, as the toast says it.
+     */
     private suspend fun changePrice(productId: Long, price: Double) {
         try {
-            val changed = app.changePrice(productId, price)
+            val changed = ProductInfo.of(app.actions.run(ProductPriceUpdate(productId, price)).product)
             scope.product = changed
             scope.error = null
             val told = Message.productPriceChanged(product = changed.name.orEmpty(), price = priceText(changed.price))
@@ -156,7 +171,7 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
                     app.subject?.let { it.roles = it.roles - ProductPriceUpdate.ROLES }
                     errorPriceRefused(ApiErrorMessages.of(caught))
                 }
-                ProductStructs.Error.INVALID_PRICE -> errorPriceRefused(ApiErrorMessages.of(caught))
+                ProductStructs.Error.INVALID_PRICE, ProductStructs.Error.NOT_FOUND -> errorPriceRefused(ApiErrorMessages.of(caught))
                 Api.Error.UNAVAILABLE -> {
                     errorPriceRefused(ApiErrorMessages.of(caught))
                     LOG.error("onChangePrice.errorPriceRefused: the database is offline", caught)
@@ -165,10 +180,6 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
                 else -> throw caught
             }
             LOG.warn("onChangePrice.errorPriceRefused: {}", caught.error.code)
-        } catch (_: ProductNotFoundException) {
-            // every refusal is said by the text of its code, as the toast says it
-            errorPriceRefused(ApiErrorMessages.of(ApiException(ProductStructs.Error.NOT_FOUND)))
-            LOG.warn("onChangePrice.errorPriceRefused: product {} not found", scope.product?.id)
         }
     }
 
@@ -178,6 +189,8 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
      */
     private fun onChangeImage(file: ChosenFile) {
         val product = scope.product ?: return
+        // not the server's rule, which judges the bytes: the user is told at once, without reading and sending a file
+        // that would be refused
         if (file.size > ProductImageUpdate.MAX_IMAGE || !(file.isOfType("image/png") || file.isOfType("image/jpeg"))) {
             errorImageInvalid()
             LOG.warn("onChangeImage.errorImageInvalid: {} ({}, {} bytes)", file.name, file.type, file.size)
@@ -190,10 +203,17 @@ class ProductPresenter(app: StoreApplication) : AbstractCubePresenter<StoreAppli
             progress.report(Message.productImageReading())
             val image = read()
             if (!progress.wanted) return@start null
-            progress.report(Message.productImageSaving())
-            app.changeImage(productId, image)
-            ProductImageUpdate(productId, image)
+            val update = ProductImageUpdate(productId, image)
+            // the server's steps come as the presenter's own
+            app.actions.run(update, progress.from(::messageOf))
+            update
         }
+    }
+
+    /** What the screen says of a step the server reached. */
+    private fun messageOf(step: ProductImageUpdate.Step): Message = when (step) {
+        ProductImageUpdate.Step.CHECKING -> Message.productImageChecking()
+        ProductImageUpdate.Step.SAVING -> Message.productImageSaving()
     }
 
     /** The image was saved: says so, if that product is still on screen. */

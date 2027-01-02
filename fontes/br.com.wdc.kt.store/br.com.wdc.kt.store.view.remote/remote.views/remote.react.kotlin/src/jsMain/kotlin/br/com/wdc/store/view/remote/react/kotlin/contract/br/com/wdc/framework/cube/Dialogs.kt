@@ -44,7 +44,7 @@ fun useConfirmScope(props: RemoteViewProps): Pair<ConfirmState, ConfirmEmitter> 
 
 /** A notice the user closes: shown by Dialogs.alert. M is the application's message type, as in ScopeError. A remote view sends event 1 when it is closed, by its button or any other way. */
 class AlertState(val scope: RemoteScope) {
-    val severity: String? get() = scope.string("severity")
+    val severity: AlertSeverity? get() = AlertSeverity.of(scope.string("severity"))
     val title: Message? get() = scope.obj("title")?.let(::Message)
     val message: Message? get() = scope.obj("message")?.let(::Message)
 }

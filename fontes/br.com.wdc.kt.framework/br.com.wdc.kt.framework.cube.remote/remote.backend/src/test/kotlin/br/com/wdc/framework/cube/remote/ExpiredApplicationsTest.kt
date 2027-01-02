@@ -1,13 +1,15 @@
 package br.com.wdc.framework.cube.remote
 
 import br.com.wdc.framework.commons.log.Log
+import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
+import br.com.wdc.framework.cube.AbstractPresenter
 import br.com.wdc.framework.cube.CubeApplication
 import br.com.wdc.framework.cube.CubeIntent
+import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
-import java.util.concurrent.Executors
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -21,16 +23,35 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-/** The smallest remote application: no places, an empty root scope. */
-internal class TestRemoteApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
+/** The smallest remote application: no places, a root scope with one field of a form and nothing else. */
+internal open class TestRemoteApplication(id: String) : CubeApplication(listOf(TEST_ROOT)), RemoteApplication {
 
     class PageScope : Scope() {
         companion object {
             const val CLASS_ID = "0123456789ab"
         }
+
+        /** What the user types in the page, kept for the next event. */
+        var typed: String? by field(FormParam.asString("typed"), null)
     }
 
     val page = PageScope()
+
+    /** What the page's presenter does when the user changes [PageScope.typed]: for the tests. */
+    @Volatile
+    var onTyped: suspend (String?) -> Unit = {}
+
+    /** Binds the page's field to [onTyped]. */
+    private class PagePresenter(app: TestRemoteApplication) :
+        AbstractPresenter<TestRemoteApplication, PageScope>(app, app.page) {
+        init {
+            scope.onInput(scope::typed) { app.onTyped(it) }
+        }
+    }
+
+    init {
+        PagePresenter(this)
+    }
 
     override val remote = RemoteApplicationSupport(id, this, content = page, security = TEST_SECURITY)
 
@@ -52,10 +73,7 @@ internal class TestRemoteApplication(id: String) : CubeApplication(listOf(TEST_R
         super.commitComputedState()
     }
 
-    override fun release() {
-        remote.release()
-        super.release()
-    }
+    override fun release() = remote.release { super.release() }
 }
 
 /** A remote application whose client went away is released once past its life; a connected one gets more life. */
@@ -66,7 +84,7 @@ class ExpiredApplicationsTest {
         JsonInputFactory.installCommon()
     }
 
-    private val registry = RemoteApplicationRegistry(TEST_SECURITY, ::TestRemoteApplication)
+    private val registry = RemoteHosting(TEST_SECURITY) { _, id -> TestRemoteApplication(id) }.registry()
 
     private val ids = mutableListOf<String>()
 
@@ -88,7 +106,7 @@ class ExpiredApplicationsTest {
     @Test
     fun aSessionThatSignsWithAnotherKeyThanItsRegistry_isRefused() {
         // the id is checked with the registry's key, the session's addresses with its own: they must be one
-        val other = RemoteApplicationRegistry(RemoteAppSecurity(RemoteAppSecurity.newKey())) { id -> TestRemoteApplication(id) }
+        val other = RemoteHosting(RemoteAppSecurity(RemoteAppSecurity.newKey())) { _, id -> TestRemoteApplication(id) }.registry()
         assertFailsWith<IllegalStateException> { other.getOrCreate("another-key", emptyMap()) }
         assertNull(other.get("another-key"), "the registry keeps no session it refused")
     }
@@ -163,16 +181,13 @@ class ExpiredApplicationsTest {
         override val remote = RemoteApplicationSupport(id, this, content = TestRemoteApplication.PageScope(), security = TEST_SECURITY)
         override fun keepsSessionWithoutConnection() = true
         override fun updateHistory() = remote.updateHistory()
-        override fun release() {
-            remote.release()
-            super.release()
-        }
+        override fun release() = remote.release { super.release() }
     }
 
     @Test
     fun theRegistrysLifeSpan_isTheLifeOfTheSessionsItMakes() {
         for (lifeSpan in listOf(20.seconds, 10.minutes)) {
-            val registry = RemoteApplicationRegistry(TEST_SECURITY, ::KeptApplication).apply { sessionLifeSpan = lifeSpan }
+            val registry = RemoteHosting(TEST_SECURITY) { _, id -> KeptApplication(id) }.registry().apply { sessionLifeSpan = lifeSpan }
             val before = System.currentTimeMillis()
             val app = registry.getOrCreate("lives-$lifeSpan", emptyMap())
             try {
@@ -188,13 +203,13 @@ class ExpiredApplicationsTest {
                 app.release()
             }
         }
-        assertEquals(RemoteApplicationSupport.DEFAULT_LIFE_SPAN, RemoteApplicationRegistry(TEST_SECURITY, ::KeptApplication).sessionLifeSpan)
+        assertEquals(RemoteApplicationSupport.DEFAULT_LIFE_SPAN, RemoteHosting(TEST_SECURITY) { _, id -> KeptApplication(id) }.registry().sessionLifeSpan)
     }
 
     @Test
     fun aLifeSpanOfZero_keepsNoSessionWithoutItsConnection_evenOneTheApplicationWouldKeep() {
         for ((lifeSpan, kept) in listOf(RemoteApplicationSupport.DEFAULT_LIFE_SPAN to true, Duration.ZERO to false)) {
-            val registry = RemoteApplicationRegistry(TEST_SECURITY, ::KeptApplication).apply { sessionLifeSpan = lifeSpan }
+            val registry = RemoteHosting(TEST_SECURITY) { _, id -> KeptApplication(id) }.registry().apply { sessionLifeSpan = lifeSpan }
             val app = registry.getOrCreate("kept-$kept", emptyMap())
             try {
                 assertEquals(kept, registry.keepsWithoutConnection(app), "life span $lifeSpan")
@@ -227,23 +242,18 @@ class ExpiredApplicationsTest {
     }
 
     @Test
-    fun theCleanup_releasesWhatExpired_withoutBeingAsked() {
-        val executor = Executors.newSingleThreadScheduledExecutor()
-        try {
-            val cleanup = registry.startCleanup(
-                executor = executor,
-                intervalSeconds = 1,
-            )
-            cleanup.use {
-                newApp("cleaned-up").remote.expireMoment = 0
+    fun theRegistry_startsOnceAtATime_andAStartStopsOnlyItself() {
+        val first = Defer()
+        registry.init(RegistryWork.SCHEDULER, first)
+        assertFailsWith<IllegalStateException> { registry.init(RegistryWork.SCHEDULER, Defer()) }
+        first.run()
 
-                val deadline = System.currentTimeMillis() + 5_000
-                while (registry.get("cleaned-up") != null && System.currentTimeMillis() < deadline) Thread.sleep(50)
-                assertNull(registry.get("cleaned-up"))
-            }
-        } finally {
-            executor.shutdownNow()
+        Defer().use { second ->
+            registry.init(RegistryWork.SCHEDULER, second)
+            first.run() // the earlier start's clean-up, run again late: the start in force goes on
+            assertFailsWith<IllegalStateException>("still started") { registry.init(RegistryWork.SCHEDULER, Defer()) }
         }
+        Defer().use { registry.init(RegistryWork.SCHEDULER, it) }
     }
 
     /** An application that cannot go anywhere: its first navigation fails. */
@@ -268,15 +278,14 @@ class ExpiredApplicationsTest {
 
         override fun release() {
             released = true
-            remote.release()
-            super.release()
+            remote.release { super.release() }
         }
     }
 
     @Test
     fun aSessionThatFailsToStart_isReleased_andTheRegistryDoesNotKeepIt() {
         val made = ArrayList<StuckApplication>()
-        val stuck = RemoteApplicationRegistry(TEST_SECURITY) { id -> StuckApplication(id).also { made += it } }
+        val stuck = RemoteHosting(TEST_SECURITY) { _, id -> StuckApplication(id).also { made += it } }.registry()
 
         // made for the handshake, it starts with the first message after it
         val client = TestClient(stuck)

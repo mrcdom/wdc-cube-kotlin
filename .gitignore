@@ -26,9 +26,10 @@ fontes/local.properties
 node_modules/
 
 # Runtime data — fontes/work is the backend working directory during development.
-# Versioned: the work/config defaults (application.example.toml, logback.xml) and the work/deployment
-# skeleton; application.toml is local (it holds a secret) and the rest is generated.
-**/work/config/application.toml
+# Versioned: the work/config files (application.toml, with no secret; application.example.toml, the reference;
+# logback.xml) and the work/deployment skeleton; application.local.toml is local (it holds the secrets) and the
+# rest is generated.
+**/work/config/application.local.toml
 **/work/config/jwt.secret*
 **/work/data/
 **/work/log/
@@ -38,8 +39,8 @@ node_modules/
 # Maven (legacy)
 target/
 
-# Logback writes here when the log folder property is not set (e.g. store.log.dir_IS_UNDEFINED/)
-*_IS_UNDEFINED/
+# Logback writes here when the log folder property is not set
+LOG_DIR_IS_UNDEFINED/
 
 # Python bytecode
 __pycache__/

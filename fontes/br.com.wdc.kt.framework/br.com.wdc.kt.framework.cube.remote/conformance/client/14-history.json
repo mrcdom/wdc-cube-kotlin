@@ -2,12 +2,12 @@
   "description": "The address the host gives is the page's. The first one takes the place of the entry the page was opened at, which Back would otherwise revisit; each later one is a new entry, and the address the page is at already adds none. The answer to a Back takes the place of the entry the browser went to, also when the host does not follow it (an address it did not sign) and answers with the address it is at: no entry is added.",
   "steps": [
     { "start": { "hash": "opened" } },
-    { "expectSent": { "protocol": 2 } },
+    { "expectSent": { "protocol": 3 } },
     {
       "receive": {
         "requestId": -1,
         "serverKey": "$serverKey",
-        "protocol": 2,
+        "protocol": 3,
         "scopes": [
           { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
           { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }

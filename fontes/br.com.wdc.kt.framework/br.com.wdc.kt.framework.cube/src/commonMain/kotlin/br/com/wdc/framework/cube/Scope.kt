@@ -1,6 +1,9 @@
 package br.com.wdc.framework.cube
 
 import br.com.wdc.framework.commons.concurrent.ThreadLocalRef
+import br.com.wdc.framework.commons.lang.IsoText
+import br.com.wdc.framework.commons.lang.SortTerm
+import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.commons.serialization.Externalizable
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
@@ -16,6 +19,10 @@ import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KMutableProperty0
 import kotlin.reflect.KProperty
 import kotlin.reflect.KProperty0
+import kotlinx.coroutines.CancellationException
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 
 /**
  * What a presenter shows: the values its view paints, and the actions the view calls. The framework knows nothing
@@ -56,9 +63,14 @@ import kotlin.reflect.KProperty0
  * **As JSON** ([write]), the fields go out in declaration order, after `"#"` (the view instance): `null` and blank
  * strings are left out; numbers and booleans always go; a [Scope] goes as `"<name>ViewId"` with the instance id of the
  * view that draws it (the `viewIdOf` the technology passes), and a list declared with [scopes] as `"<name>ViewIds"`;
- * lists, maps, enums, [ScopeValue] and [Externalizable] values are written as themselves. The events and plain `var`s
- * never go. A field declared with `sent = false` never goes (a secret the user types is not a field at all: it is an
- * argument of an event, [FormParam.ciphered]). Override [write] only for a shape these rules can't give.
+ * lists, maps, enums, [ScopeValue] and [Externalizable] values are written as themselves; a day, a moment of a day and
+ * a time of day as one ISO text each, the seconds always written ([IsoText]: `2026-12-29`, `2026-12-29T09:30:00`,
+ * `09:30:00`). The events and plain `var`s
+ * never go. Every field goes: what a presenter keeps for itself is a field of the presenter, not of its scope
+ * ([AbstractPresenter.state]), and a secret the user types is not a field at all but an argument of an event
+ * ([FormParam.ciphered]). A field that holds what is no data (a presenter, the application, a scope inside a value), or
+ * a collection that leads back to itself, fails naming the field (`"CustomerScope.tabs"`). Override [write] only for a
+ * shape these rules can't give.
  *
  * **A patch of what changed:** each change of a field takes a tick of a clock shared by every scope ([stamp]). A remote
  * view that already sent the scope writes, the next time, only the fields changed after its previous write
@@ -76,8 +88,6 @@ abstract class Scope {
     private val fields = mutableListOf<Field<*>>()
 
     private val events = mutableMapOf<Int, ScopeEvent>()
-
-    private var syncScope: ((Map<String, Any?>) -> Unit)? = null
 
     /** The tick of the last change no field saw ([changed]): a view that wrote before it writes the whole scope again. */
     @Volatile
@@ -106,7 +116,7 @@ abstract class Scope {
         viewIdOf: ((field: String, scope: Scope) -> String)?,
     ): Written? {
         val whole = since == null || changedWholeAt > since
-        val toWrite = if (whole) fields.filter { it.sent } else fields.filter { it.sent && it.changedAt > since }
+        val toWrite = if (whole) fields else fields.filter { it.changedAt > since }
         if (!whole && toWrite.isEmpty()) return null
         json.beginObject()
         json.name("#").value(instanceId)
@@ -115,7 +125,7 @@ abstract class Scope {
             val ofField = viewIdOf?.let { of -> { scope: Scope -> of(field.name, scope) } }
             when {
                 field.scopes -> writeScopes(json, field.name, field.value as List<*>, ofField)
-                whole -> writeField(json, field.name, field.value, ofField)
+                whole -> writeField(json, field, field.value, ofField)
                 else -> writePatchField(json, field, ofField)
             }
         }
@@ -135,12 +145,29 @@ abstract class Scope {
         val value = field.value
         val asView = value is Scope && viewIdOf != null
         val leftOut = value == null || value is String && value.isBlank() || value is Scope && viewIdOf == null
-        if (!leftOut) writeField(json, field.name, value, viewIdOf)
+        if (!leftOut) writeField(json, field, value, viewIdOf)
         if (field.heldScope) {
             if (!asView) json.name(field.name + "ViewId").nullValue()
             if (asView || leftOut) json.name(field.name).nullValue()
         } else if (leftOut) {
             json.name(field.name).nullValue()
+        }
+    }
+
+    private fun writeField(json: ExtensibleObjectOutput, field: Field<*>, value: Any?, viewIdOf: ((Scope) -> String)?) {
+        val name = field.name
+        when {
+            value == null -> {}
+            value is String -> if (value.isNotBlank()) json.name(name).value(value)
+            value is Scope -> if (viewIdOf != null) json.name(name + "ViewId").value(viewIdOf(value))
+            else -> {
+                json.name(name)
+                try {
+                    writeValue(json, value)
+                } catch (failed: RuntimeException) {
+                    throw IllegalStateException("${nameOf(field)} cannot be written: ${failed.message}", failed)
+                }
+            }
         }
     }
 
@@ -180,13 +207,30 @@ abstract class Scope {
     internal fun declaredEvents(): List<ScopeEvent> = events.values.toList()
 
     /**
-     * The fields this scope declares, in declaration order, each with its name, whether it goes to a remote view, and
-     * whether it is a list declared with [scopes]: for the JVM tools that describe a scope.
+     * The fields this scope declares, in declaration order, each with its name and whether it is a list declared with
+     * [scopes]: what a remote view gets of it, for the JVM tools that describe a scope. What a presenter keeps for
+     * itself ([AbstractPresenter.state]) is not here.
      */
-    internal fun declaredProps(): List<Triple<String, Boolean, Boolean>> = fields.map { Triple(it.name, it.sent, it.scopes) }
+    internal fun declaredProps(): List<Pair<String, Boolean>> = fields.map { it.name to it.scopes }
+
+    /**
+     * [field], for a message: the scope and the field's name, `CartScope.rows`, or the presenter and the name of what
+     * it keeps for itself, `CustomerPresenter.tabs`.
+     */
+    internal fun nameOf(field: Field<*>): String {
+        val of: Any = holder?.takeIf { field.state } ?: this
+        return "${of::class.simpleName}.${field.name}"
+    }
 
     private fun <E : ScopeEvent> declare(event: E): E {
         check(event.code !in events) { "${this::class.simpleName}: event code ${event.code} is declared twice" }
+        if (event !is FieldEvent<*>) {
+            val fieldNames = fields.filter { it.param != null }.map { it.name }
+            val taken = event.formParams.firstOrNull { it.name in fieldNames }
+            check(taken == null) {
+                "${this::class.simpleName}: the value ${taken?.name} of event ${event.code} is a form field"
+            }
+        }
         events[event.code] = event
         return event
     }
@@ -201,15 +245,210 @@ abstract class Scope {
         event.dispatch(formData)
     }
 
-    /** What to copy into the scope from the form data a remote view sends before each event (what the user typed). */
-    fun onSync(syncScope: (Map<String, Any?>) -> Unit) {
-        this.syncScope = syncScope
+    /**
+     * Takes from the form data a remote view sends before its events the values of the fields that go with the next
+     * event ([field]): each one the form data holds is [input], as the user typed it. A live field ([liveField]) goes
+     * as its own event and is not read here. Every value is checked before any is taken: a name that is neither a
+     * field of the form nor a value one of the scope's events reads, or a value that does not convert, is the client's
+     * mistake ([ClientInputException]), and none of the form data is taken.
+     */
+    suspend fun sync(formData: Map<String, Any?>) {
+        if (formData.isEmpty()) return
+        for (name in formData.keys) {
+            if (name !in formNames) {
+                throw ClientInputException(
+                    "${this::class.simpleName}: form value '$name' is no field of the form, nor a value of an event"
+                )
+            }
+        }
+        val typed = fields.filter { it.param != null && !it.live && it.name in formData }.map { it.typedIn(formData) }
+        for (input in typed) input()
     }
 
-    /** Copies the form data a remote view sent into the scope ([onSync]). */
-    fun sync(formData: Map<String, Any?>) {
-        syncScope?.invoke(formData)
+    /** The names a remote view's form data may hold: the form's fields, and the values the events read. */
+    private val formNames: Set<String> by lazy {
+        fields.filter { it.param != null }.mapTo(HashSet()) { it.name } +
+            events.values.flatMap { event -> event.formParams.map { it.name } }
     }
+
+    // :: The fields of a form
+
+    /**
+     * A field of a form that goes with the page's next event:
+     * `var street: String? by field(FormParam.asString("street"), "")`. The view keeps what the user types, and it goes
+     * in the form data of the page's next event, of any of its views, with no message of its own; the host takes it
+     * before it runs that event ([sync]). For what matters only when the form is used (a save). Its form data name
+     * ([FormParam.name]) is the property's own name. A ciphered one ([FormParam.ciphered], a password) is no field: the
+     * field's value is part of its scope, which goes to the client whole the first time and after a reconnection, so a
+     * secret goes as the value of the event that uses it. A field holds a text, a number, a boolean, an enum, a day, a
+     * moment or a time ([FormParam.asDate]): the files the user chose and a list's order are an event's values, and a
+     * field refuses them.
+     *
+     * Read and set as any [prop]. What the user typed is held without a repaint (the view shows it already) and outside
+     * any navigation's journal; what the presenter sets afterwards (a value normalized as it was typed) goes out as any
+     * change, and a value equal to what the user typed does not go out. The presenter reacts to it only where it has
+     * something to do (in an [AbstractPresenter], `scope.onInput(scope::street) { … }`); a local view writes it with
+     * [input].
+     */
+    protected fun <T> field(
+        param: FormParam<T>,
+        initial: T,
+    ): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> = formField(param, initial, code = null)
+
+    /**
+     * A field of a form that goes at once, as an event its view fires without the user, with [code] and the value:
+     * `var postalCode: String? by liveField(5, FormParam.asString("postalCode"), "")`. On the wire it is a silent event
+     * ([ScopeEvent.silent]): the page does not show itself busy, and the code is unique in the scope, as any event's.
+     * For what the presenter follows as it is typed (a lookup, a total, a Save to enable). Otherwise as [field].
+     */
+    protected fun <T> liveField(
+        code: Int,
+        param: FormParam<T>,
+        initial: T,
+    ): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> = formField(param, initial, code)
+
+    private fun <T> formField(
+        param: FormParam<T>,
+        initial: T,
+        code: Int?,
+    ): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> = PropertyDelegateProvider { scope, property ->
+        val name = "${scope::class.simpleName}.${property.name}"
+        // the form data and the view's state hold it under one name; "p." names an event's value
+        require(param.name == property.name) {
+            "$name: a form field goes in the form data under its own name, ${property.name}, not ${param.name}"
+        }
+        require(!param.ciphered) {
+            "$name: a ciphered value is no field: it goes back whole with its scope; a secret is an event's value"
+        }
+        require(param.fitsAField) {
+            "$name: a form field holds a text, a number, a boolean, an enum, a day, a moment or a time"
+        }
+        require(scope.events.values.none { event -> event.formParams.any { it.name == param.name } }) {
+            "$name: an event already reads a value named ${param.name}"
+        }
+        val field = Field(scope, property.name, initial, param = param, liveCode = code)
+        scope.register(field)
+        if (code != null) scope.declare(FieldEvent(scope, code, param) { field.input(it) })
+        field
+    }
+
+    /**
+     * What the user typed in [property], a form field of this scope ([field], [liveField]), as a local view writes it
+     * (one that runs beside its presenter): in a turn of the application's actions, the value is held without a
+     * repaint and, when it changed, the presenter's reaction runs, as an action of its own. A remote view writes it
+     * through its generated emitter.
+     *
+     * Since nothing is repainted, and the write waits for its turn, a local view keeps its own text for the field, as
+     * with [setSilently], and draws from it; it takes the scope's value again when the presenter changes it:
+     *
+     * ```kotlin
+     * onValueChange = { street = it; launch { scope.input(scope::street, it) } } // street: the view's own text
+     * ```
+     *
+     * @throws IllegalArgumentException if [property] is no form field of this scope
+     */
+    suspend fun <T> input(property: KMutableProperty0<T>, value: T) {
+        @Suppress("UNCHECKED_CAST")
+        (formFieldOf(property) as Field<T>).input(value)
+    }
+
+    /**
+     * Binds [reaction] to [property], a form field of this scope, once; answers what lets go of it. The presenter's
+     * guard wraps it ([AbstractPresenter]).
+     */
+    internal fun <T> bindInput(property: KMutableProperty0<T>, reaction: suspend (T) -> Unit): () -> Unit {
+        @Suppress("UNCHECKED_CAST")
+        val field = formFieldOf(property) as Field<T>
+        check(field.reaction == null) { "${this::class.simpleName}.${property.name}: a reaction is bound already" }
+        field.reaction = reaction
+        return { if (field.reaction === reaction) field.reaction = null }
+    }
+
+    private fun formFieldOf(property: KProperty0<*>): Field<*> {
+        val field = fieldOf(property)
+        require(field.param != null) {
+            "${this::class.simpleName}.${property.name} is no form field: declare it with field() or liveField()"
+        }
+        return field
+    }
+
+    /**
+     * The mark of [field], a form field this scope declares before it: what is wrong with the field's value, `null` for
+     * nothing, declared next to it: `var cardError: Message? by markOf(::card)`. Its type is the mark's own, per
+     * field (the application's message, a text). It is a prop as any other: it goes to the view under its own name,
+     * the field's followed by `Error`, and the generated contract documents it as the field's mark. A presenter sets
+     * it, or has [FormChecks] set it from the field's checks.
+     *
+     * The link is checked as the scope is made: the mark is named `<field>Error`, [field] is a form field ([field],
+     * [liveField]) of this same scope, declared before the mark, and a field has one mark.
+     */
+    protected fun <M> markOf(field: KProperty0<*>): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, M?>> =
+        PropertyDelegateProvider { scope, property ->
+            val name = "${scope::class.simpleName}.${property.name}"
+            val marked = try {
+                scope.formFieldOf(field)
+            } catch (e: IllegalArgumentException) {
+                throw IllegalArgumentException("$name marks no form field declared before it: ${e.message}", e)
+            }
+            require(marked.mark == null) { "$name: ${marked.name} has a mark already, ${marked.mark?.name}" }
+            require(property.name == marked.name + "Error") {
+                "$name: the mark of ${marked.name} is named after it, ${marked.name}Error"
+            }
+            Field<M?>(scope, property.name, null, marks = marked.name).also {
+                marked.mark = it
+                scope.register(it)
+            }
+        }
+
+    /**
+     * Checks that [mark] is the mark this scope declares for [field] ([markOf]), for [FormChecks].
+     *
+     * @throws IllegalArgumentException if [field] is no form field of this scope, it has no mark, or [mark] is not it
+     */
+    internal fun requireMark(field: KProperty0<*>, mark: KProperty0<*>) {
+        val where = this::class.simpleName
+        val marked = formFieldOf(field)
+        val declared = marked.mark ?: throw IllegalArgumentException(
+            "$where.${field.name} has no mark: declare it next to the field, " +
+                "var ${field.name}Error by markOf(::${field.name})",
+        )
+        require(fieldOf(mark) === declared) {
+            "$where.${mark.name} is not the mark of ${field.name}: ${declared.name} is"
+        }
+    }
+
+    /**
+     * Runs [next] after the reaction to [property], a form field of this scope, in the same turn, each time an input
+     * changes its value ([FormChecks]); answers what takes it away.
+     */
+    internal fun afterInput(property: KMutableProperty0<*>, next: suspend () -> Unit): () -> Unit {
+        val field = formFieldOf(property)
+        field.afterInput += next
+        return { field.afterInput -= next }
+    }
+
+    /**
+     * What the presenter of this scope keeps for itself ([AbstractPresenter.state], [FormChecks]'s states), undone with
+     * this scope's fields and none of them: it goes to no client and a change to it draws nothing.
+     */
+    internal fun <T> state(name: String, initial: T): Field<T> =
+        Field(this, name, initial, state = true).also { adopt(it.value, scopes = true) }
+
+    /**
+     * Checks that [property] is a field of this scope, for [FormChecks].
+     *
+     * @throws IllegalArgumentException if it is not
+     */
+    internal fun requireField(property: KProperty0<*>) {
+        fieldOf(property)
+    }
+
+    /**
+     * The form fields this scope declares, in declaration order, each with its name, for a live one the code of its
+     * event, and the name of its mark ([markOf]) when it has one: for the JVM tools that describe a scope.
+     */
+    internal fun declaredFormFields(): List<Triple<String, Int?, String?>> =
+        fields.filter { it.param != null }.map { Triple(it.name, it.liveCode, it.mark?.name) }
 
     // :: Who is told of a change
 
@@ -246,20 +485,31 @@ abstract class Scope {
     }
 
     /**
-     * An observed field, starting at [initial]. With [sent] `false`, the field stays out of the JSON a remote view
-     * receives.
+     * Holds [field], under its property's name, refusing a name a prop of this scope has already: an override of a
+     * declared property declares it a second time, and the view would get two values under one name.
      */
-    protected fun <T> prop(initial: T, sent: Boolean = true): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> =
-        PropertyDelegateProvider { scope, property -> Field(scope, property.name, initial, sent).also { scope.fields += it } }
+    private fun register(field: Field<*>) {
+        require(fields.none { it.name == field.name }) {
+            "${nameOf(field)} is declared twice: each prop goes to the client by its own name"
+        }
+        fields += field
+    }
+
+    /**
+     * An observed field, starting at [initial]: what the view reads. What only the presenter reads is a field of the
+     * presenter ([AbstractPresenter.state]).
+     */
+    protected fun <T> prop(initial: T): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> =
+        PropertyDelegateProvider { scope, property -> Field(scope, property.name, initial).also { scope.register(it) } }
 
     /**
      * An observed field that a failed navigation leaves as it was set: what it holds is not part of the composition but
      * something said to the user — a notice, the count of notices. A navigation that fails after emitting a notice
      * leaves it shown, next to the failure.
      */
-    protected fun <T> keptProp(initial: T, sent: Boolean = true): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> =
+    protected fun <T> keptProp(initial: T): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, T>> =
         PropertyDelegateProvider { scope, property ->
-            Field(scope, property.name, initial, sent, kept = true).also { scope.fields += it }
+            Field(scope, property.name, initial, kept = true).also { scope.register(it) }
         }
 
     /**
@@ -334,7 +584,7 @@ abstract class Scope {
      */
     protected fun <S : Scope> scopes(): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, List<S>>> =
         PropertyDelegateProvider { scope, property ->
-            Field<List<S>>(scope, property.name, emptyList(), sent = true, scopes = true).also { scope.fields += it }
+            Field<List<S>>(scope, property.name, emptyList(), scopes = true).also { scope.register(it) }
         }
 
     /**
@@ -345,7 +595,7 @@ abstract class Scope {
      */
     protected fun downloadProp(): PropertyDelegateProvider<Scope, ReadWriteProperty<Scope, Download?>> =
         PropertyDelegateProvider { scope, property ->
-            Field<Download?>(scope, property.name, null, sent = true, download = true).also { scope.fields += it }
+            Field<Download?>(scope, property.name, null, download = true).also { scope.register(it) }
         }
 
     // :: What a navigation that fails gives back
@@ -363,36 +613,76 @@ abstract class Scope {
     /** The application this scope belongs to, once it is bound to one. */
     internal val application: CubeApplication? get() = app
 
+    /**
+     * The presenter that holds this scope: the one made with it, or, for a segment or a row, the one of the scope that
+     * first held it, until that one is released. What the user types in a form field runs under its guard ([input]).
+     * `null` while no [AbstractPresenter] holds it.
+     */
+    @Volatile
+    private var holder: AbstractPresenter<*, *>? = null
+
     /** The fields a failed navigation gives back (all but the kept ones), by name, with their values: for a probe. */
     internal fun journaledFields(): List<Pair<String, Any?>> = fields.filterNot { it.kept }.map { it.name to it.value }
 
-    /** Binds this scope, and every scope held in its fields, to [app]. */
-    internal fun attachTo(app: CubeApplication) {
-        if (this.app === app) return
+    /**
+     * Binds this scope, and every scope held in its fields, to [app]; it is held by [owner] unless a presenter not yet
+     * released holds it already (a presenter's own scope, set into its parent's field).
+     */
+    internal fun attachTo(app: CubeApplication, owner: AbstractPresenter<*, *>? = null) {
+        val current = holder
+        val adopted = owner != null && current !== owner && (current == null || current.isReleased)
+        if (this.app === app && !adopted) return
         this.app = app
+        if (adopted) holder = owner
         for (field in fields) adopt(field.value, field.scopes)
     }
 
-    /** A scope that comes into a field of a bound scope (a segment, a row) belongs to the same application. */
+    /**
+     * A scope that comes into a field of a bound scope (a segment, a row) belongs to the same application, and is
+     * held by the same presenter.
+     */
     private fun adopt(value: Any?, scopes: Boolean) {
         val app = app ?: return
+        val owner = holder
         when {
-            value is Scope -> value.attachTo(app)
-            scopes && value is List<*> -> value.forEach { (it as? Scope)?.attachTo(app) }
+            value is Scope -> value.attachTo(app, owner)
+            scopes && value is Iterable<*> -> value.forEach { (it as? Scope)?.attachTo(app, owner) }
         }
     }
 
-    private class Field<T>(
+    internal class Field<T>(
         private val owner: Scope,
         val name: String,
         initial: T,
-        val sent: Boolean,
         val scopes: Boolean = false,
         /** A failed navigation leaves it as it was set ([keptProp]). */
         val kept: Boolean = false,
         /** It empties once the download it holds is fetched ([downloadProp]). */
         val download: Boolean = false,
-    ) : ReadWriteProperty<Scope, T>, ScopeJournal.Journaled {
+        /** The form data name and the conversion of a form field ([field], [liveField]); `null` for any other. */
+        val param: FormParam<T>? = null,
+        /** The code of the event a form field that goes at once goes as ([liveField]); `null` for any other. */
+        val liveCode: Int? = null,
+        /** What a presenter keeps for itself ([AbstractPresenter.state]): no field of the scope's, and never drawn. */
+        val state: Boolean = false,
+        /** The name of the form field this one is the mark of ([markOf]); `null` for any other. */
+        val marks: String? = null,
+    ) : ReadWriteProperty<Any?, T>, ScopeJournal.Journaled {
+
+        /** The mark of this form field ([markOf]), once declared; `null` for none. */
+        @Volatile
+        var mark: Field<*>? = null
+
+        /** A form field that goes at once, as an event of its own ([liveField]). */
+        val live: Boolean get() = liveCode != null
+
+        /** What the presenter does when the user changes a form field; `null` while none is bound. */
+        @Volatile
+        var reaction: (suspend (T) -> Unit)? = null
+
+        /** What runs after the reaction, each time an input changes the value ([afterInput]); replaced whole. */
+        @Volatile
+        var afterInput: List<suspend () -> Unit> = emptyList()
 
         @Volatile
         var value: T = frozen(checked(initial))
@@ -421,12 +711,15 @@ abstract class Scope {
             changedAt = nextStamp()
         }
 
-        override fun getValue(thisRef: Scope, property: KProperty<*>): T {
+        override fun getValue(thisRef: Any?, property: KProperty<*>): T {
             if (PROBING.load() != 0) PROBE.get()?.let { if (it.field === this) it.reached = true }
             return value
         }
 
-        override fun setValue(thisRef: Scope, property: KProperty<*>, value: T) = assign(value)
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) = assign(value)
+
+        /** As an assignment to the property. */
+        fun set(value: T) = assign(value)
 
         private fun assign(value: T) {
             if (this.value == value) return
@@ -434,12 +727,17 @@ abstract class Scope {
             val next = frozen(checked(value))
             if (!kept) owner.app?.navigation?.openJournal?.record(this, previous, next)
             stamped(next)
-            owner.adopt(next, scopes)
-            owner.tellUpdater()
+            owner.adopt(next, scopes || state)
+            tellOwner()
             if (download && next is Download) {
                 @Suppress("UNCHECKED_CAST")
                 next.whenFetched { if (this.value === next) assign(null as T) }
             }
+        }
+
+        /** Asks for the redraw of the scope; what a presenter keeps for itself draws nothing. */
+        private fun tellOwner() {
+            if (!state) owner.tellUpdater()
         }
 
         /**
@@ -447,8 +745,8 @@ abstract class Scope {
          * belong to the application nor go as views, so the field refuses it.
          */
         private fun <V> checked(value: V): V {
-            require(scopes || value !is Iterable<*> || value.none { it is Scope }) {
-                "${owner::class.simpleName}.$name holds scopes in a list: declare it with scopes()"
+            require(scopes || state || value !is Iterable<*> || value.none { it is Scope }) {
+                "${owner.nameOf(this)} holds scopes in a list: declare it with scopes()"
             }
             return value
         }
@@ -465,16 +763,62 @@ abstract class Scope {
             this.value = next
         }
 
+        /**
+         * What the user typed in a form field ([Scope.input]): in a turn of the application's actions, under the guard
+         * of the presenter that holds the scope, so a released one takes nothing; the address is published again after
+         * it.
+         *
+         * @throws IllegalStateException if the scope belongs to no application
+         */
+        suspend fun input(value: T) {
+            val app = checkNotNull(owner.app) {
+                "${owner::class.simpleName}.$name: an input in a scope that belongs to no application"
+            }
+            val presenter = owner.holder
+            if (presenter != null) {
+                presenter.guard { take(value) }
+                return
+            }
+            // a presenter that implements CubePresenter itself has no guard: the failure goes as the guard's would
+            app.runAction {
+                try {
+                    take(value)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    app.alertUnexpectedError(log, "During the input of ${owner::class.simpleName}.$name", e)
+                } finally {
+                    app.actionEnded()
+                }
+            }
+        }
+
+        /** The value [formData] holds for this form field, converted, and what inputs it. */
+        fun typedIn(formData: Map<String, Any?>): suspend () -> Unit {
+            val value = param!!.read(formData, owner.app)
+            return { input(value) }
+        }
+
+        /** Held without a repaint and, when it changed, the reaction runs (guarded by its binder too). */
+        private suspend fun take(value: T) {
+            if (this.value == value) return
+            setSilently(value)
+            reaction?.invoke(value)
+            for (next in afterInput) next()
+        }
+
         /** Gives the field a value it had; like a set, it asks for a repaint only when that differs from the current. */
         @Suppress("UNCHECKED_CAST")
         override fun restore(value: Any?) {
             if (this.value == value) return
             stamped(value as T)
-            owner.tellUpdater()
+            tellOwner()
         }
     }
 
     companion object {
+
+        private val log = Log.getLogger("Scope")
 
         /** The probe of [fieldOf] on each thread, and how many run: a field's read looks for one only while some do. */
         private val PROBE = ThreadLocalRef<Probe>()
@@ -520,19 +864,11 @@ abstract class Scope {
             json.endArray()
         }
 
-        internal fun writeField(json: ExtensibleObjectOutput, name: String, value: Any?, viewIdOf: ((Scope) -> String)?) {
-            when {
-                value == null -> {}
-                value is String -> if (value.isNotBlank()) json.name(name).value(value)
-                value is Scope -> if (viewIdOf != null) json.name(name + "ViewId").value(viewIdOf(value))
-                else -> {
-                    json.name(name)
-                    writeValue(json, name, value)
-                }
-            }
-        }
-
-        internal fun writeValue(json: ExtensibleObjectOutput, name: String, value: Any?) {
+        /**
+         * Writes [value], which a field holds or a value inside it. [open] has the collections being written, each
+         * inside the one before: one met again inside itself never ends.
+         */
+        internal fun writeValue(json: ExtensibleObjectOutput, value: Any?, open: MutableList<Any> = ArrayList()) {
             when (value) {
                 null -> json.nullValue()
                 is String -> json.value(value)
@@ -545,6 +881,16 @@ abstract class Scope {
                 is Short -> json.value(value.toLong())
                 is Byte -> json.value(value.toLong())
                 is Enum<*> -> json.value(value.name)
+                // one text for one value, the seconds always written: toString() leaves them out when they are zero
+                is LocalDate -> json.value(IsoText.of(value)!!)
+                is LocalDateTime -> json.value(IsoText.of(value)!!)
+                is LocalTime -> json.value(IsoText.of(value)!!)
+                is SortTerm<*> -> {
+                    json.beginObject()
+                    json.name("field").value(value.field.name)
+                    json.name("descending").value(value.descending)
+                    json.endObject()
+                }
                 is Download -> {
                     json.beginObject()
                     json.name("name").value(value.name)
@@ -553,25 +899,37 @@ abstract class Scope {
                     if (value.isInline) json.name("inline").value(true)
                     json.endObject()
                 }
+                is PresenterBase, is CubeApplication, is Scope ->
+                    throw IllegalStateException("it holds a ${value::class.simpleName}, which is no data")
                 is ScopeValue -> value.writeJson(json)
                 is Externalizable -> value.writeExternal(json)
                 is Iterable<*> -> {
+                    enter(value, open)
                     json.beginArray()
-                    for (item in value) writeValue(json, name, item)
+                    for (item in value) writeValue(json, item, open)
                     json.endArray()
+                    open.removeAt(open.lastIndex)
                 }
                 is Map<*, *> -> {
+                    enter(value, open)
                     json.beginObject()
                     for ((key, item) in value) {
                         json.name(key.toString())
-                        writeValue(json, name, item)
+                        writeValue(json, item, open)
                     }
                     json.endObject()
+                    open.removeAt(open.lastIndex)
                 }
                 else -> throw IllegalStateException(
-                    "Scope field '$name': a ${value::class.simpleName} can't be written as JSON; make it a ScopeValue"
+                    "a ${value::class.simpleName} can't be written as JSON; make it a ScopeValue"
                 )
             }
+        }
+
+        /** [value], which holds others, is being written: refused inside itself. */
+        private fun enter(value: Any, open: MutableList<Any>) {
+            check(open.none { it === value }) { "a ${value::class.simpleName} leads back to itself" }
+            open += value
         }
     }
 }

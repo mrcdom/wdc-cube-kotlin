@@ -1,7 +1,7 @@
 # 0048. An action for some roles declares them and checks them in its implementation
 
 - **Date:** 2026-12-19
-- **Status:** Accepted. Builds on [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) (the action's contract) and [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) (the session that names the caller). Amended by [0068](0068-the-store-takes-clearer-names.md): the demo customers are `jdoe` and `jroe`, no longer `fulano` and `beotrano`
+- **Status:** Accepted. Builds on [0045](0045-an-action-is-a-rest-route-declared-in-a-contract-module.md) (the action's contract) and [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md) (the session that names the caller). Amended by [0068](0068-the-store-takes-clearer-names.md): the demo customers are `jdoe` and `jroe`, no longer `fulano` and `beotrano`. Amended by [0163](0163-every-implementation-is-an-object-made-for-each-call.md): the implementation is an object made for each call, and `requireRole` runs as it is made (in its `init`), still before any lookup or validation, now also before the call's transaction. Amended by [0173](0173-one-authenticator-in-the-registry-and-the-session-in-the-transport.md): the caller is the framework's user, resolved by one authenticator.
 
 ## Context
 

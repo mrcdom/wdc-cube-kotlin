@@ -2,22 +2,23 @@ package br.com.wdc.store.test
 
 import br.com.wdc.framework.api.ActionRunner
 import br.com.wdc.framework.api.ApiAction
-import br.com.wdc.store.api.session.SignInChallenge
+import br.com.wdc.framework.api.session.SignInChallenge
 import br.com.wdc.store.presentation.presenter.open.login.LoginKeys
 import br.com.wdc.store.scripts.sgbd.DBReset
 import br.com.wdc.store.test.mock.viewimpl.LoginViewMock
 import br.com.wdc.store.test.mock.viewimpl.PurchasesPanelViewMock
 import br.com.wdc.store.test.mock.viewimpl.RestrictedViewMock
 import br.com.wdc.store.test.util.BasePresentationTest
+import java.util.Base64
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import java.util.Base64
 
 class StoreLoginTest : BasePresentationTest() {
 
     @Test
-    fun testLoginFirstAccess() = runBlocking {
+    fun testLoginFirstAccess() = runTest {
         LoginKeys(app).flip()
 
         val rootView = app.getRootView()!!
@@ -27,7 +28,7 @@ class StoreLoginTest : BasePresentationTest() {
     }
 
     @Test
-    fun testLoginFailsWithUnrecognizedUserOrPassword() = runBlocking {
+    fun testLoginFailsWithUnrecognizedUserOrPassword() = runTest {
         LoginKeys(app).flip()
 
         val rootView = app.getRootView()!!
@@ -41,9 +42,12 @@ class StoreLoginTest : BasePresentationTest() {
         assertTrue(loginView.scope.error?.code == 1, "The user should not have been validated")
     }
 
-    /** A remote view sends the user name and the password, ciphered, with the login's event; the application deciphers it. */
+    /**
+     * A remote view sends the user name and the password, ciphered, with the login's event; the application deciphers
+     * it, through its host.
+     */
     @Test
-    fun testLoginFromARemoteView() = runBlocking {
+    fun testLoginFromARemoteView() = runTest {
         LoginKeys(app).flip()
 
         val rootView = app.getRootView()!!
@@ -56,7 +60,7 @@ class StoreLoginTest : BasePresentationTest() {
     }
 
     @Test
-    fun aLoginTypedAnotherWay_isTheSameLogin_withoutAnAuthenticationServiceToo() = runBlocking {
+    fun aLoginTypedAnotherWay_isTheSameLogin_withoutAnAuthenticationServiceToo() = runTest {
         // the presenters check the password themselves here: the user is found by the login as a sign-in compares it
         LoginKeys(app).flip()
 
@@ -70,7 +74,7 @@ class StoreLoginTest : BasePresentationTest() {
     }
 
     @Test
-    fun aLoginWithANoBreakSpaceAround_isTheSameLogin() = runBlocking {
+    fun aLoginWithANoBreakSpaceAround_isTheSameLogin() = runTest {
         LoginKeys(app).flip()
 
         val rootView = app.getRootView()!!
@@ -82,7 +86,7 @@ class StoreLoginTest : BasePresentationTest() {
     }
 
     @Test
-    fun aLoginOfOnlyNoBreakSpaces_isNotRecognized() = runBlocking {
+    fun aLoginOfOnlyNoBreakSpaces_isNotRecognized() = runTest {
         LoginKeys(app).flip()
 
         val rootView = app.getRootView()!!
@@ -92,7 +96,7 @@ class StoreLoginTest : BasePresentationTest() {
     }
 
     @Test
-    fun testLoginSystemAccess() = runBlocking {
+    fun testLoginSystemAccess() = runTest {
         LoginKeys(app).flip()
 
         val rootView = app.getRootView()!!
@@ -121,7 +125,7 @@ class StoreLoginTest : BasePresentationTest() {
         assertEquals(0, restrictedView.scope.cartItemCount)
 
         // Pagination metadata
-        assertEquals(0, purchasesState.page)
+        assertEquals(1, purchasesState.page, "pages count from 1")
         assertEquals(3, purchasesState.pageSize)
         assertEquals(2, purchasesState.totalCount)
 
@@ -149,12 +153,12 @@ class StoreLoginTest : BasePresentationTest() {
     }
 
     @Test
-    fun aSignInBrokenByAnError_doesNotLeaveTheFieldsDisabled() = runBlocking {
+    fun aSignInBrokenByAnError_doesNotLeaveTheFieldsDisabled() = runTest {
         LoginKeys(app).flip()
         val loginView = LoginViewMock.cast(app.getRootView()!!.contentView)
 
-        val real = app.actions
-        app.actions = object : ActionRunner {
+        val real = app.runner
+        app.runner = object : ActionRunner {
             override suspend fun <O> run(action: ApiAction<O>): O =
                 if (action is SignInChallenge) throw BrokenMachine() else real.run(action)
         }

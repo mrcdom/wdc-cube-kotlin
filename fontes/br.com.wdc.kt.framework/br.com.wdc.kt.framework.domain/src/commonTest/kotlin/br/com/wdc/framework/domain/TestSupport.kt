@@ -16,6 +16,13 @@ class SampleCriteria : Criteria {
     val name = TextCriterion(this, "name")
     val active = Criterion<SampleCriteria, Boolean>(this, "active")
 
+    fun withId(value: Long?): SampleCriteria = if (value == null) this else id.eq(value)
+    fun withId(condition: (ComparableCriterion<SampleCriteria, Long>) -> Unit) = apply { condition(id) }
+    fun withPrice(condition: (ComparableCriterion<SampleCriteria, Double>) -> Unit) = apply { condition(price) }
+    fun withName(value: String?): SampleCriteria = if (value == null) this else name.eq(value)
+    fun withName(condition: (TextCriterion<SampleCriteria>) -> Unit) = apply { condition(name) }
+    fun withActive(condition: (Criterion<SampleCriteria, Boolean>) -> Unit) = apply { condition(active) }
+
     var orderBy: OrderBy? = null
 
     override fun criterions(): List<Criterion<*, *>> = listOf(id, price, name, active)

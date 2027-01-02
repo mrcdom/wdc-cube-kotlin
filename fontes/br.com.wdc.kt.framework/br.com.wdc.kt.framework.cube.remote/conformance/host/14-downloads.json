@@ -2,7 +2,7 @@
   "description": "A file the presenter offers: a scope's download field goes out as {\"name\", \"type\", \"url\"} (\"inline\": true for one to open rather than save), the url relative to the session's dispatcher address, signed for this session and valid for a while. Event 8 of the counter offers hello.txt in its field download. Fetching the address gives the file, and the field is emptied once it is fetched, so a client that draws the scope again never saves it twice; an address the session did not sign is not found.",
   "steps": [
     {
-      "send": { "requestId": -1, "clientKey": "$clientKey", "protocol": 2 },
+      "send": { "requestId": -1, "clientKey": "$clientKey", "appId": "$appId", "protocol": 3 },
       "expect": { "scopes": "$absent" }
     },
     {

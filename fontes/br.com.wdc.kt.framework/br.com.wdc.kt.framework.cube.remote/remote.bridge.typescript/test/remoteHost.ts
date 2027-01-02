@@ -6,6 +6,14 @@ import * as nodeCrypto from 'node:crypto'
 
 import { BROWSER_VSID } from '../src/constants'
 
+/**
+ * An event as the browser delivers it to a socket's handlers: like a DOM event, it carries methods, so it cannot be
+ * copied with `structuredClone` (DataCloneError) and is no data a scope may hold.
+ */
+export function socketEvent<T extends object>(type: string, fields: T = {} as T) {
+  return { type, ...fields, preventDefault() {}, stopPropagation() {} }
+}
+
 export class FakeWebSocket {
   static readonly CONNECTING = 0
   static readonly OPEN = 1
@@ -60,7 +68,7 @@ export class FakeWebSocket {
       return
     }
     this.readyState = FakeWebSocket.CLOSED
-    this.onclose?.({ code })
+    this.onclose?.(socketEvent('close', { code, reason: '', wasClean: code === 1000 }))
   }
 }
 

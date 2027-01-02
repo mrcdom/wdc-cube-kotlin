@@ -14,7 +14,7 @@ import br.com.wdc.store.api.purchase.PurchaseCreate.Checkout
 import br.com.wdc.store.api.purchase.PurchaseCreate.PurchaseLine
 import br.com.wdc.store.api.purchase.PurchasesPageQuery
 import br.com.wdc.store.api.purchase.ReceiptQuery
-import br.com.wdc.store.api.session.SessionQuery
+import br.com.wdc.framework.api.session.SessionQuery
 import br.com.wdc.store.test.util.TestSession
 import java.net.URI
 import java.net.http.HttpClient
@@ -24,6 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
@@ -40,7 +41,7 @@ class LiveBackendSmokeTest {
     private val baseUrl: String? = System.getenv("STORE_LIVE_BACKEND_URL")?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
 
     @Test
-    fun customer_signsIn_browses_buys_andSeesThePurchase() = runBlocking {
+    fun customer_signsIn_browses_buys_andSeesThePurchase() = runTest {
         assumeTrue(baseUrl != null, "set STORE_LIVE_BACKEND_URL to run against a running backend")
         JsonInputFactory.installCommon()
         JsonOutputFactory.installCommon()
@@ -69,12 +70,12 @@ class LiveBackendSmokeTest {
         assertEquals("image/png", image.headers().firstValue("Content-Type").orElse(""))
 
         // checkout, for the user the token names
-        val before = actions.run(PurchasesPageQuery(0, 5)).page.totalItems
+        val before = actions.run(PurchasesPageQuery(1, 5)).page.totalItems
         val lines = listOf(PurchaseLine(catalog[0].id, 2), PurchaseLine(catalog[1].id, 1))
         val purchaseId = actions.run(PurchaseCreate(Checkout("smoke-" + System.nanoTime(), lines))).purchaseId
 
         // statement: the new purchase comes first; the receipt has its lines
-        val statement = actions.run(PurchasesPageQuery(0, 5)).page
+        val statement = actions.run(PurchasesPageQuery(1, 5)).page
         assertEquals(before + 1, statement.totalItems)
         assertEquals(purchaseId, statement.items.first().id)
         val receipt = actions.run(ReceiptQuery(purchaseId)).receipt

@@ -10,7 +10,7 @@ Written for Solid 2 (`solid-js` ^2.0.5, a peer dependency). It holds no JSX and 
 src/
   index.ts            # Public entry: bridge, BrowserEmitter, IViewFactory, ViewProps, and what a shell needs from
                       # the protocol (BROWSER_VID, BROWSER_VSID, EmitterClass, StateOf, ViewBinding, BrowserScope…)
-  Bridge.ts           # The bridge API: configure, register, createView, bindView, submit, setFormField…
+  Bridge.ts           # The bridge API: configure, register, createView, bindView, submit, setFormField, setField…
   SolidViews.ts       # Components registered per vid, createView, bindView: a store per scope, and the view's
                       # entering and leaving the screen told to the client's collector
 test/

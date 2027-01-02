@@ -1,5 +1,8 @@
 package br.com.wdc.framework.cube
 
+import br.com.wdc.framework.commons.log.Log
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -31,14 +34,43 @@ class UndoProbeTest {
         var privateField = false
         var inPlace = false
         var swapsCallback = false
+        var loads = false
+        var makesAChild = false
         var navigations = 0
+
+        /** The page that leads to another, in an action of its own inside `applyParameters`. */
+        var redirectsFrom: String? = null
+
+        /** Run by the page named, at the end of its applyParameters. */
+        val onArrive = mutableMapOf<String, suspend (Page) -> Unit>()
+        val alerts = mutableListOf<String>()
+
+        override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
+            alerts += "$message: ${e.message}"
+        }
+
+        /** For each address published, whether it takes the place of the current entry. */
+        val published = mutableListOf<Boolean>()
+
+        override fun updateHistory() {
+            published += takeHistoryReplace()
+        }
 
         /** When set, the page waits for it in applyParameters. */
         var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     }
 
+    private class Part(owner: Page) : ChildPresenter<App, Page, EmptyScope>(owner, EmptyScope())
+
     private class Page(app: App) : AbstractCubePresenter<App, PageScope>(app, PageScope()) {
         private var lastShown = ""
+
+        /** What the page keeps for itself, which a failed navigation takes back. */
+        private var keptShown: String by state("")
+
+        private val load = delivery<String> {}
+
+        private var part: Part? by state(null)
 
         /** Made again at each navigation when [App.swapsCallback]: the same class of lambda, with another page in it. */
         private var onShow: () -> Unit = {}
@@ -48,13 +80,22 @@ class UndoProbeTest {
             app.gate?.await()
             val page = intent.getParameterAsString("p", "")!!
             scope.shown = page
+            keptShown = page
             scope.notice = "about $page"
             if (app.privateField) lastShown = page
             if (app.inPlace) scope.holder.text = page
             if (app.swapsCallback) onShow = { lastShown = page }
+            if (app.loads) load.start { page }
+            if (app.makesAChild) part = Part(this)
             intent.getScopeSlot("slot")!!.setScope(scope)
+            if (page == app.redirectsFrom) onRedirect()
+            app.onArrive[page]?.invoke(this)
             return true
         }
+
+        val onNothing = action {}
+
+        private val onRedirect = action { app.go("redirected") }
 
         val shownLast: String get() = lastShown
 
@@ -62,7 +103,9 @@ class UndoProbeTest {
     }
 
     private companion object {
-        val ROOT = CubeTreePlace.root("probe") { app: App ->
+        suspend fun App.go(page: String): Boolean = flip(PAGE, CubeIntent().apply { setParameter("p", page) })
+
+        val ROOT = CubePlace.root("probe") { app: App ->
             TestRoot(app, app.scope) { intent, _, _ ->
                 // a method reference made again at each navigation
                 intent.setScopeSlot("slot") { app.scope.content = it }
@@ -71,8 +114,6 @@ class UndoProbeTest {
         }
         val PAGE = ROOT.child("probe-page") { app: App -> Page(app) }
     }
-
-    private suspend fun App.go(page: String): Boolean = flip(PAGE, CubeIntent().apply { setParameter("p", page) })
 
     private val App.page: Page get() = getPresenter(PAGE.id) as Page
 
@@ -113,6 +154,68 @@ class UndoProbeTest {
         assertEquals("b", app.page.scope.shown)
         assertEquals("about b", app.page.scope.notice, "a kept field is left as the trial set it, and is not a difference")
         probe.assertUndoable()
+    }
+
+    @Test
+    fun aRedirectMadeByAnActionInsideTheNavigation_isTried_withNoFailureToldAndNothingPublished() = runTest {
+        val plain = App().apply { redirectsFrom = "a" }
+        val probed = App().apply { redirectsFrom = "a" }
+        UndoProbe.install(probed)
+
+        plain.go("a")
+        probed.go("a")
+
+        assertEquals("redirected", probed.page.scope.shown)
+        assertEquals(emptyList(), probed.alerts)
+        assertEquals(plain.published, probed.published)
+    }
+
+    @Test
+    fun anActionOfTheNavigationARedirectTookThePlaceOf_publishesNothingWhileTheRedirectRuns() = runTest {
+        val app = App()
+        val redirectRuns = CompletableDeferred<Unit>()
+        val actionEnded = CompletableDeferred<Unit>()
+        app.onArrive["a"] = { page ->
+            coroutineScope {
+                launch {
+                    redirectRuns.await()
+                    page.onNothing()
+                    actionEnded.complete(Unit)
+                }
+                app.go("b")
+            }
+        }
+        var publishedMeanwhile = -1
+        app.onArrive["b"] = {
+            redirectRuns.complete(Unit)
+            actionEnded.await()
+            publishedMeanwhile = app.published.size
+        }
+
+        app.go("a")
+
+        assertEquals(0, publishedMeanwhile)
+        assertEquals(1, app.published.size)
+    }
+
+    @Test
+    fun aNavigationAfterARedirectThatFailed_isPartOfTheTrialToo() = runTest {
+        val app = App()
+        app.onArrive["a"] = {
+            try {
+                app.go("broken")
+            } catch (_: IllegalStateException) {
+                app.go("b")
+            }
+        }
+        app.onArrive["broken"] = { error("broken") }
+        UndoProbe.install(app)
+        val accepted = mutableListOf<String>()
+        app.whenNavigationAccepted { accepted += app.page.scope.shown }
+
+        app.go("a")
+
+        assertEquals(listOf("b"), accepted, "the trial accepted nothing")
     }
 
     @Test
@@ -158,6 +261,43 @@ class UndoProbeTest {
         assertTrue(probe.differences.single().contains(".onShow."), probe.differences.single())
         app.page.show()
         assertEquals("b", app.page.shownLast)
+    }
+
+    @Test
+    fun aReusedPresenterThatLoads_orMakesItsFirstChild_showsNoDifference() = runTest {
+        val app = App()
+        app.go("a")
+        val probe = UndoProbe.install(app)
+
+        app.loads = true
+        app.go("b")
+        app.makesAChild = true
+        app.go("c")
+
+        assertEquals(emptyList(), probe.differences)
+        assertEquals(1, app.page.children().size, "the real navigation made it")
+    }
+
+    @Test
+    fun aNavigationCancelledInItsTrial_takesTheMarkOfTheHistory_asWithoutAProbe() = runTest {
+        for (probed in listOf(false, true)) {
+            val app = App()
+            app.go("a")
+            if (probed) UndoProbe.install(app)
+            app.published.clear()
+            app.gate = kotlinx.coroutines.CompletableDeferred()
+
+            app.replaceHistoryEntry()
+            val cancelled = launch { app.go("b") }
+            testScheduler.runCurrent()
+            cancelled.cancel()
+            testScheduler.runCurrent()
+
+            assertEquals(listOf(true), app.published, "probed: $probed")
+            app.gate = null
+            app.go("c")
+            assertEquals(listOf(true, false), app.published, "a new entry for the next one, probed: $probed")
+        }
     }
 
     @Test

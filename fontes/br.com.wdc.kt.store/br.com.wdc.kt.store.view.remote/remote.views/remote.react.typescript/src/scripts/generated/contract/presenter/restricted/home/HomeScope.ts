@@ -59,6 +59,7 @@ export class ProductsPanelEmitter {
 /** The home's purchases panel: one page of the user's statement. */
 export type PurchasesPanelState = {
   purchases?: PurchaseInfo[]
+  /** The page shown, counted from 1 as a person counts: what the view shows, and what it sends to change it. */
   page?: number
   pageSize?: number
   totalCount?: number
@@ -79,6 +80,7 @@ export class PurchasesPanelEmitter {
     bridge.submit(vsid, 1)
   }
 
+  /** Shows a page, counted from 1; one past the last shows the last. */
   readonly onPageChange = (page: number): void => {
     const { vsid } = this.view
     bridge.setFormField(vsid, 'p.page', page)

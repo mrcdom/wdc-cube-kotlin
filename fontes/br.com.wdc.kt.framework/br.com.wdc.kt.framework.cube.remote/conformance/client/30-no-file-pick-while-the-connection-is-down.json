@@ -1,0 +1,39 @@
+{
+  "description": "While the page is not connected (from the drop until a handshake is answered) a pick of files is refused: the page keeps none of them and answers that none was chosen, and nothing of the pick waits for the connection. Once the connection is back, the view's next event carries no files.",
+  "steps": [
+    { "start": { "hash": "" } },
+    { "expectSent": { "requestId": -1, "protocol": 3 } },
+    {
+      "receive": {
+        "requestId": -1,
+        "serverKey": "$serverKey",
+        "protocol": 3,
+        "scopes": [
+          { "#": "7b32e816a191:0", "contentViewId": "c0ffee000001:1" },
+          { "#": "c0ffee000001:1", "count": 0, "rowsViewIds": [] }
+        ]
+      }
+    },
+    { "expectSent": { "requestId": "$capture:start", "event": ["7b32e816a191:0:-1"] } },
+    { "receive": { "requestId": "${start}" } },
+
+    { "closeSocket": 1006 },
+    {
+      "chooseFiles": {
+        "vsid": "c0ffee000001:1",
+        "name": "p.files",
+        "files": [{ "name": "a.txt", "type": "text/plain", "base64": "aGVsbG8=" }],
+        "expectChosen": []
+      }
+    },
+    { "fire": { "vsid": "c0ffee000001:1", "event": 6 } },
+
+    { "expectReconnect": true },
+    { "expectSent": { "requestId": "${start}", "newPage": false, "protocol": 3, "event": "$absent" } },
+    { "receive": { "requestId": "${start}", "serverKey": "$serverKey", "protocol": 3 } },
+    { "expectNothingSent": true },
+
+    { "fire": { "vsid": "c0ffee000001:1", "event": 6 } },
+    { "expectSent": { "event": ["c0ffee000001:1:6"], "c0ffee000001:1": "$absent" } }
+  ]
+}

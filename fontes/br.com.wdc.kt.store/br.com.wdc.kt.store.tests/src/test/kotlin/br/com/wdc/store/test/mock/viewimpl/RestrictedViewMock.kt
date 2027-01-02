@@ -7,7 +7,6 @@ import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseI
 import br.com.wdc.store.presentation.presenter.restricted.products.structs.ProductInfo
 import br.com.wdc.store.test.mock.StoreApplicationMock
 import org.junit.jupiter.api.Assertions
-import java.util.Date
 
 class RestrictedViewMock(
     app: StoreApplicationMock,
@@ -46,7 +45,7 @@ class RestrictedViewMock(
         val purchasesState = getPurchasesPanelScope()
         for (purchase: PurchaseInfo in purchasesState.purchases) {
             println("PURCHASE #${purchase.id}")
-            println("Purchase date: ${Date(purchase.date)}")
+            println("Purchase date: ${purchase.date}")
             println("Items purchased: ${purchase.items}")
             println("Total: \$${purchase.total}")
             println()

@@ -2,10 +2,8 @@ package br.com.wdc.store.nativeui.web.util
 
 import br.com.wdc.store.i18n.Messages
 import kotlinx.browser.window
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
 import kotlin.math.roundToLong
 
 fun productImageUrl(productId: Long): String {
@@ -36,13 +34,10 @@ fun stripHtml(html: String): String {
 }
 
 /**
- * The purchase date in the language's format (MM/DD/YYYY in en-US, DD/MM/YYYY in pt-BR), in UTC — the same calendar
- * date the iOS and Android views show. Uses the real calendar: it was approximated with 365-day years and 30-day
- * months, and the dates came out shifted.
+ * A day in the language's format (MM/DD/YYYY in en-US, DD/MM/YYYY in pt-BR). The presentation already gives the day
+ * in the client's time zone, so every view shows the same one.
  */
-fun formatDate(epochMs: Long, messages: Messages = pageMessages()): String {
-    val date = Instant.fromEpochMilliseconds(epochMs).toLocalDateTime(TimeZone.UTC).date
-    return messages.date(date.year, date.month.number, date.day)
-}
+fun formatDate(date: LocalDate, messages: Messages = pageMessages()): String =
+    messages.date(date.year, date.month.number, date.day)
 
 private fun pageMessages(): Messages = messages

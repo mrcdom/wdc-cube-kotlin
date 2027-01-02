@@ -1,5 +1,6 @@
 package br.com.wdc.store.persistence
 
+import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
 import br.com.wdc.framework.commons.util.Defer
 import br.com.wdc.framework.jooq.DataGuard
 import br.com.wdc.framework.jooq.TransactionAwareConnectionProvider
@@ -14,9 +15,14 @@ import br.com.wdc.store.persistence.repository.product.ProductRepositoryImpl
 import br.com.wdc.store.persistence.repository.purchase.PurchaseRepositoryImpl
 import br.com.wdc.store.persistence.repository.purchaseitem.PurchaseItemRepositoryImpl
 import br.com.wdc.store.persistence.repository.user.UserRepositoryImpl
-import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
-import br.com.wdc.store.persistence.security.PostgresSessionEvents
-import br.com.wdc.store.persistence.security.SessionEvents
+import br.com.wdc.framework.auth.AuthSettings
+import br.com.wdc.framework.auth.AuthenticationServiceImpl
+import br.com.wdc.framework.auth.SessionEvents
+import br.com.wdc.store.domain.security.IntentSignKeys
+import br.com.wdc.store.persistence.security.IntentSecretStore
+import br.com.wdc.store.persistence.security.StoreAuthUsers
+import br.com.wdc.store.persistence.security.StoreSecurityMeters
+import java.time.Duration
 import java.sql.Connection
 import javax.sql.DataSource
 import org.jooq.ConnectionProvider
@@ -43,14 +49,7 @@ object StoreRepositoryBootstrap {
      * @param dialect    database in use ([SQLDialect.H2] or [SQLDialect.POSTGRES])
      * @param cleanUp    receives the action that undoes what was registered here
      */
-    /** What [initialize] was given: [initializeSecurity] picks the session events by it. */
-    private var dataSource: DataSource? = null
-    private var dialect: SQLDialect = SQLDialect.H2
-
     fun initialize(dataSource: DataSource, logSql: Boolean = false, dialect: SQLDialect = SQLDialect.H2, cleanUp: Defer) {
-        this.dataSource = dataSource
-        this.dialect = dialect
-
         // Inside a transaction the queries use the scope's connection; outside one, a standalone one in autocommit.
         StoreDSLContext.BEAN.set(dslOver(TransactionAwareConnectionProvider(dataSource), dialect, logSql))
         StoreTransactions.BEAN.set(TransactionServiceImpl { dataSource })
@@ -107,31 +106,48 @@ object StoreRepositoryBootstrap {
     }
 
     /**
-     * Turns authentication on: registers the [AuthenticationService], which the actions resolve their caller with, and
-     * which the user repository tells when a user's sessions must end.
-     *
-     * The backend instances tell each other of the sessions that end: by [events] when given (the servers' own
-     * mesh); otherwise, on PostgreSQL, through the database ([PostgresSessionEvents], listening until [cleanUp]); on
-     * H2 nothing is told.
-     *
-     * @param cleanUp receives the action that removes the authentication service
+     * The settings of the framework's sign-in for the Store: its users in `EN_USER`, the tables with the default names,
+     * the database of the current scope, and the eviction of what expired on [scheduler]. The rest is the framework's
+     * default until a `withX` changes it.
      */
-    fun initializeSecurity(jwtSecret: String, refreshTokenTtlDays: Int = 7, cleanUp: Defer, events: SessionEvents? = null) {
-        val sessionEvents = events ?: sessionEvents(cleanUp)
+    fun authSettings(jwtSecret: String, scheduler: ScheduledExecutor): AuthSettings =
+        AuthSettings(StoreAuthUsers(), jwtSecret, STORE_DSL, scheduler)
+
+    /** The database of the current scope, as the framework's sign-in classes take it. */
+    val STORE_DSL: () -> DSLContext = { StoreDSLContext.BEAN.get() }
+
+    /**
+     * Turns authentication on: registers the framework's [AuthenticationService] over the Store's users
+     * ([StoreAuthUsers]), which the actions resolve their caller with, and which the user repository tells when a
+     * user's sessions must end; and the keys that sign the web clients' addresses ([IntentSignKeys]).
+     *
+     * The backend instances tell each other of the sessions that end by [events], the servers' own mesh. Without
+     * one, nothing is told ([SessionEvents.NONE]): a copy of a session another instance read stays valid there until
+     * its access token expires.
+     *
+     * @param scheduler runs the eviction of the expired sessions and challenges
+     * @param cleanUp receives the action that removes the authentication service, and stops its eviction
+     */
+    fun initializeSecurity(
+        jwtSecret: String,
+        scheduler: ScheduledExecutor,
+        refreshTokenTtlDays: Int = 7,
+        cleanUp: Defer,
+        events: SessionEvents? = null,
+    ) {
+        val sessionEvents = events ?: SessionEvents.NONE
         val service = AuthenticationServiceImpl(
-            jwtSecret = jwtSecret,
-            refreshTokenTtlDays = refreshTokenTtlDays,
-            sessionEvents = sessionEvents,
+            authSettings(jwtSecret, scheduler)
+                .withRefreshTokenTtl(Duration.ofDays(refreshTokenTtlDays.toLong()))
+                .withEvents(sessionEvents)
+                .withMeters(StoreSecurityMeters),
         )
         AuthenticationService.BEAN.set(service)
-        cleanUp.push { AuthenticationService.BEAN.set(null) }
-    }
-
-    private fun sessionEvents(cleanUp: Defer): SessionEvents {
-        val source = dataSource
-        if (dialect != SQLDialect.POSTGRES || source == null) return SessionEvents.LOCAL
-        val events = PostgresSessionEvents(source).start()
-        cleanUp.push { events.close() }
-        return events
+        IntentSignKeys.BEAN.set(IntentSecretStore())
+        cleanUp.push {
+            IntentSignKeys.BEAN.set(null)
+            AuthenticationService.BEAN.set(null)
+            service.close()
+        }
     }
 }

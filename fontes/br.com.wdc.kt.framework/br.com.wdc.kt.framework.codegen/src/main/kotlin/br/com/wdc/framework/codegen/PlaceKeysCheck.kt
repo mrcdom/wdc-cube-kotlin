@@ -1,7 +1,7 @@
 package br.com.wdc.framework.codegen
 
 import br.com.wdc.framework.cube.CubeKeys
-import br.com.wdc.framework.cube.CubeTreePlace
+import br.com.wdc.framework.cube.CubePlace
 import java.lang.reflect.Modifier
 import java.nio.file.Files
 import java.nio.file.Path
@@ -22,7 +22,9 @@ import kotlin.streams.toList
  *   keys class extends [CubeKeys] itself), and the application's places are exactly those.
  *
  * ```
- * PlaceKeysCheck.assertSound(Path.of("../petshop.presentation/src/commonMain/kotlin/.../presenter"), PetShopApplication.PLACES)
+ * PlaceKeysCheck.assertSound(
+ *     Path.of("../library.presentation/src/commonMain/kotlin/.../presenter"), LibraryApplication.PLACES,
+ * )
  * ```
  */
 object PlaceKeysCheck {
@@ -33,13 +35,13 @@ object PlaceKeysCheck {
     private val ACCESS = Regex("""\.((?:get|set|remove)(Parameter|Attribute|ScopeSlot)\w*)\(\s*([^,)]*)""")
 
     /** Fails, naming each problem, unless the keys classes under [sources] are sound for [places]. */
-    fun assertSound(sources: Path, places: Collection<CubeTreePlace>, loader: ClassLoader = PlaceKeysCheck::class.java.classLoader) {
+    fun assertSound(sources: Path, places: Collection<CubePlace>, loader: ClassLoader = PlaceKeysCheck::class.java.classLoader) {
         val problems = problems(sources, places, loader)
         if (problems.isNotEmpty()) throw AssertionError(problems.joinToString("\n"))
     }
 
     /** What is wrong with the keys classes under [sources], loaded with [loader], one line each. */
-    fun problems(sources: Path, places: Collection<CubeTreePlace>, loader: ClassLoader = PlaceKeysCheck::class.java.classLoader): List<String> {
+    fun problems(sources: Path, places: Collection<CubePlace>, loader: ClassLoader = PlaceKeysCheck::class.java.classLoader): List<String> {
         val out = ArrayList<String>()
         val files = Files.walk(sources).use { all -> all.filter { it.isRegularFile() && it.name.endsWith(".kt") }.sorted().toList() }
         val keysFiles = files.filter { it.name.endsWith("Keys.kt") }
@@ -98,7 +100,7 @@ object PlaceKeysCheck {
                     .forEach { (name, fields) -> out += "${keys.simpleName}.$table: '$name' is declared more than once: $fields" }
             }
         }
-        val placeOf = LinkedHashMap<Class<*>, CubeTreePlace>()
+        val placeOf = LinkedHashMap<Class<*>, CubePlace>()
         for (keys in classes.filter { CubeKeys::class.java.isAssignableFrom(it) }) {
             val place = placeOf(keys)
             if (place == null) out += "${keys.simpleName} declares no PLACE" else placeOf[keys] = place
@@ -119,6 +121,6 @@ object PlaceKeysCheck {
     }
 
     /** The `PLACE` a keys class declares in its companion (Kotlin keeps it in a static field of the class). */
-    private fun placeOf(keys: Class<*>): CubeTreePlace? =
-        runCatching { keys.getDeclaredField("PLACE").apply { isAccessible = true }.get(null) as? CubeTreePlace }.getOrNull()
+    private fun placeOf(keys: Class<*>): CubePlace? =
+        runCatching { keys.getDeclaredField("PLACE").apply { isAccessible = true }.get(null) as? CubePlace }.getOrNull()
 }

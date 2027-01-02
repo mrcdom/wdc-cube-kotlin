@@ -4,20 +4,21 @@ import br.com.wdc.framework.api.security.CryptoProvider
 import br.com.wdc.framework.api.security.JceCryptoProvider
 import br.com.wdc.framework.api.security.PasswordVerifiers
 import br.com.wdc.framework.commons.concurrent.ScheduledExecutor
+import br.com.wdc.framework.commons.concurrent.ThreadScheduledExecutor
 import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.commons.log.Slf4jLogFactory
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
 import br.com.wdc.framework.commons.util.Defer
+import br.com.wdc.store.api.impl.StoreApiImpls
 import br.com.wdc.store.backend.TEST_SECURITY
 import br.com.wdc.framework.domain.security.AuthenticationService
 import br.com.wdc.store.persistence.StoreDSLContext
 import br.com.wdc.store.persistence.StoreRepositoryBootstrap
-import br.com.wdc.store.persistence.concurrent.ScheduledExecutorAdapter
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER
 import br.com.wdc.store.persistence.scheme.tables.references.EN_USER_SESSION
-import br.com.wdc.store.persistence.security.AuthenticationServiceImpl
+import br.com.wdc.framework.auth.AuthenticationServiceImpl
 import br.com.wdc.store.presentation.presenter.open.login.LoginScope
 import br.com.wdc.store.presentation.presenter.restricted.home.HomeScope
 import br.com.wdc.store.scripts.sgbd.DBCreate
@@ -26,7 +27,6 @@ import br.com.wdc.store.view.remote.RemoteStoreApplication
 import br.com.wdc.store.view.remote.RemoteUserSessions
 import io.javalin.Javalin
 import java.time.Duration
-import java.util.concurrent.Executors
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -37,6 +37,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.coroutines.runBlocking
 import org.h2.jdbcx.JdbcConnectionPool
+import br.com.wdc.store.persistence.StoreRepositoryBootstrap.authSettings
 
 /**
  * Two backend instances on one database, joined by their mesh, with real servers on free ports. Instance A ends a
@@ -50,6 +51,9 @@ class RemoteViewsAcrossTheMeshTest {
     private companion object {
         const val SECRET = "remote-views-across-the-mesh-secret-0123456789"
 
+        /** The background work of the nodes, and the presenters' timers: its threads are virtual. */
+        val SCHEDULER = ThreadScheduledExecutor.ofVirtualThreads("test-mesh")
+
         const val SESSION_EXPIRED = 9
 
         val FAST = ClusterMesh.Timing(
@@ -62,12 +66,10 @@ class RemoteViewsAcrossTheMeshTest {
 
     private class Node(val cluster: StoreCluster, val server: Javalin) {
         val address: String get() = "ws://127.0.0.1:${server.port()}"
-        val auth = AuthenticationServiceImpl(
-            jwtSecret = SECRET,
-            sessionEvents = cluster.sessionEvents,
-        )
+        val auth = AuthenticationServiceImpl(authSettings(SECRET, SCHEDULER).withEvents(cluster.sessionEvents))
 
         fun stop() {
+            auth.close()
             cluster.mesh.close()
             server.stop()
         }
@@ -75,7 +77,8 @@ class RemoteViewsAcrossTheMeshTest {
 
     private val cleanUp = Defer()
     private val nodes = ArrayList<Node>()
-    private val registryB = RemoteStoreApplication.registry(TEST_SECURITY)
+    private val hostingB = RemoteStoreApplication.hosting(TEST_SECURITY)
+    private val registryB = hostingB.registry()
 
     @BeforeTest
     fun start() {
@@ -84,17 +87,14 @@ class RemoteViewsAcrossTheMeshTest {
         JsonOutputFactory.installCommon()
         CryptoProvider.BEAN.set(JceCryptoProvider())
         cleanUp.push { CryptoProvider.BEAN.set(null) }
-        val executor = Executors.newSingleThreadScheduledExecutor()
-        ScheduledExecutor.BEAN.set(ScheduledExecutorAdapter(executor))
-        cleanUp.push {
-            ScheduledExecutor.BEAN.set(null)
-            executor.shutdownNow()
-        }
+        ScheduledExecutor.BEAN.set(SCHEDULER)
+        cleanUp.push { ScheduledExecutor.BEAN.set(null) }
 
         val pool = JdbcConnectionPool.create("jdbc:h2:mem:remote-views-across-the-mesh;DB_CLOSE_DELAY=-1", "sa", "sa")
         cleanUp.push { pool.dispose() }
         pool.connection.use { connection -> DBCreate().withConnection(connection).withReset().run() }
         StoreRepositoryBootstrap.initialize(pool, cleanUp = cleanUp)
+        StoreApiImpls.start(cleanUp)
     }
 
     @AfterTest
@@ -124,7 +124,7 @@ class RemoteViewsAcrossTheMeshTest {
     private fun twoInstances(): Pair<Node, Node> {
         val a = node()
         val b = node()
-        cleanUp.push(RemoteUserSessions(registryB).follow(b.auth)::close)
+        cleanUp.push(RemoteUserSessions(hostingB).follow(b.auth)::close)
         val peers = listOf(a.address, b.address)
         a.cluster.mesh.start(peers)
         b.cluster.mesh.start(peers)

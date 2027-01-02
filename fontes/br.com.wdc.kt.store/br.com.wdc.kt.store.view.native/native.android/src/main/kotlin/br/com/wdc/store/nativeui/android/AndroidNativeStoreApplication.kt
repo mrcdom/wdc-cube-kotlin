@@ -32,7 +32,7 @@ import kotlin.reflect.KClass
  */
 class AndroidNativeStoreApplication(
     private val persistentStorage: AndroidKeystoreClientStorage,
-    override val actions: ActionRunner,
+    override val runner: ActionRunner,
 ) : StoreApplication() {
 
     override fun updateHistory() { /* No browser history on Android */ }

@@ -1,34 +1,48 @@
-public abstract interface class br/com/wdc/framework/api/server/ApiCaller {
-	public abstract fun getRoles ()Ljava/util/Set;
+public abstract interface class br/com/wdc/framework/api/server/ApiAuthenticator {
+	public abstract fun resolve (Ljava/lang/String;)Lbr/com/wdc/framework/domain/security/SecurityContext;
 }
 
-public final class br/com/wdc/framework/api/server/ApiCallerKt {
-	public static final fun requireRole (Lbr/com/wdc/framework/api/server/ApiContext;Ljava/util/Collection;)Lbr/com/wdc/framework/api/server/ApiCaller;
+public abstract interface class br/com/wdc/framework/api/server/ApiCall {
+	public abstract fun run (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class br/com/wdc/framework/api/server/ApiContext {
-	public fun <init> (Ljava/lang/Object;Ljava/lang/String;Lbr/com/wdc/framework/api/server/ApiLocales;Lbr/com/wdc/framework/commons/locale/ClientLocale;)V
-	public fun <init> (Ljava/lang/Object;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lkotlin/time/Clock;)V
-	public synthetic fun <init> (Ljava/lang/Object;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lkotlin/time/Clock;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lbr/com/wdc/framework/domain/security/SecurityContext;Ljava/lang/String;Lbr/com/wdc/framework/api/server/ApiLocales;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/domain/security/SecurityContext;Ljava/lang/String;Lbr/com/wdc/framework/api/server/ApiLocales;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lbr/com/wdc/framework/domain/security/SecurityContext;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lkotlin/time/Clock;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/domain/security/SecurityContext;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lkotlin/time/Clock;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAnswerHeaders ()Ljava/util/Map;
-	public final fun getCaller ()Ljava/lang/Object;
 	public final fun getClientAddress ()Ljava/lang/String;
 	public final fun getClock ()Lkotlin/time/Clock;
 	public final fun getLanguage ()Ljava/lang/String;
 	public final fun getLocale ()Lbr/com/wdc/framework/commons/locale/ClientLocale;
+	public final fun getUser ()Lbr/com/wdc/framework/domain/security/SecurityContext;
 	public final fun getZone ()Lkotlinx/datetime/TimeZone;
 	public final fun header (Ljava/lang/String;Ljava/lang/String;)V
-	public final fun requireCaller ()Ljava/lang/Object;
+	public final fun progress (Lbr/com/wdc/framework/api/ApiAction$Reporting;)Lbr/com/wdc/framework/commons/concurrent/ProgressSink;
+	public final fun requireRole (Ljava/util/Collection;)Lbr/com/wdc/framework/domain/security/SecurityContext;
+	public final fun requireUser ()Lbr/com/wdc/framework/domain/security/SecurityContext;
 	public final fun today ()Lkotlinx/datetime/LocalDate;
 }
 
-public final class br/com/wdc/framework/api/server/ApiInvoker {
-	public fun <init> (Lbr/com/wdc/framework/api/server/ApiRegistry;Lkotlin/jvm/functions/Function0;)V
+public final class br/com/wdc/framework/api/server/ApiDispatcher {
+	public static final field Companion Lbr/com/wdc/framework/api/server/ApiDispatcher$Companion;
+	public fun <init> (Lbr/com/wdc/framework/api/server/ApiRegistry;Lbr/com/wdc/framework/api/server/ApiTasks;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiRegistry;Lbr/com/wdc/framework/api/server/ApiTasks;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun dispatch (Lbr/com/wdc/framework/api/server/ApiRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getContracts ()Ljava/util/List;
+}
+
+public final class br/com/wdc/framework/api/server/ApiDispatcher$Companion {
+	public final fun failureOf (Lbr/com/wdc/framework/api/ApiException;I)Lbr/com/wdc/framework/api/server/ApiResponse;
+	public static synthetic fun failureOf$default (Lbr/com/wdc/framework/api/server/ApiDispatcher$Companion;Lbr/com/wdc/framework/api/ApiException;IILjava/lang/Object;)Lbr/com/wdc/framework/api/server/ApiResponse;
+}
+
+public final class br/com/wdc/framework/api/server/ApiInvoker {
+	public final fun callerOf (Ljava/lang/String;)Lbr/com/wdc/framework/domain/security/SecurityContext;
 	public final fun getLocales ()Lbr/com/wdc/framework/api/server/ApiLocales;
-	public final fun invoke (Lbr/com/wdc/framework/api/ActionContract;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun invoke$default (Lbr/com/wdc/framework/api/server/ApiInvoker;Lbr/com/wdc/framework/api/ActionContract;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public final fun requireExactly (Ljava/util/Collection;)V
+	public final fun invoke (Lbr/com/wdc/framework/api/ActionContract;Ljava/lang/Object;Lbr/com/wdc/framework/domain/security/SecurityContext;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/time/Clock;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun invoke$default (Lbr/com/wdc/framework/api/server/ApiInvoker;Lbr/com/wdc/framework/api/ActionContract;Ljava/lang/Object;Lbr/com/wdc/framework/domain/security/SecurityContext;Ljava/lang/String;Lbr/com/wdc/framework/commons/locale/ClientLocale;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/time/Clock;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun setLocales (Lbr/com/wdc/framework/api/server/ApiLocales;)V
 }
 
@@ -56,11 +70,48 @@ public final class br/com/wdc/framework/api/server/ApiLocales$Companion {
 }
 
 public final class br/com/wdc/framework/api/server/ApiRegistry {
-	public fun <init> ()V
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lbr/com/wdc/framework/api/server/ApiAuthenticator;)V
 	public final fun getContracts ()Ljava/util/List;
-	public final fun register (Lbr/com/wdc/framework/api/ActionContract;ZLkotlin/jvm/functions/Function3;)V
-	public static synthetic fun register$default (Lbr/com/wdc/framework/api/server/ApiRegistry;Lbr/com/wdc/framework/api/ActionContract;ZLkotlin/jvm/functions/Function3;ILjava/lang/Object;)V
-	public final fun requireExactly (Ljava/util/Collection;)V
+	public final fun invoker ()Lbr/com/wdc/framework/api/server/ApiInvoker;
+	public final fun register (Lbr/com/wdc/framework/api/ActionContract;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/api/server/ApiRegistry;
+	public final fun registerOwnTransactions (Lbr/com/wdc/framework/api/ActionContract;Lkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/api/server/ApiRegistry;
+	public final fun requireExactly (Ljava/util/Collection;)Lbr/com/wdc/framework/api/server/ApiRegistry;
+}
+
+public final class br/com/wdc/framework/api/server/ApiRequest {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Lkotlin/jvm/functions/Function1;[BLjava/lang/String;)V
+	public final fun getBody ()[B
+	public final fun getClientAddress ()Ljava/lang/String;
+	public final fun getHeader ()Lkotlin/jvm/functions/Function1;
+	public final fun getMethod ()Ljava/lang/String;
+	public final fun getPath ()Ljava/lang/String;
+	public final fun getQuery ()Ljava/util/Map;
+}
+
+public final class br/com/wdc/framework/api/server/ApiResponse {
+	public fun <init> (ILjava/lang/String;[BLjava/util/Map;)V
+	public final fun getBody ()[B
+	public final fun getContentType ()Ljava/lang/String;
+	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getStatus ()I
+	public final fun header (Ljava/lang/String;)Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+	public final fun withHeader (Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/api/server/ApiResponse;
+}
+
+public final class br/com/wdc/framework/api/server/ApiTasks : java/lang/AutoCloseable {
+	public static final field Companion Lbr/com/wdc/framework/api/server/ApiTasks$Companion;
+	public static final field HELD_PER_OWNER I
+	public static final field MAX_TASKS I
+	public synthetic fun <init> (Lbr/com/wdc/framework/commons/concurrent/ScheduledExecutor;JIJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/commons/concurrent/ScheduledExecutor;JIJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun close ()V
+	public final fun getSize ()I
+}
+
+public final class br/com/wdc/framework/api/server/ApiTasks$Companion {
+	public final fun getCLOSING_WAIT-UwyO8pc ()J
+	public final fun getKEPT-UwyO8pc ()J
 }
 
 public final class br/com/wdc/framework/api/server/DatabaseOutage {
@@ -68,9 +119,46 @@ public final class br/com/wdc/framework/api/server/DatabaseOutage {
 	public final fun isOutage (Ljava/lang/Throwable;)Z
 }
 
+public final class br/com/wdc/framework/api/server/ImplementationChecks {
+	public static final field INSTANCE Lbr/com/wdc/framework/api/server/ImplementationChecks;
+	public final fun assertMadeWithoutTheDatabase (Lbr/com/wdc/framework/api/server/ApiRegistry;Ljava/util/Collection;Lkotlin/jvm/functions/Function0;)V
+	public final fun madeWithTheDatabase (Lbr/com/wdc/framework/api/server/ApiRegistry;Ljava/util/Collection;Lkotlin/jvm/functions/Function0;)Ljava/util/List;
+}
+
 public final class br/com/wdc/framework/api/server/LocalActionRunner : br/com/wdc/framework/api/ActionRunner {
-	public fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;Lkotlin/jvm/functions/Function0;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lbr/com/wdc/framework/api/server/ApiInvoker;Lkotlin/jvm/functions/Function0;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun run (Lbr/com/wdc/framework/api/ApiAction$Reporting;Lbr/com/wdc/framework/commons/concurrent/ProgressSink;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun run (Lbr/com/wdc/framework/api/ApiAction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class br/com/wdc/framework/api/server/OpenApiDocument {
+	public static final field Companion Lbr/com/wdc/framework/api/server/OpenApiDocument$Companion;
+	public static final field ERROR_BODY Ljava/lang/String;
+	public final fun getTree ()Ljava/util/Map;
+	public final fun path (Ljava/lang/String;Ljava/util/Map;)V
+	public final fun schema (Ljava/lang/String;Ljava/util/Map;)V
+	public final fun toJson ()Ljava/lang/String;
+}
+
+public final class br/com/wdc/framework/api/server/OpenApiDocument$Companion {
+	public final fun failure (Ljava/lang/String;)Ljava/util/Map;
+}
+
+public final class br/com/wdc/framework/api/server/OpenApiWriter {
+	public fun <init> (Ljava/util/Collection;)V
+	public final fun customize (Lkotlin/jvm/functions/Function1;)V
+	public final fun document ()Lbr/com/wdc/framework/api/server/OpenApiDocument;
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getServer ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getVersion ()Ljava/lang/String;
+	public final fun license (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun setDescription (Ljava/lang/String;)V
+	public final fun setServer (Ljava/lang/String;)V
+	public final fun setTitle (Ljava/lang/String;)V
+	public final fun setVersion (Ljava/lang/String;)V
+	public final fun tag (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun toJson ()Ljava/lang/String;
 }
 

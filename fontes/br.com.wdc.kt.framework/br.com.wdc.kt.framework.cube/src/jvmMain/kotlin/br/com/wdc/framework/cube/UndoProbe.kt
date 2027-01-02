@@ -28,7 +28,8 @@ import kotlin.reflect.KClass
  * again.
  *
  * Each navigation runs twice, the trial included: what it does outside the scopes (a call to a server, a fault armed
- * to fire once) happens twice. Use it with services that allow it. Not for production: it reads private fields by
+ * to fire once) happens twice. The trial publishes no address, and leaves what the next one does to the history
+ * ([CubeApplication.replaceHistoryEntry]) to the navigation that follows it. Use it with services that allow it. Not for production: it reads private fields by
  * reflection.
  */
 class UndoProbe private constructor(private val app: CubeApplication) {
@@ -136,6 +137,8 @@ class UndoProbe private constructor(private val app: CubeApplication) {
         out[path] = describe(value, ids)
         if (walked.put(value, true) != null || isStop(value)) return
         when {
+            // what a presenter keeps for itself ([AbstractPresenter.state]): its value, not when it changed
+            value is Scope.Field<*> -> walk("$path.value", value.value, out, walked, ids)
             value is Scope -> for ((name, held) in value.journaledFields()) walk("$path.$name", held, out, walked, ids)
             value is Collection<*> -> value.forEachIndexed { i, item -> walk("$path[$i]", item, out, walked, ids) }
             value is Map<*, *> -> for ((key, item) in value) {

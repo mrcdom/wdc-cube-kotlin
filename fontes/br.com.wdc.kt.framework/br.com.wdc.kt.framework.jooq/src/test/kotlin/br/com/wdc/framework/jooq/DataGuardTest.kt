@@ -4,7 +4,11 @@ import br.com.wdc.framework.domain.exception.ConstraintViolationException
 import br.com.wdc.framework.domain.exception.InvalidRequestException
 import java.math.BigDecimal
 import java.sql.SQLException
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.OffsetTime
 import java.time.ZoneOffset
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -22,8 +26,8 @@ import org.jooq.impl.DefaultConfiguration
 import org.jooq.impl.SQLDataType
 
 /**
- * What [DataGuard] refuses and how it names it — by itself, on a statement that goes through jOOQ, and on the insert
- * by projection of H2, which runs straight on JDBC and applies the guard by hand.
+ * What [DataGuard] refuses and how it names it — by itself, and on a statement that goes through jOOQ. An insert
+ * through [NewColumns] goes through it as any other statement ([NewColumnsTest]).
  */
 class DataGuardTest {
 
@@ -152,6 +156,68 @@ class DataGuardTest {
         assertFailsWith<InvalidRequestException> {
             DataGuard.check(dsl.select(DSL.`val`(Float.POSITIVE_INFINITY, SQLDataType.REAL)))
         }
+
+        // a day or a moment of the years 1 to 9999, and no other
+        DataGuard.check(dsl.select(Zoneless.value(LocalDate.of(1, 1, 1)), Zoneless.value(LocalDate.of(9999, 12, 31))))
+        val outside = listOf<Any>(
+            LocalDate.of(0, 12, 31), LocalDate.of(10_000, 1, 1), LocalDateTime.of(10_000, 1, 1, 0, 0),
+            OffsetDateTime.of(0, 12, 31, 23, 0, 0, 0, ZoneOffset.UTC), java.time.Instant.parse("+10000-01-01T00:00:00Z"),
+            java.time.Instant.parse("0000-12-31T23:59:59Z"),
+        )
+        for (value in outside) {
+            assertFailsWith<InvalidRequestException>("$value") { DataGuard.check(dsl.select(DSL.`val`(value))) }
+        }
+    }
+
+    @Test
+    fun cut_bindsEachMomentAndTimeOfDayCutAtTheMicrosecond_andLeavesTheRest() {
+        val nanos = 999_999_999
+        val query = DSL.using(SQLDialect.H2).select(
+            DSL.`val`(LocalDateTime.of(9999, 12, 31, 23, 59, 59, nanos)),
+            DSL.`val`(LocalTime.MAX),
+            DSL.`val`(OffsetDateTime.of(2026, 1, 15, 10, 0, 0, nanos, ZoneOffset.UTC)),
+            DSL.`val`(OffsetTime.of(10, 0, 0, nanos, ZoneOffset.UTC)),
+            DSL.`val`(java.time.Instant.parse("2026-01-15T10:00:00.999999999Z")),
+            DSL.`val`(LocalDate.of(2026, 1, 15)),
+            DSL.`val`("text"),
+        )
+        DataGuard.cut(query)
+        assertEquals(
+            listOf<Any>(
+                LocalDateTime.of(9999, 12, 31, 23, 59, 59, 999_999_000),
+                LocalTime.of(23, 59, 59, 999_999_000),
+                OffsetDateTime.of(2026, 1, 15, 10, 0, 0, 999_999_000, ZoneOffset.UTC),
+                OffsetTime.of(10, 0, 0, 999_999_000, ZoneOffset.UTC),
+                java.time.Instant.parse("2026-01-15T10:00:00.999999Z"),
+                LocalDate.of(2026, 1, 15),
+                "text",
+            ),
+            query.bindValues,
+        )
+    }
+
+    @Test
+    fun aMoment_isCutAtTheDigitsItsTypeDeclares_orTheMicrosecond() {
+        val moment = LocalDateTime.of(2026, 12, 30, 23, 59, 59, 987_654_321)
+        val second = DataGuard.digitsOf(SQLDataType.LOCALDATETIME(0))
+        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59), DataGuard.cut(moment, second))
+        val millisecond = DataGuard.digitsOf(SQLDataType.LOCALTIME(3))
+        assertEquals(LocalTime.of(8, 0, 0, 987_000_000), DataGuard.cut(LocalTime.of(8, 0, 0, 987_654_321), millisecond))
+        assertEquals(6, DataGuard.digitsOf(SQLDataType.LOCALDATETIME), "none declared: the microsecond")
+        assertEquals(6, DataGuard.digitsOf(SQLDataType.LOCALDATETIME(9)), "the guard cuts at the microsecond at most")
+        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59, 987_654_000), DataGuard.cut(moment))
+        // the helper for a write by hand: at the digits of the column, any other value as it is
+        val atTheSecond = DSL.field(DSL.unquotedName("at"), SQLDataType.LOCALDATETIME(0))
+        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59), DataGuard.cut(moment, atTheSecond))
+        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59), DataGuard.cut(moment, VISIT.ARRIVED), "a generated column")
+        assertEquals(LocalTime.of(8, 0, 0, 987_000_000), DataGuard.cut(LocalTime.of(8, 0, 0, 987_654_321), VISIT.CLOSES))
+        val untyped = DSL.field(DSL.unquotedName("at"), SQLDataType.LOCALDATETIME)
+        assertEquals(LocalDateTime.of(2026, 12, 30, 23, 59, 59, 987_654_000), DataGuard.cut(moment, untyped))
+        assertEquals("text", DataGuard.cut("text", atTheSecond))
+        assertNull(DataGuard.cut(null, atTheSecond))
+        // a column declared with jOOQ's own type keeps its digits when it is bound with no zone
+        val byHand = DSL.field(DSL.unquotedName("at"), SQLDataType.LOCALDATETIME(0))
+        assertEquals(0, DataGuard.digitsOf(Zoneless.of(byHand).dataType))
     }
 
     // :: Through jOOQ
@@ -181,28 +247,18 @@ class DataGuardTest {
         }
     }
 
-    // :: Past jOOQ: the insert by projection, on H2
-
     @Test
-    fun anInsertByProjection_ofAGuardedContext_isRefusedBeforeItRuns_orHasItsFailureNamed() {
-        assertTrue(library.couponQuery.insert(Coupon(code = "D1")))
-
-        // the code is unique
-        assertFailsWith<ConstraintViolationException> { library.couponQuery.insert(Coupon(code = "D1")) }
-        // an author that does not exist
-        assertFailsWith<ConstraintViolationException> {
-            val orphan = Coupon(
-                code = "D2",
-                author = Author(id = 999L),
-            )
-            library.couponQuery.insert(orphan)
+    fun aSecondConditionOnOneField_isCheckedAsTheFirst() {
+        val criteria = BookCriteria()
+            .withTitle { it.startingWith("whole") }
+            .withTitle { it.containing("half \uD83D") }
+        assertFailsWith<InvalidRequestException> {
+            library.bookQuery.fetchToList(null) { t, q -> q.where(Library.bookConditions(t, criteria)) }
         }
-        // a code longer than the column
-        val tooLong = assertFailsWith<InvalidRequestException> { library.couponQuery.insert(Coupon(code = "x".repeat(21))) }
-        assertFalse(tooLong is ConstraintViolationException, "$tooLong")
-        // half of a pair
-        assertFailsWith<InvalidRequestException> { library.couponQuery.insert(Coupon(code = "half \uD83D")) }
-
-        assertEquals(1, plain.fetchCount(COUPON), "only the first went in")
+        val fine = BookCriteria()
+            .withTitle { it.startingWith("whole") }
+            .withTitle { it.containing("😀") }
+        val found = library.bookQuery.fetchToList(null) { t, q -> q.where(Library.bookConditions(t, fine)) }
+        assertEquals(emptyList(), found)
     }
 }
