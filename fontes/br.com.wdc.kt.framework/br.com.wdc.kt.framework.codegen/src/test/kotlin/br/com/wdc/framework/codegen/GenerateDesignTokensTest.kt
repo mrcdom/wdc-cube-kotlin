@@ -97,4 +97,77 @@ class GenerateDesignTokensTest {
         base.resolve("tokens.json").writeText("""{ "space": { "${'$'}type": "dimension", "md": { "${'$'}value": "1.5rem" } } }""")
         assertEquals("A dimension is whole pixels: 1.5rem", assertFailsWith<IllegalArgumentException> { GenerateDesignTokens.render(config(base)) }.message)
     }
+
+    @Test
+    fun aGroupInsideAGroup_addsItsNameToItsTokens(@TempDir base: Path) {
+        base.resolve("tokens.json").writeText(
+            """
+            {
+              "color": {
+                "D@type": "color",
+                "brand": {
+                  "D@description": "The brand's greens",
+                  "900": { "D@value": "#0B3D3A" },
+                  "softTint": { "D@value": "#DCEFEC" }
+                },
+                "ink": { "D@value": "#1D2A28" }
+              },
+              "space": { "D@type": "dimension", "4": { "D@value": "4px" } }
+            }
+            """.trimIndent().replace("D@", "$"),
+        )
+        base.resolve("tokens.dark.json").writeText(
+            """{ "color": { "D@type": "color", "brand": { "900": { "D@value": "#DDF3F0" } } } }""".replace("D@", "$"),
+        )
+        val files = GenerateDesignTokens.render(config(base).withMode("dark", ".dark"))
+        assertEquals(
+            """
+            /* Generated from tokens.json by GenerateDesignTokens: do not edit. */
+            :root {
+              --books-color-brand-900: #0B3D3A;
+              --books-color-brand-soft-tint: #DCEFEC;
+              --books-color-ink: #1D2A28;
+              --books-space-4: 4px;
+            }
+
+            .dark {
+              --books-color-brand-900: #DDF3F0;
+            }
+
+            """.trimIndent(),
+            files.content("tokens.css"),
+        )
+        val kotlin = files.content("BooksTokens.kt")
+        assertTrue(kotlin.contains("const val Brand900: Long = 0xFF0B3D3AL"), kotlin)
+        assertTrue(kotlin.contains("const val BrandSoftTint: Long = 0xFFDCEFECL"), kotlin)
+        assertTrue(kotlin.contains("const val Space4: Int = 4"), "no name starts with a digit: $kotlin")
+        val typeScript = files.content("tokens.ts")
+        assertTrue(typeScript.contains("    brand900: '#0B3D3A',\n    brandSoftTint: '#DCEFEC',\n    ink: "), typeScript)
+    }
+
+    @Test
+    fun aFontFamily_quotesOnlyTheNamesThatNeedIt(@TempDir base: Path) {
+        base.resolve("tokens.json").writeText(
+            """{ "font": { "family": { "D@type": "fontFamily", "D@value": ["Inter", "system-ui", "-apple-system", "Segoe UI", "sans-serif"] } } }"""
+                .replace("D@", "$"),
+        )
+        val files = GenerateDesignTokens.render(config(base))
+        val family = """Inter, system-ui, -apple-system, "Segoe UI", sans-serif"""
+        assertTrue(files.content("tokens.css").contains("--books-font-family: $family;"), files.content("tokens.css"))
+        assertTrue(files.content("tokens.ts").contains("family: '$family',"), files.content("tokens.ts"))
+    }
+
+    @Test
+    fun tokensThatWouldShareAName_orHaveNoGroup_orNoValue_areRefused(@TempDir base: Path) {
+        fun refusalOf(json: String): String? {
+            base.resolve("tokens.json").writeText(json.replace("D@", "$"))
+            return assertFailsWith<IllegalStateException> { GenerateDesignTokens.render(config(base)) }.message
+        }
+        assertEquals(
+            "Tokens with one name, brand900: [color.brand.900, color.brand900]",
+            refusalOf("""{ "color": { "D@type": "color", "brand": { "900": { "D@value": "#0B3D3A" } }, "brand900": { "D@value": "#0B3D3A" } } }"""),
+        )
+        assertEquals("A token outside a group: ink", refusalOf("""{ "ink": { "D@type": "color", "D@value": "#0B3D3A" } }"""))
+        assertEquals("A token without a value: color.ink", refusalOf("""{ "color": { "D@type": "color", "ink": {} } }"""))
+    }
 }

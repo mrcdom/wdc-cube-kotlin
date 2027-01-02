@@ -64,6 +64,6 @@ export const StoreTokens = {
     bold: 700,
   },
   fontFamily: {
-    base: "'Roboto', 'Helvetica', 'Arial', sans-serif",
+    base: 'Roboto, Helvetica, Arial, sans-serif',
   },
 } as const

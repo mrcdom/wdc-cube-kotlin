@@ -85,10 +85,16 @@ object GenerateDesignTokens {
         val modesBySelector: Map<String, String> get() = modes
     }
 
-    /** One token: its group, its name, its type and its value. */
+    /**
+     * One token: its group (the outermost), its name inside it, its type and its value. A token of a group inside that
+     * one has the path to it in its name: `brand.900`.
+     */
     class Token(val group: String, val name: String, val type: String, val value: JsonElement) {
-        /** `color-primary-light`. */
-        val kebab: String get() = "${kebab(group)}-${kebab(name)}"
+        /** `color-primary-light`, `color-brand-900`. */
+        val kebab: String get() = "${kebab(group)}-${kebab(name.replace('.', '-'))}"
+
+        /** Its name as a member of its group: `primaryLight`, `brand900`. */
+        val member: String get() = name.split('.').reduce { path, next -> path + pascal(next) }
     }
 
     /** Every file of the configured targets, by its path from the configuration's base. */
@@ -110,16 +116,37 @@ object GenerateDesignTokens {
 
     // :: Reading
 
+    /** The tokens by their outermost group; a group inside another one adds its name to its tokens'. */
     private fun read(file: Path): Map<String, List<Token>> {
         val root = JsonParser.parseString(file.readText()).asJsonObject
+        val rootType = root.get("\$type")?.asString
         return root.entrySet().filter { !it.key.startsWith("$") }.associate { (groupName, element) ->
-            val group = element.asJsonObject
-            val groupType = group.get("\$type")?.asString
-            groupName to group.entrySet().filter { !it.key.startsWith("$") }.map { (name, tokenElement) ->
-                val token = tokenElement as? JsonObject ?: error("$groupName.$name is no token")
-                val type = token.get("\$type")?.asString ?: groupType ?: error("A token without a type: $groupName.$name")
-                Token(groupName, name, type, token.get("\$value") ?: error("A token without a value: $groupName.$name")).also(::checkValue)
+            val group = element as? JsonObject ?: error("$groupName is no group of tokens")
+            check(!group.has("\$value")) { "A token outside a group: $groupName" }
+            val tokens = ArrayList<Token>()
+            flatten(groupName, "", group, rootType, tokens)
+            for ((member, same) in tokens.groupBy { it.member }) {
+                check(same.size == 1) { "Tokens with one name, $member: ${same.map { "$groupName.${it.name}" }}" }
             }
+            groupName to tokens
+        }
+    }
+
+    /** Adds to [out] the tokens of [node], the group at [path] inside [group], and of the groups inside it. */
+    private fun flatten(group: String, path: String, node: JsonObject, inheritedType: String?, out: MutableList<Token>) {
+        val groupType = node.get("\$type")?.asString ?: inheritedType
+        for ((key, element) in node.entrySet()) {
+            if (key.startsWith("$")) continue
+            val name = path + key
+            val child = element as? JsonObject ?: error("$group.$name is no token")
+            val value = child.get("\$value")
+            if (value == null) {
+                check(child.entrySet().any { !it.key.startsWith("$") }) { "A token without a value: $group.$name" }
+                flatten(group, "$name.", child, groupType, out)
+                continue
+            }
+            val type = child.get("\$type")?.asString ?: groupType ?: error("A token without a type: $group.$name")
+            out += Token(group, name, type, value).also(::checkValue)
         }
     }
 
@@ -177,8 +204,11 @@ object GenerateDesignTokens {
 
     private fun family(value: JsonElement): List<String> = value.asJsonArray.map { it.asString }
 
+    /** The names as CSS lists them: a keyword (`system-ui`, `sans-serif`) is none once quoted, so only what needs it is. */
     private fun cssFamily(names: List<String>): String =
-        names.joinToString(", ") { if (it.contains('-') && it.endsWith("serif")) it else "'$it'" }
+        names.joinToString(", ") { if (CSS_IDENTIFIER.matches(it)) it else "\"$it\"" }
+
+    private val CSS_IDENTIFIER = Regex("-?[A-Za-z_][A-Za-z0-9_-]*")
 
     private fun pascal(name: String): String = name.replaceFirstChar { it.uppercase() }
 
@@ -206,11 +236,13 @@ object GenerateDesignTokens {
             if (index > 0) appendLine()
             appendLine("    object ${pascal(entry.key)} {")
             for (token in entry.value) {
+                // a name of Kotlin does not start with a digit: `space.4` is `Space.Space4`
+                val name = pascal(token.member).let { if (it.first().isDigit()) pascal(entry.key) + it else it }
                 val declaration = when (token.type) {
-                    "color" -> "const val ${pascal(token.name)}: Long = ${argb(token.value.asString)}"
-                    "dimension" -> "const val ${pascal(token.name)}: Int = ${px(token.value)}"
-                    "fontWeight" -> "const val ${pascal(token.name)}: Int = ${token.value.asInt}"
-                    else -> "val ${pascal(token.name)}: List<String> = listOf(${family(token.value).joinToString(", ") { "\"$it\"" }})"
+                    "color" -> "const val $name: Long = ${argb(token.value.asString)}"
+                    "dimension" -> "const val $name: Int = ${px(token.value)}"
+                    "fontWeight" -> "const val $name: Int = ${token.value.asInt}"
+                    else -> "val $name: List<String> = listOf(${family(token.value).joinToString(", ") { "\"$it\"" }})"
                 }
                 appendLine("        $declaration")
             }
@@ -233,9 +265,9 @@ object GenerateDesignTokens {
                     "color" -> "'${cssColor(token.value.asString)}'"
                     "dimension" -> "${px(token.value)}"
                     "fontWeight" -> "${token.value.asInt}"
-                    else -> "\"${cssFamily(family(token.value))}\""
+                    else -> "'${cssFamily(family(token.value))}'"
                 }
-                appendLine("    ${token.name}: $value,")
+                appendLine("    ${token.member}: $value,")
             }
             appendLine("  },")
         }
