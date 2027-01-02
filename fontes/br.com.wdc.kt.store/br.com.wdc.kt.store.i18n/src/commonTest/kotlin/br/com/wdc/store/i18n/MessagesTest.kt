@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 
 class MessagesTest {
@@ -80,7 +80,7 @@ class MessagesTest {
         assertEquals("18/12/2026", en.dateText("18/12/2026"))
         // a date-time shows in the device's time zone
         val at = Instant.parse("2026-12-18T13:40:05Z")
-        val local = at.toLocalDateTime(TimeZone.currentSystemDefault())
+        val local = at.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         val hour12 = if (local.hour % 12 == 0) 12 else local.hour % 12
         val amPm = if (local.hour < 12) "AM" else "PM"
         val expected = "${local.month.ordinal + 1}".padStart(2, '0') + "/" + "${local.day}".padStart(2, '0') + "/${local.year} $hour12:" +

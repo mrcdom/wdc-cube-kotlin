@@ -1,14 +1,14 @@
 package br.com.wdc.framework.commons.convert
 
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.UtcOffset
-import kotlinx.datetime.offsetAt
 import kotlin.time.Clock
 
 object DateUtil {
 
     val sysTimeZone: TimeZone by lazy {
-        TimeZone.currentSystemDefault()
+        TimeZoneContext.System.currentTimeZone()
     }
 
     val sysUtcOffset: UtcOffset by lazy {

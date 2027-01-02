@@ -5,7 +5,7 @@ import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 
 /**
@@ -223,7 +223,7 @@ class Messages(val language: Language) {
         val seconds = match.groupValues[2].ifEmpty { ":00" }
         val instant = runCatching { Instant.parse(match.groupValues[1] + seconds + match.groupValues[3]) }.getOrNull()
             ?: return value
-        val local = instant.toLocalDateTime(TimeZone.currentSystemDefault())
+        val local = instant.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         return pattern(raw(MessageKeys.FormatDateTime), local.year, local.month.ordinal + 1, local.day, local.hour, local.minute, local.second)
     }
 

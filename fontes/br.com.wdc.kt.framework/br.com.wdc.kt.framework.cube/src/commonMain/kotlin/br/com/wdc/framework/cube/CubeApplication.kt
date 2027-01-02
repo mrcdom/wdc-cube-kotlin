@@ -33,6 +33,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 
@@ -767,7 +768,7 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
     val clock: Clock get() = fixedClock ?: Clock.System
 
     /** The time zone of "today" for the presentation: the client's, or the system's when it told none or no zone. */
-    val timeZone: TimeZone get() = clientLocale.zoneOr(TimeZone.currentSystemDefault())
+    val timeZone: TimeZone get() = clientLocale.zoneOr(TimeZoneContext.System.currentTimeZone())
 
     /** The day it is for the client: [clock]'s now, in [timeZone]. */
     fun today(): LocalDate = clock.todayIn(timeZone)

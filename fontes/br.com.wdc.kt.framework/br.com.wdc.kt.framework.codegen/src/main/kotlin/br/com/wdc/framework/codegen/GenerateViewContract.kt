@@ -716,8 +716,12 @@ object GenerateViewContract {
                 body.append("  static readonly CLASS_ID = '${scope.classId}'\n")
                 body.append("  /** The state of the scope it sends for: a type the bridge reads, with no value. */\n")
                 body.append("  declare readonly state: ${name}State\n\n")
-                body.append("  /** @param view the view whose scope the events go to; its vsid is read at each send */\n")
-                body.append("  constructor(private readonly view: { readonly vsid: string }) {}\n")
+                // a scope with no event keeps no view: an unused private field is a lint error
+                val view = if (scope.events.isEmpty()) "_view" else "view"
+                val keeps = if (scope.events.isEmpty()) "" else "private readonly "
+                body.append("  /** @param $view the view whose scope the events go to; ")
+                body.append(if (scope.events.isEmpty()) "this one has none" else "its vsid is read at each send")
+                body.append(" */\n  constructor($keeps$view: { readonly vsid: string }) {}\n")
                 for (event in scope.events) {
                     body.append('\n')
                     doc(body, "  ", docs.of(scope.type, event.property))

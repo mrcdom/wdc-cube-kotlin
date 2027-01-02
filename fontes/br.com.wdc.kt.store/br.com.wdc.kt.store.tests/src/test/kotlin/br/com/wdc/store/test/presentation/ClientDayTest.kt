@@ -6,6 +6,7 @@ import br.com.wdc.store.presentation.presenter.restricted.home.structs.PurchaseI
 import br.com.wdc.store.presentation.presenter.restricted.receipt.structs.ReceiptForm
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import kotlin.time.Instant
@@ -16,7 +17,7 @@ class ClientDayTest {
     /** 10 p.m. on 12/29/2026 in New York is already 3 a.m. on 12/30 in UTC. */
     private val lateInNewYork = Instant.parse("2026-12-30T03:00:00Z").toEpochMilliseconds()
 
-    private val newYork = TimeZone.of("America/New_York")
+    private val newYork = TimeZoneContext.System.get("America/New_York")
 
     @Test
     fun aPurchaseLateAtNight_isOnTheDayItWasWhereTheClientIs() {

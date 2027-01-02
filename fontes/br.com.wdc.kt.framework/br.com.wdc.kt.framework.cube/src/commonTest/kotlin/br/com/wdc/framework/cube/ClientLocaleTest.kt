@@ -3,7 +3,7 @@ package br.com.wdc.framework.cube
 import br.com.wdc.framework.commons.locale.ClientLocale
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
@@ -30,7 +30,7 @@ class ClientLocaleTest {
         val app = App()
 
         assertEquals(ClientLocale.UNKNOWN, app.clientLocale)
-        assertEquals(TimeZone.currentSystemDefault(), app.timeZone)
+        assertEquals(TimeZoneContext.System.currentTimeZone(), app.timeZone)
     }
 
     @Test
@@ -50,7 +50,7 @@ class ClientLocaleTest {
             ),
             app.changes,
         )
-        assertEquals(TimeZone.of("-03:00"), app.timeZone)
+        assertEquals(TimeZoneContext.System.get("-03:00"), app.timeZone)
     }
 
     @Test
@@ -59,7 +59,7 @@ class ClientLocaleTest {
 
         app.setClientLocale(ClientLocale(null, "Mars/Olympus"))
 
-        assertEquals(TimeZone.currentSystemDefault(), app.timeZone)
+        assertEquals(TimeZoneContext.System.currentTimeZone(), app.timeZone)
     }
 
     @Test
@@ -77,7 +77,7 @@ class ClientLocaleTest {
 
         app.setClock(null)
         assertSame(Clock.System, app.clock)
-        assertEquals(TimeZone.of("+09:00"), app.timeZone)
+        assertEquals(TimeZoneContext.System.get("+09:00"), app.timeZone)
     }
 
     @Test

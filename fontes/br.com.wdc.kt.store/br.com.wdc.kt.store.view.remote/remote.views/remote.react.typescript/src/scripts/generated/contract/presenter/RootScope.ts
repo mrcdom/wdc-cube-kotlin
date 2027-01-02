@@ -18,6 +18,6 @@ export class RootEmitter {
   /** The state of the scope it sends for: a type the bridge reads, with no value. */
   declare readonly state: RootState
 
-  /** @param view the view whose scope the events go to; its vsid is read at each send */
-  constructor(private readonly view: { readonly vsid: string }) {}
+  /** @param _view the view whose scope the events go to; this one has none */
+  constructor(_view: { readonly vsid: string }) {}
 }

@@ -7,7 +7,8 @@ import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 
@@ -193,7 +194,7 @@ object CoerceUtils {
         null -> defaultValue
         is LocalDate -> v
         is LocalDateTime -> v.date
-        is Instant -> v.toLocalDateTime(TimeZone.currentSystemDefault()).date
+        is Instant -> v.toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date
         is String -> if (v.isEmpty()) defaultValue else LocalDate.parse(v)
         else -> platformCoerceToLocalDate(v) ?: throw IllegalArgumentException(errorMessage(v))
     }
@@ -204,7 +205,7 @@ object CoerceUtils {
         null -> defaultValue
         is LocalDateTime -> v
         is LocalDate -> LocalDateTime(v, LocalTime(0, 0))
-        is Instant -> v.toLocalDateTime(TimeZone.currentSystemDefault())
+        is Instant -> v.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         is String -> if (v.isEmpty()) defaultValue else LocalDateTime.parse(v)
         else -> platformCoerceToLocalDateTime(v) ?: throw IllegalArgumentException(errorMessage(v))
     }
@@ -214,8 +215,8 @@ object CoerceUtils {
     fun asInstant(v: Any?, defaultValue: Instant? = null): Instant? = when (v) {
         null -> defaultValue
         is Instant -> v
-        is LocalDateTime -> v.toInstant(TimeZone.currentSystemDefault())
-        is LocalDate -> LocalDateTime(v, LocalTime(0, 0)).toInstant(TimeZone.currentSystemDefault())
+        is LocalDateTime -> v.toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE)
+        is LocalDate -> LocalDateTime(v, LocalTime(0, 0)).toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE)
         is String -> if (v.isEmpty()) defaultValue else Instant.parse(v)
         else -> platformCoerceToInstant(v) ?: throw IllegalArgumentException(errorMessage(v))
     }

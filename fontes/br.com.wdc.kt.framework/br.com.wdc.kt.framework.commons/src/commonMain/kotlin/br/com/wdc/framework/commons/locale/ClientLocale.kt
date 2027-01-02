@@ -2,6 +2,7 @@ package br.com.wdc.framework.commons.locale
 
 import kotlinx.datetime.IllegalTimeZoneException
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 /**
  * The language and the time zone of a client, as it tells them: a BCP 47 tag (`pt-BR`), or several in order of
@@ -31,7 +32,7 @@ class ClientLocale(language: String?, timeZone: String?) {
     fun zoneOr(fallback: TimeZone): TimeZone {
         val id = timeZone ?: return fallback
         return try {
-            TimeZone.of(id)
+            TimeZoneContext.System.get(id)
         } catch (notAZone: IllegalTimeZoneException) {
             fallback
         }

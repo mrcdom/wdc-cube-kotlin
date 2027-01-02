@@ -35,7 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 /**
  * The application of the WDC Store: it holds the whole structure up — the presenters alive, the navigation, the places
@@ -75,7 +75,7 @@ abstract class StoreApplication : SessionApplication(PLACES, StorageKeys.AUTH_TO
      * ([clientLocale], sent with each call).
      */
     suspend fun useDeviceLocale(language: String?) {
-        setClientLocale(ClientLocale(language, TimeZone.currentSystemDefault().id))
+        setClientLocale(ClientLocale(language, TimeZoneContext.System.currentTimeZone().id))
     }
 
     /** Who is signed in, as the screens greet them: made from the session's user ([sessionStarted]). */
