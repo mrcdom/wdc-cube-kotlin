@@ -1,5 +1,6 @@
-// The symbol processor (KSP) that writes the codec of each @JsonRecord of framework-api. It runs in the build of the
-// module that declares the structures, and depends on nothing of the framework: it writes names, not types.
+// The symbol processors (KSP) that write the codec of each @JsonRecord of framework-api and the JSON of each
+// @ScopeStruct of framework-cube. They run in the build of the module that declares the structures, and depend on
+// nothing of the framework: they write names, not types.
 dependencies {
     implementation(libs.ksp.api)
 
@@ -8,6 +9,7 @@ dependencies {
     // compiles a structure with the processor, in the test, and runs its codec
     testImplementation(libs.kctfork.ksp)
     testImplementation(project(":framework-api"))
+    testImplementation(project(":framework-cube"))
 }
 
 // The compile testing library brings an older KSP than the build's: the tests run the one the build does

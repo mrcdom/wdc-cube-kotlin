@@ -1,6 +1,7 @@
 package consumer
 
 import br.com.wdc.framework.codegen.GenerateViewContract
+import br.com.wdc.framework.codegen.ScopeChecks
 import br.com.wdc.framework.commons.serialization.JsonInputFactory
 import br.com.wdc.framework.commons.serialization.JsonOutputFactory
 import br.com.wdc.framework.commons.serialization.installCommon
@@ -24,12 +25,12 @@ class PublishedFrameworkTest {
 
     @Test
     fun theViewContract_isGeneratedFromAScopeOfTheApplication() {
-        val files = GenerateViewContract.render(
-            GenerateViewContract.Config(Path.of(""))
-                .withApplication(PetScope::class)
-                .withMessageType(String::class)
-                .withTypeScript(Path.of("ts")),
-        )
+        val config = GenerateViewContract.Config(Path.of(""))
+            .withApplication(PetScope::class)
+            .withMessageType(String::class)
+            .withTypeScript(Path.of("ts"))
+        ScopeChecks.assertStructsWriteTheContract(GenerateViewContract.model(config))
+        val files = GenerateViewContract.render(config)
         assertTrue(files.content("ts/PetScope.ts").contains("static readonly CLASS_ID = '5e1f0a7c93b2'"))
     }
 }

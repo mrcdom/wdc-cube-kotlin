@@ -119,7 +119,7 @@ class ScopeJsonTest {
         val receipt = ReceiptForm(date = day, total = 7.5, items = listOf(item))
         assertEquals(
             """{"#":"r:4","notifySuccess":true,"receipt":{"date":"2026-12-29",""" +
-                """"total":7.5,"items":[{"id":0,"description":"Ball","value":7.5,"quantity":1}]}}""",
+                """"items":[{"id":0,"description":"Ball","value":7.5,"quantity":1}],"total":7.5}}""",
             ReceiptScope().apply { notifySuccess = true; this.receipt = receipt }.toJson("r:4"),
         )
     }

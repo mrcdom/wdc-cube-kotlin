@@ -13,10 +13,8 @@ import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSClassDeclaration
-import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSNode
 import com.google.devtools.ksp.symbol.KSType
-import com.google.devtools.ksp.symbol.KSTypeAlias
 import com.google.devtools.ksp.symbol.KSValueParameter
 
 /** Makes the [JsonRecordProcessor] of a build. */
@@ -59,7 +57,7 @@ internal class JsonRecordProcessor(private val codeGenerator: CodeGenerator, pri
             throw Refused(record, "A @JsonRecord has no type parameters: its codec writes one type")
         }
         val pkg = record.packageName.asString()
-        val codecName = codecNameOf(record)
+        val codecName = nameOf(record, "Codec")
         val recordType = ref(record, pkg)
         val constructor = record.primaryConstructor
             ?: throw Refused(record, "A @JsonRecord has a primary constructor: its codec reads its parameters")
@@ -211,24 +209,6 @@ internal class JsonRecordProcessor(private val codeGenerator: CodeGenerator, pri
             }
         }
 
-    private fun declarationOf(type: KSType): KSDeclaration {
-        var declaration = type.declaration
-        while (declaration is KSTypeAlias) declaration = declaration.type.resolve().declaration
-        return declaration
-    }
-
-    /** The class's name as this package's code writes it: relative to [pkg] when it is there, qualified when not. */
-    private fun ref(declaration: KSDeclaration, pkg: String): String {
-        val names = generateSequence(declaration) { it.parentDeclaration }.map { identifier(it.simpleName.asString()) }
-            .toList().reversed().joinToString(".")
-        val itsPackage = declaration.packageName.asString()
-        return if (itsPackage == pkg || itsPackage.isEmpty()) names else itsPackage + "." + names
-    }
-
-    private fun isAnnotation(annotation: KSAnnotation, qualifiedName: String): Boolean =
-        annotation.shortName.asString() == qualifiedName.substringAfterLast('.') &&
-            annotation.annotationType.resolve().declaration.qualifiedName?.asString() == qualifiedName
-
     private fun argument(annotation: KSAnnotation, name: String): Any? =
         annotation.arguments.firstOrNull { it.name?.asString() == name }?.value
 
@@ -319,41 +299,10 @@ internal class JsonRecordProcessor(private val codeGenerator: CodeGenerator, pri
         class ListOf(val item: String) : Kind
     }
 
-    /** What the processor refuses, on the node that causes it. */
-    private class Refused(val node: KSNode, message: String) : RuntimeException(message)
-
     private companion object {
         const val API = "br.com.wdc.framework.api"
         const val JSON_RECORD = "$API.JsonRecord"
         const val JSON_FIELD = "$API.JsonField"
         const val JSON_CODEC = "$API.JsonCodec"
-
-        /** `ProductStructs.ProductItem` → `ProductStructsProductItemCodec`. */
-        fun codecNameOf(record: KSClassDeclaration): String =
-            generateSequence<KSDeclaration>(record) { it.parentDeclaration }.map { it.simpleName.asString() }
-                .toList().reversed().joinToString("") + "Codec"
-
-        private val KEYWORDS = setOf(
-            "as", "break", "class", "continue", "do", "else", "false", "for", "fun", "if", "in", "interface", "is",
-            "null", "object", "package", "return", "super", "this", "throw", "true", "try", "typealias", "typeof",
-            "val", "var", "when", "while",
-        )
-
-        /** A name as code writes it: a keyword between backticks. */
-        fun identifier(name: String) = if (name in KEYWORDS) "`$name`" else name
-
-        fun literal(text: String): String {
-            val out = StringBuilder("\"")
-            for (c in text) {
-                when (c) {
-                    '"' -> out.append("\\\"")
-                    '\\' -> out.append("\\\\")
-                    '\n' -> out.append("\\n")
-                    '$' -> out.append("\\$")
-                    else -> out.append(c)
-                }
-            }
-            return out.append('"').toString()
-        }
     }
 }

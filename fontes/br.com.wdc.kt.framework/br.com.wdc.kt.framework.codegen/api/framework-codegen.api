@@ -441,6 +441,8 @@ public final class br/com/wdc/framework/codegen/PluralRules$Rule {
 public final class br/com/wdc/framework/codegen/ScopeChecks {
 	public static final field INSTANCE Lbr/com/wdc/framework/codegen/ScopeChecks;
 	public final fun assertStructsEqualByValue (Lbr/com/wdc/framework/codegen/GenerateViewContract$Model;)V
+	public final fun assertStructsWriteTheContract (Lbr/com/wdc/framework/codegen/GenerateViewContract$Model;[Lbr/com/wdc/framework/cube/ScopeValue;)V
+	public final fun structsThatWriteOtherwise (Lbr/com/wdc/framework/codegen/GenerateViewContract$Model;[Lbr/com/wdc/framework/cube/ScopeValue;)Ljava/util/List;
 	public final fun structsWithoutValueEquality (Lbr/com/wdc/framework/codegen/GenerateViewContract$Model;)Ljava/util/List;
 }
 

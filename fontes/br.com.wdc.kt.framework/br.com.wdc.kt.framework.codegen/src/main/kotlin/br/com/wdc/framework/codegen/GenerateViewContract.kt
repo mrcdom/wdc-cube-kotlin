@@ -56,8 +56,8 @@ import kotlinx.datetime.LocalTime
  * The scopes are those compiled with the [application][Config.withApplication]'s class, in its package and below, and
  * the framework's dialogs. The structures their fields carry ([ScopeValue] classes) get a type of their own, with
  * their KDoc. Their shape is the properties of the class: those of the primary constructor for a data class, the
- * public ones otherwise; each structure's `writeJson` must write exactly those, which a test checks against
- * [model]. A type parameter of the framework (the `M` of `ScopeError<M>`) is the [message type][Config.withMessageType].
+ * public ones otherwise; each structure's `writeJson` must write exactly those, which a test checks
+ * ([ScopeChecks.assertStructsWriteTheContract]). A type parameter of the framework (the `M` of `ScopeError<M>`) is the [message type][Config.withMessageType].
  *
  * The enums the fields or the events carry get a type of their own too, with their constants in order and each one's
  * KDoc: in TypeScript a `const` object and a type of one name (`AlertSeverity.ERROR`, or the literal `'ERROR'`), in

@@ -70,7 +70,7 @@ Three ideas underpin the design:
 | Module | Platform | Contents |
 |---|---|---|
 | `:framework-api` | KMP | The actions' contract: `ActionContract`, `ApiError`/`ApiException`, `ApiTiming`, `JsonCodec`, `ActionRunner`, `HttpActionRunner`, `SessionTransport` and `ApiTransport` (the platform's HTTP client), `@ApiDoc`; the sign-in's SCRAM (`Scram`, `ScramVerifier`, `CryptoProvider`) |
-| `:framework-api-processor` | JVM (KSP, in the build) | The symbol processor that writes the `JsonCodec` of each `@JsonRecord` structure from its constructor |
+| `:framework-api-processor` | JVM (KSP, in the build) | The symbol processors that write, from its constructor, the `JsonCodec` of each `@JsonRecord` structure and the JSON of each `@ScopeStruct` |
 | `:framework-api-server` | JVM | `ApiRegistry` (with its `ApiAuthenticator`), `ApiContext`, `ApiInvoker`, `LocalActionRunner`; over HTTP `ApiDispatcher` (no web server of its own: the route, the caller, writes carried out once, the tasks of the actions that report, `ApiTasks`) and `OpenApiWriter` |
 | `:framework-domain` | KMP | `Repository`, `Page`, `RowCap`, criteria, projection, transaction contract, exceptions |
 | `:framework-persistence` | JVM | `TransactionServiceImpl` (JDBC), `TransactionScope` |

@@ -6,6 +6,10 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.mrcdom.wdc.kt:framework-cube>
+open annotation class br.com.wdc.framework.cube/ScopeStruct : kotlin/Annotation { // br.com.wdc.framework.cube/ScopeStruct|null[0]
+    constructor <init>() // br.com.wdc.framework.cube/ScopeStruct.<init>|<init>(){}[0]
+}
+
 final enum class br.com.wdc.framework.cube/AlertSeverity : kotlin/Enum<br.com.wdc.framework.cube/AlertSeverity> { // br.com.wdc.framework.cube/AlertSeverity|null[0]
     enum entry ERROR // br.com.wdc.framework.cube/AlertSeverity.ERROR|null[0]
     enum entry INFO // br.com.wdc.framework.cube/AlertSeverity.INFO|null[0]

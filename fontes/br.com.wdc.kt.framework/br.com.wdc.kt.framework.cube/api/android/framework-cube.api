@@ -531,6 +531,9 @@ public abstract interface class br/com/wdc/framework/cube/ScopeSlot {
 	public abstract fun setScope (Lbr/com/wdc/framework/cube/Scope;)V
 }
 
+public abstract interface annotation class br/com/wdc/framework/cube/ScopeStruct : java/lang/annotation/Annotation {
+}
+
 public abstract interface class br/com/wdc/framework/cube/ScopeValue {
 	public static final field Companion Lbr/com/wdc/framework/cube/ScopeValue$Companion;
 	public abstract fun writeJson (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;)V

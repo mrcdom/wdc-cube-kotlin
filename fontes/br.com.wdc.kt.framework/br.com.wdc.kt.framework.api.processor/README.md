@@ -1,6 +1,8 @@
 # framework-api-processor
 
-The symbol processor (KSP) that writes the `JsonCodec` of each structure marked `@JsonRecord` ([framework-api](../br.com.wdc.kt.framework.api/README.md)) while the structure's module compiles. The codec is an `internal object` of the structure's package, named after its enclosing types and its own name followed by `Codec` (`ProductStructs.ProductItem` → `ProductStructsProductItemCodec`), and the structure's companion hands it out:
+The symbol processors (KSP) of the framework: one writes the codecs of the actions' structures, the other the JSON of [the scopes' structures](#the-structures-of-the-scopes).
+
+The first writes the `JsonCodec` of each structure marked `@JsonRecord` ([framework-api](../br.com.wdc.kt.framework.api/README.md)) while the structure's module compiles. The codec is an `internal object` of the structure's package, named after its enclosing types and its own name followed by `Codec` (`ProductStructs.ProductItem` → `ProductStructsProductItemCodec`), and the structure's companion hands it out:
 
 ```kotlin
 @JsonRecord(what = "a product")
@@ -15,7 +17,7 @@ data class ProductItem(
 
 The code is plain Kotlin, with no reflection: one `out.name(…)` per parameter of the primary constructor, in their order, and a `read` that takes them back through `CodecFields`, by name, with the refusals of `framework-api`. It compiles for every target, and it is generated, not committed.
 
-**Platforms:** JVM (it runs in the build). Published on Maven Central as `io.github.mrcdom.wdc.kt:framework-api-processor` (from 0.6.0). It depends on the KSP API only: it writes the names of `framework-api`'s types, not the types.
+**Platforms:** JVM (it runs in the build). Published on Maven Central as `io.github.mrcdom.wdc.kt:framework-api-processor` (from 0.6.0). It depends on the KSP API only: it writes the names of the types of `framework-api` and `framework-cube`, not the types.
 
 ## The rules
 
@@ -31,6 +33,21 @@ The code is plain Kotlin, with no reflection: one `out.name(…)` per parameter 
 `@JsonField(name = "…")` puts a parameter under another name, and the OpenAPI document of `framework-api-server` names its property so. `@JsonField(required = true)` on a `String` refuses a text missing, `null` or blank, when the codec writes and when it reads (`Codecs.required`); on a `List`, a list missing or `null` is refused rather than read as an empty one; on a number, a boolean or bytes, which are refused when missing anyway, it changes nothing in the codec. The OpenAPI document lists every field marked so in its schema's `required`. A name the structure has no parameter for is skipped. `@JsonRecord(what = "…")` names the structure in the refusals; by default it is its name in words (`PurchaseLine` → "the purchase line").
 
 It refuses, with a compile error on the declaration that causes it: a `@JsonRecord` that is not a class, or is private, protected or generic, or sits inside a private or protected type; one without a primary constructor, or without its codec companion (the message says what to declare); a constructor parameter that is not a `val` (a `var` included); a parameter whose type does not resolve; a parameter of a type it has no codec for (a `Map`, a date…), whose structure then keeps a codec written by hand; a list of a nullable type; `required` on a nullable type or on a structure; `omitNull` on a type that is not nullable; and two parameters under one JSON name.
+
+## The structures of the scopes
+
+A structure a scope carries, marked `@ScopeStruct` ([framework-cube](../br.com.wdc.kt.framework.cube/README.md)), has its JSON written from its primary constructor too. The generated `internal object` is named after the enclosing types and the class's own name followed by `Json`, and the class calls it:
+
+```kotlin
+@ScopeStruct
+data class PetCard(val id: Long, val name: String, val picture: Download? = null) : ScopeValue {
+    override fun writeJson(json: ExtensibleObjectOutput) = PetCardJson.write(json, this)
+}
+```
+
+Each parameter goes under its name, in their order, written as a scope's field writes it (`ScopeValue.write`), and a `null` is left out. There is nothing to read: a structure of a scope only goes to the client. A property of the body does not go.
+
+It refuses, with a compile error: what is not a `data class`, or is private, protected or generic; a class that is no `ScopeValue` or has no `writeJson` of its own (the message says what to declare); a parameter that is a `var`, or private; and one of a type that does not go to a remote view: a text, a number, a `Boolean`, an enum, a day, a moment, a time, a `SortTerm`, a `Download`, a `ScopeValue`, or a list or a map of them does. What a map holds is not looked into.
 
 ## Wiring
 
@@ -53,13 +70,18 @@ A JVM module takes it as `ksp(project(":framework-api-processor"))`, or `kspTest
 
 `JsonRecordProcessorTest` compiles structures with the processor in the test ([kotlin-compile-testing](https://github.com/ZacSweers/kotlin-compile-testing), KSP2), then writes and reads them through the generated codec, and checks each refusal. The structures of `framework-api` and of the WDC Store are generated by it too, and their round-trip and wire tests check the result.
 
+`ScopeStructProcessorTest` does the same for the scopes' structures: what the generated object writes, and each refusal.
+
 ## Files
 
 ```
 src/main/kotlin/br/com/wdc/framework/api/processor/
-└── JsonRecordProcessor.kt   # JsonRecordProcessorProvider, JsonRecordProcessor
+├── JsonRecordProcessor.kt    # JsonRecordProcessorProvider, JsonRecordProcessor
+├── ScopeStructProcessor.kt   # ScopeStructProcessorProvider, ScopeStructProcessor
+└── Symbols.kt                # What both read of the symbols, and how they write a name
 src/main/resources/META-INF/services/
 └── com.google.devtools.ksp.processing.SymbolProcessorProvider
 src/test/kotlin/br/com/wdc/framework/api/processor/
-└── JsonRecordProcessorTest.kt
+├── JsonRecordProcessorTest.kt
+└── ScopeStructProcessorTest.kt
 ```

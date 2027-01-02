@@ -1,1 +1,2 @@
 br.com.wdc.framework.api.processor.JsonRecordProcessorProvider
+br.com.wdc.framework.api.processor.ScopeStructProcessorProvider

@@ -1,10 +1,12 @@
 package br.com.wdc.store.presentation.presenter.restricted.products.structs
 
 import br.com.wdc.store.api.product.ProductStructs.ProductItem
+import br.com.wdc.framework.cube.ScopeStruct
 import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 
 /** A product as a scope shows it. Equal by value: the same product loaded again is no change to the field that holds it. */
+@ScopeStruct
 data class ProductInfo(
     val id: Long = 0,
     val image: String? = null,
@@ -13,16 +15,7 @@ data class ProductInfo(
     val price: Double = 0.0,
 ) : ScopeValue {
 
-    override fun writeJson(json: ExtensibleObjectOutput) {
-        json.beginObject()
-        json.name("id").value(id)
-        // a null is left out: a structure arrives whole, so absent and null read the same
-        image?.let { json.name("image").value(it) }
-        name?.let { json.name("name").value(it) }
-        description?.let { json.name("description").value(it) }
-        json.name("price").value(price)
-        json.endObject()
-    }
+    override fun writeJson(json: ExtensibleObjectOutput) = ProductInfoJson.write(json, this)
 
     companion object {
         /**

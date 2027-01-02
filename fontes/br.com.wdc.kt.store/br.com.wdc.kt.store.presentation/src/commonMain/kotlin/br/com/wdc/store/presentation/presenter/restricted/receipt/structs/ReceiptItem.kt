@@ -1,10 +1,12 @@
 package br.com.wdc.store.presentation.presenter.restricted.receipt.structs
 
 import br.com.wdc.store.api.purchase.ReceiptQuery.ReceiptLine
+import br.com.wdc.framework.cube.ScopeStruct
 import br.com.wdc.framework.cube.ScopeValue
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 
 /** A line of a receipt. Equal by value, as the receipt that holds it. */
+@ScopeStruct
 data class ReceiptItem(
     val id: Long = 0,
     val description: String? = null,
@@ -12,14 +14,7 @@ data class ReceiptItem(
     val quantity: Int = 0,
 ) : ScopeValue {
 
-    override fun writeJson(json: ExtensibleObjectOutput) {
-        json.beginObject()
-        json.name("id").value(id)
-        description?.let { json.name("description").value(it) } // a null is left out
-        json.name("value").value(value)
-        json.name("quantity").value(quantity.toLong())
-        json.endObject()
-    }
+    override fun writeJson(json: ExtensibleObjectOutput) = ReceiptItemJson.write(json, this)
 
     companion object {
         fun of(line: ReceiptLine): ReceiptItem = ReceiptItem(
