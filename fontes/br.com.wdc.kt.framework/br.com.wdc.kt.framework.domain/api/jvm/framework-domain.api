@@ -233,6 +233,12 @@ public abstract interface class br/com/wdc/framework/domain/projection/HasSlice 
 	public abstract fun getOffset ()Ljava/lang/Integer;
 }
 
+public final class br/com/wdc/framework/domain/projection/JavaTimeProjectionValuesKt {
+	public static final fun getJavaLocalDate (Lbr/com/wdc/framework/domain/projection/ProjectionValues;)Ljava/time/LocalDate;
+	public static final fun getJavaLocalDateTime (Lbr/com/wdc/framework/domain/projection/ProjectionValues;)Ljava/time/LocalDateTime;
+	public static final fun getJavaLocalTime (Lbr/com/wdc/framework/domain/projection/ProjectionValues;)Ljava/time/LocalTime;
+}
+
 public final class br/com/wdc/framework/domain/projection/ProjectionList : br/com/wdc/framework/domain/projection/HasCriteria, br/com/wdc/framework/domain/projection/HasSlice, java/util/List, kotlin/jvm/internal/markers/KMappedMarker {
 	public fun <init> (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Integer;Ljava/lang/Integer;)V
 	public synthetic fun <init> (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Integer;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V

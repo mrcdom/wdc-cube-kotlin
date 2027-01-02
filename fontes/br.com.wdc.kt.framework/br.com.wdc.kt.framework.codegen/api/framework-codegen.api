@@ -29,6 +29,7 @@ public final class br/com/wdc/framework/codegen/GenerateDesignTokens$Token {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/google/gson/JsonElement;)V
 	public final fun getGroup ()Ljava/lang/String;
 	public final fun getKebab ()Ljava/lang/String;
+	public final fun getMember ()Ljava/lang/String;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getType ()Ljava/lang/String;
 	public final fun getValue ()Lcom/google/gson/JsonElement;
@@ -138,6 +139,7 @@ public final class br/com/wdc/framework/codegen/GenerateViewContract$Config {
 	public fun <init> (Ljava/nio/file/Path;)V
 	public final fun getApplication ()Lkotlin/reflect/KClass;
 	public final fun getBase ()Ljava/nio/file/Path;
+	public final fun getBridgeImport ()Ljava/lang/String;
 	public final fun getCommand ()Ljava/lang/String;
 	public final fun getKotlin ()Ljava/nio/file/Path;
 	public final fun getKotlinPackage ()Ljava/lang/String;
@@ -145,6 +147,7 @@ public final class br/com/wdc/framework/codegen/GenerateViewContract$Config {
 	public final fun getSources ()Ljava/util/ArrayList;
 	public final fun getTypeScript ()Ljava/nio/file/Path;
 	public final fun withApplication (Lkotlin/reflect/KClass;)Lbr/com/wdc/framework/codegen/GenerateViewContract$Config;
+	public final fun withBridgeImport (Ljava/lang/String;)Lbr/com/wdc/framework/codegen/GenerateViewContract$Config;
 	public final fun withCommand (Ljava/lang/String;)Lbr/com/wdc/framework/codegen/GenerateViewContract$Config;
 	public final fun withKotlin (Ljava/nio/file/Path;Ljava/lang/String;)Lbr/com/wdc/framework/codegen/GenerateViewContract$Config;
 	public final fun withMessageType (Lkotlin/reflect/KClass;)Lbr/com/wdc/framework/codegen/GenerateViewContract$Config;

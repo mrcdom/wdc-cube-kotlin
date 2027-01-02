@@ -129,6 +129,7 @@ public abstract interface class br/com/wdc/framework/cube/ClientHost {
 	public abstract fun clientAddress ()Ljava/lang/String;
 	public abstract fun decipherClientValue (Ljava/lang/String;)Ljava/lang/String;
 	public abstract fun deliveriesSettled ()V
+	public fun getLaunchScope ()Lkotlinx/coroutines/CoroutineScope;
 	public abstract fun persistentStore ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
 	public abstract fun requestClientFile (Lbr/com/wdc/framework/cube/ChosenFile;JZ)Lkotlin/jvm/functions/Function1;
 	public abstract fun sessionStore ()Lbr/com/wdc/framework/commons/storage/ClientStorage;
@@ -139,6 +140,7 @@ public abstract interface class br/com/wdc/framework/cube/ClientHost {
 }
 
 public final class br/com/wdc/framework/cube/ClientHost$DefaultImpls {
+	public static fun getLaunchScope (Lbr/com/wdc/framework/cube/ClientHost;)Lkotlinx/coroutines/CoroutineScope;
 	public static fun turnGivenBack (Lbr/com/wdc/framework/cube/ClientHost;)V
 	public static fun turnTaken (Lbr/com/wdc/framework/cube/ClientHost;)V
 }
@@ -189,14 +191,18 @@ public abstract class br/com/wdc/framework/cube/CubeApplication {
 	public final fun getDeliveriesPending ()I
 	public final fun getFragment ()Ljava/lang/String;
 	protected final fun getLastPlace ()Lbr/com/wdc/framework/cube/CubePlace;
+	protected fun getLaunchScope ()Lkotlinx/coroutines/CoroutineScope;
 	public final fun getNavigationsStarted ()J
 	public final fun getPlaces ()Ljava/util/List;
 	public final fun getRootPlace ()Lbr/com/wdc/framework/cube/CubePlace;
 	public final fun getTimeZone ()Lkotlinx/datetime/TimeZone;
 	public final fun isNavigating ()Z
 	public final fun keepClientFile (Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function1;)Lbr/com/wdc/framework/cube/ChosenFile;
+	public final fun launchAction (Lkotlin/jvm/functions/Function1;)Lkotlinx/coroutines/Job;
+	public final fun launchNavigation (Lkotlin/jvm/functions/Function1;)Lkotlinx/coroutines/Job;
 	public final fun newIntent ()Lbr/com/wdc/framework/cube/CubeIntent;
 	public final fun placeOf (Ljava/lang/String;)Lbr/com/wdc/framework/cube/CubePlace;
+	protected final fun presenterAt (Lbr/com/wdc/framework/cube/CubePlace;)Lbr/com/wdc/framework/cube/CubePresenter;
 	public final fun publishParameters (Lbr/com/wdc/framework/cube/CubeIntent;)V
 	public fun release ()V
 	public final fun replaceHistoryEntries (Lbr/com/wdc/framework/cube/CubePlace;)V
@@ -526,7 +532,12 @@ public abstract interface class br/com/wdc/framework/cube/ScopeSlot {
 }
 
 public abstract interface class br/com/wdc/framework/cube/ScopeValue {
+	public static final field Companion Lbr/com/wdc/framework/cube/ScopeValue$Companion;
 	public abstract fun writeJson (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;)V
+}
+
+public final class br/com/wdc/framework/cube/ScopeValue$Companion {
+	public final fun write (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectOutput;Ljava/lang/Object;)V
 }
 
 public final class br/com/wdc/framework/cube/util/QueryStringBuilder {

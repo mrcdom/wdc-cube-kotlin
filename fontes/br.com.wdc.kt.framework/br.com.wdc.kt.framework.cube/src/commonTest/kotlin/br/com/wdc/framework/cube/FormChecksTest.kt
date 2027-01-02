@@ -95,6 +95,26 @@ class FormChecksTest {
     }
 
     @Test
+    fun aReactionThatFails_leavesTheChecksRunning_overTheValueTheFieldHolds() = runTest {
+        val app = App()
+        val scope = MemberScope()
+        object : AbstractCubePresenter<App, MemberScope>(app, scope) {
+            val form = formChecks().atOnce(scope::name, scope::nameError) { if (it == "bad") "wrong" else null }
+
+            init {
+                scope.onInput(scope::name) { if (it == "good") throw IllegalStateException("the lookup failed") }
+            }
+        }
+
+        scope.input(scope::name, "bad")
+        assertEquals("wrong", scope.nameError)
+        scope.input(scope::name, "good")
+
+        assertNull(scope.nameError, "the mark speaks of the value on the screen")
+        assertEquals(1, app.alerts.size)
+    }
+
+    @Test
     fun aMark_goesToTheViewAsAPropOfItsOwn() = runTest {
         val presenter = MemberPresenter(App())
         val scope = presenter.scope

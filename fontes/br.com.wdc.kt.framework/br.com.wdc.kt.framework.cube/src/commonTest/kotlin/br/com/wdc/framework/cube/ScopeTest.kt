@@ -8,6 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
 
 class ScopeTest {
 
@@ -227,5 +228,37 @@ class ScopeTest {
         val buttons = Buttons()
         assertFalse(buttons.onBuy.silent)
         assertTrue(buttons.onMeasure.silent)
+    }
+
+    private class Receipt(val number: Int, val file: Download, val days: List<LocalDate>) : ScopeValue {
+        override fun writeJson(json: ExtensibleObjectOutput) {
+            json.beginObject().name("number").value(number.toLong())
+            json.name("file")
+            ScopeValue.write(json, file)
+            json.name("days")
+            ScopeValue.write(json, days)
+            json.endObject()
+        }
+    }
+
+    private class ReceiptsScope : Scope() {
+        var receipts: List<Receipt> by prop(emptyList())
+    }
+
+    @Test
+    fun aStructure_writesADownloadItHolds_withItsAddress_andWhateverAFieldMayHold() {
+        val scope = ReceiptsScope()
+        val file = Download.of("r7.pdf", "application/pdf", byteArrayOf(1)).inline()
+        scope.receipts = listOf(Receipt(7, file, listOf(LocalDate(2027, 1, 2))))
+        val out = JsonOutputFactory.createStringOutput()
+        Scope.writingDownloads({ if (it === file) "/files/7" else null }) { scope.write("v:1", out.output) }
+        val json = out.resultString()
+        assertTrue(
+            json.contains(
+                """{"number":7,"file":{"name":"r7.pdf","type":"application/pdf","url":"/files/7","inline":true},"days":["2027-01-02"]}""",
+            ),
+            json,
+        )
+        assertFailsWith<IllegalStateException> { ScopeValue.write(JsonOutputFactory.createStringOutput().output, scope) }
     }
 }

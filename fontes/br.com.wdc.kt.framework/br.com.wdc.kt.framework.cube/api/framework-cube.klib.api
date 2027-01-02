@@ -58,9 +58,16 @@ abstract fun interface br.com.wdc.framework.cube/ScopeSlot { // br.com.wdc.frame
 
 abstract fun interface br.com.wdc.framework.cube/ScopeValue { // br.com.wdc.framework.cube/ScopeValue|null[0]
     abstract fun writeJson(br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput) // br.com.wdc.framework.cube/ScopeValue.writeJson|writeJson(br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput){}[0]
+
+    final object Companion { // br.com.wdc.framework.cube/ScopeValue.Companion|null[0]
+        final fun write(br.com.wdc.framework.commons.serialization/ExtensibleObjectOutput, kotlin/Any?) // br.com.wdc.framework.cube/ScopeValue.Companion.write|write(br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput;kotlin.Any?){}[0]
+    }
 }
 
 abstract interface br.com.wdc.framework.cube/ClientHost { // br.com.wdc.framework.cube/ClientHost|null[0]
+    open val launchScope // br.com.wdc.framework.cube/ClientHost.launchScope|{}launchScope[0]
+        open fun <get-launchScope>(): kotlinx.coroutines/CoroutineScope? // br.com.wdc.framework.cube/ClientHost.launchScope.<get-launchScope>|<get-launchScope>(){}[0]
+
     abstract fun clientAddress(): kotlin/String? // br.com.wdc.framework.cube/ClientHost.clientAddress|clientAddress(){}[0]
     abstract fun decipherClientValue(kotlin/String): kotlin/String // br.com.wdc.framework.cube/ClientHost.decipherClientValue|decipherClientValue(kotlin.String){}[0]
     abstract fun deliveriesSettled() // br.com.wdc.framework.cube/ClientHost.deliveriesSettled|deliveriesSettled(){}[0]
@@ -158,6 +165,8 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
         final fun <get-timeZone>(): kotlinx.datetime/TimeZone // br.com.wdc.framework.cube/CubeApplication.timeZone.<get-timeZone>|<get-timeZone>(){}[0]
     open val clientAddress // br.com.wdc.framework.cube/CubeApplication.clientAddress|{}clientAddress[0]
         open fun <get-clientAddress>(): kotlin/String? // br.com.wdc.framework.cube/CubeApplication.clientAddress.<get-clientAddress>|<get-clientAddress>(){}[0]
+    open val launchScope // br.com.wdc.framework.cube/CubeApplication.launchScope|{}launchScope[0]
+        open fun <get-launchScope>(): kotlinx.coroutines/CoroutineScope // br.com.wdc.framework.cube/CubeApplication.launchScope.<get-launchScope>|<get-launchScope>(){}[0]
 
     final var clientLocale // br.com.wdc.framework.cube/CubeApplication.clientLocale|{}clientLocale[0]
         final fun <get-clientLocale>(): br.com.wdc.framework.commons.locale/ClientLocale // br.com.wdc.framework.cube/CubeApplication.clientLocale.<get-clientLocale>|<get-clientLocale>(){}[0]
@@ -173,8 +182,11 @@ abstract class br.com.wdc.framework.cube/CubeApplication { // br.com.wdc.framewo
     final fun forEachPresenter(kotlin/Function1<br.com.wdc.framework.cube/CubePresenter, kotlin/Unit>) // br.com.wdc.framework.cube/CubeApplication.forEachPresenter|forEachPresenter(kotlin.Function1<br.com.wdc.framework.cube.CubePresenter,kotlin.Unit>){}[0]
     final fun getLastPlace(): br.com.wdc.framework.cube/CubePlace? // br.com.wdc.framework.cube/CubeApplication.getLastPlace|getLastPlace(){}[0]
     final fun keepClientFile(kotlin/String, kotlin/String?, kotlin/Long, kotlin.coroutines/SuspendFunction0<kotlin/ByteArray>): br.com.wdc.framework.cube/ChosenFile // br.com.wdc.framework.cube/CubeApplication.keepClientFile|keepClientFile(kotlin.String;kotlin.String?;kotlin.Long;kotlin.coroutines.SuspendFunction0<kotlin.ByteArray>){}[0]
+    final fun launchAction(kotlin.coroutines/SuspendFunction0<kotlin/Unit>): kotlinx.coroutines/Job // br.com.wdc.framework.cube/CubeApplication.launchAction|launchAction(kotlin.coroutines.SuspendFunction0<kotlin.Unit>){}[0]
+    final fun launchNavigation(kotlin.coroutines/SuspendFunction0<kotlin/Unit>): kotlinx.coroutines/Job // br.com.wdc.framework.cube/CubeApplication.launchNavigation|launchNavigation(kotlin.coroutines.SuspendFunction0<kotlin.Unit>){}[0]
     final fun newIntent(): br.com.wdc.framework.cube/CubeIntent // br.com.wdc.framework.cube/CubeApplication.newIntent|newIntent(){}[0]
     final fun placeOf(kotlin/String?): br.com.wdc.framework.cube/CubePlace // br.com.wdc.framework.cube/CubeApplication.placeOf|placeOf(kotlin.String?){}[0]
+    final fun presenterAt(br.com.wdc.framework.cube/CubePlace): br.com.wdc.framework.cube/CubePresenter? // br.com.wdc.framework.cube/CubeApplication.presenterAt|presenterAt(br.com.wdc.framework.cube.CubePlace){}[0]
     final fun publishParameters(br.com.wdc.framework.cube/CubeIntent) // br.com.wdc.framework.cube/CubeApplication.publishParameters|publishParameters(br.com.wdc.framework.cube.CubeIntent){}[0]
     final fun replaceHistoryEntries(br.com.wdc.framework.cube/CubePlace) // br.com.wdc.framework.cube/CubeApplication.replaceHistoryEntries|replaceHistoryEntries(br.com.wdc.framework.cube.CubePlace){}[0]
     final fun replaceHistoryEntry() // br.com.wdc.framework.cube/CubeApplication.replaceHistoryEntry|replaceHistoryEntry(){}[0]

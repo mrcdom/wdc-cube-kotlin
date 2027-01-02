@@ -4,6 +4,8 @@ import br.com.wdc.framework.domain.criteria.ComparableCriterion
 import br.com.wdc.framework.domain.criteria.Criteria
 import br.com.wdc.framework.domain.criteria.Criterion
 import br.com.wdc.framework.domain.exception.InvalidRequestException
+import br.com.wdc.framework.domain.projection.PV
+import br.com.wdc.framework.domain.projection.javaLocalDate
 import br.com.wdc.framework.domain.repository.DistinctValues
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -71,7 +73,7 @@ abstract class DatesTest(private val database: TestDatabase) {
 
     @Test
     fun aProjection_readsOnlyTheDate() {
-        val titles = query.fetchToList(Title(id = 0, released = LocalDate.MIN)) { t, q -> q.orderBy(t.ID.asc()) }
+        val titles = query.fetchToList(Title(id = 0, released = PV.javaLocalDate)) { t, q -> q.orderBy(t.ID.asc()) }
         assertEquals(LocalDate.of(2022, 1, 10), titles[1].released)
         assertNull(titles[1].catalogued)
         assertNull(titles[1].name)

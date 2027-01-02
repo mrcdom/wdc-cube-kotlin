@@ -112,6 +112,9 @@ object GenerateViewContract {
         var messageType: KClass<*>? = null; private set
         val sources = ArrayList<Path>()
         var typeScript: Path? = null; private set
+
+        /** What the TypeScript emitters import the bridge from ([withBridgeImport]). */
+        var bridgeImport: String = "wdc-cube-kotlin-remote-bridge-react"; private set
         var kotlin: Path? = null; private set
         var kotlinPackage: String? = null; private set
         var command: String = "GenerateViewContract"; private set
@@ -127,6 +130,12 @@ object GenerateViewContract {
 
         /** The folder of the TypeScript client's contract. */
         fun withTypeScript(folder: Path) = apply { typeScript = folder }
+
+        /**
+         * What the TypeScript emitters import the bridge from (`import bridge from '<path>'`), by default the React
+         * bridge's package: the Solid bridge's, or a module of the client's own that hands out its bridge.
+         */
+        fun withBridgeImport(path: String) = apply { bridgeImport = path }
 
         /** The source folder of the Kotlin/JS client and the package of its contract. */
         fun withKotlin(sourceFolder: Path, kotlinPackage: String) = apply {
@@ -161,19 +170,19 @@ object GenerateViewContract {
         if (ts != null) put(ts.resolve("$ISO_FILE.ts"), "the ISO types of the contract") { Ts.iso() }
         for ((unit, scopes) in model.units) {
             val source = "the scopes of $unit"
-            if (ts != null) put(ts.resolve(model.pathOf(unit) + ".ts"), source) { Ts(model, docs).unit(unit, scopes) }
+            if (ts != null) put(ts.resolve(model.pathOf(unit) + ".ts"), source) { Ts(model, docs, config.bridgeImport).unit(unit, scopes) }
             if (ts != null) put(ts.resolve(model.pathOf(unit) + ".id.ts"), source) { Ts.ids(scopes) }
             if (kt != null) put(kt.resolve(model.pathOf(unit) + ".kt"), source) { Kt(model, docs).unit(unit, scopes) }
         }
         for (struct in model.structs.values) {
             val source = "the structure ${struct.type.qualifiedName}"
             val path = model.pathOf(struct.type)
-            if (ts != null) put(ts.resolve("$path.ts"), source) { Ts(model, docs).struct(struct) }
+            if (ts != null) put(ts.resolve("$path.ts"), source) { Ts(model, docs, config.bridgeImport).struct(struct) }
             if (kt != null) put(kt.resolve("$path.kt"), source) { Kt(model, docs).struct(struct) }
         }
         for (enum in model.enums.values) {
             val source = "the enum ${enum.type.qualifiedName}"
-            if (ts != null) put(ts.resolve(model.pathOf(enum.type) + ".ts"), source) { Ts(model, docs).enum(enum) }
+            if (ts != null) put(ts.resolve(model.pathOf(enum.type) + ".ts"), source) { Ts(model, docs, config.bridgeImport).enum(enum) }
             if (kt != null) put(kt.resolve(model.pathOf(enum.type) + ".kt"), source) { Kt(model, docs).enum(enum) }
         }
         val out = contents.mapValuesTo(sortedMapOf()) { (_, content) -> content() }
@@ -678,7 +687,7 @@ object GenerateViewContract {
 
     // :: TypeScript
 
-    private class Ts(private val model: Model, private val docs: Docs) {
+    private class Ts(private val model: Model, private val docs: Docs, private val bridgeImport: String) {
 
         companion object {
             /** The ISO types of the contract, at its root: a branded string each, and how to make one from a text. */
@@ -748,7 +757,7 @@ object GenerateViewContract {
                 body.append("}\n")
             }
             val head = StringBuilder("// $GENERATED\n")
-            if (scopes.any { it.events.isNotEmpty() }) head.append("import bridge from 'wdc-cube-kotlin-remote-bridge-react'\n")
+            if (scopes.any { it.events.isNotEmpty() }) head.append("import bridge from '$bridgeImport'\n")
             for ((name, from) in imports) head.append("import type { $name } from '$from'\n")
             return head.append('\n').append(body).toString()
         }
