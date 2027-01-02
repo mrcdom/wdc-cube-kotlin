@@ -29,6 +29,7 @@ import kotlin.reflect.KTypeParameter
 import kotlin.reflect.full.isSubclassOf
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
+import kotlin.reflect.full.starProjectedType
 import kotlin.streams.toList
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -57,7 +58,8 @@ import kotlinx.datetime.LocalTime
  * the framework's dialogs. The structures their fields carry ([ScopeValue] classes) get a type of their own, with
  * their KDoc. Their shape is the properties of the class: those of the primary constructor for a data class, the
  * public ones otherwise; each structure's `writeJson` must write exactly those, which a test checks
- * ([ScopeChecks.assertStructsWriteTheContract]). A type parameter of the framework (the `M` of `ScopeError<M>`) is the [message type][Config.withMessageType].
+ * ([ScopeChecks.assertStructsWriteTheContract]). A type parameter of the framework (the `M` of `ScopeError<M>`) is
+ * the [message type][Config.withMessageType]: a [ScopeValue] of the application, or `String`.
  *
  * The enums the fields or the events carry get a type of their own too, with their constants in order and each one's
  * KDoc: in TypeScript a `const` object and a type of one name (`AlertSeverity.ERROR`, or the literal `'ERROR'`), in
@@ -491,7 +493,8 @@ object GenerateViewContract {
 
             private fun wireOf(type: KType, where: String, message: KClass<*>): WireType {
                 val classifier = type.classifier
-                if (classifier is KTypeParameter) return StructRef(message) // every M of the framework is the application's message
+                // every M of the framework is the application's message: a structure of its own, or a plain text
+                if (classifier is KTypeParameter) return wireOf(message.starProjectedType, where, message)
                 check(classifier is KClass<*>) { "$where: a ${type} has no class" }
                 refuseNoData(type, where)
                 return when {

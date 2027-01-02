@@ -138,7 +138,7 @@ object ScopeChecks {
         private fun valueOf(type: KType, wire: WireType?): Any? {
             val classifier = type.classifier
             // the message of a ScopeError<M>, which the contract knows
-            if (classifier is KTypeParameter) return sample((wire as StructRef).type)
+            if (classifier is KTypeParameter) return if (wire is StructRef) sample(wire.type) else "text"
             classifier as KClass<*>
             return when {
                 classifier == String::class -> "text"

@@ -7,6 +7,7 @@ import br.com.wdc.framework.codegen.sample.orders.OrdersApp
 import br.com.wdc.framework.commons.serialization.JsonStreamWriter
 import br.com.wdc.framework.cube.Download
 import br.com.wdc.framework.cube.Scope
+import br.com.wdc.framework.cube.ScopeError
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.nio.file.Path
@@ -19,10 +20,10 @@ import kotlin.test.assertTrue
 /** What the structures of the sample applications write, against their contract. */
 class ScopeChecksTest {
 
-    private fun model(application: KClass<*>) = GenerateViewContract.model(
+    private fun model(application: KClass<*>, message: KClass<*> = CampaignText::class) = GenerateViewContract.model(
         GenerateViewContract.Config(Path.of(""))
             .withApplication(application)
-            .withMessageType(CampaignText::class)
+            .withMessageType(message)
             .withSources(Path.of("src/test/kotlin/br/com/wdc/framework/codegen/sample"))
             .withTypeScript(Path.of("ts")),
     )
@@ -32,6 +33,15 @@ class ScopeChecksTest {
         val model = model(CampaignApp::class)
         ScopeChecks.assertStructsEqualByValue(model)
         ScopeChecks.assertStructsWriteTheContract(model)
+    }
+
+    @Test
+    fun aMessageThatIsAPlainText_isNoStructure() {
+        val model = model(OrdersApp::class, String::class)
+        assertTrue(String::class !in model.structs)
+        val error = model.structs.getValue(ScopeError::class)
+        assertEquals(GenerateViewContract.Scalar(GenerateViewContract.Scalar.Kind.STRING), error.fields.single { it.name == "message" }.type)
+        assertTrue(ScopeChecks.structsThatWriteOtherwise(model, Code("42")).none { "ScopeError" in it })
     }
 
     @Test
