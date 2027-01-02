@@ -635,17 +635,18 @@ object GenerateViewContract {
         fun offsetOf(type: KClass<*>): Int = offsets[keyOf(type)] ?: 0
 
         companion object {
+            // matched against the code alone (codeOf), where a KDoc is blank between its marks
             private val PACKAGE = Regex("""^package\s+([\w.]+)""", RegexOption.MULTILINE)
             private val CLASS = Regex(
-                """(?:/\*\*((?:(?!\*/)[\s\S])*)\*/\s*)?(?:@[\w.]+(?:\([^)]*\))?\s*)*(?:(?:public|internal|private|protected|final|open|abstract|data|sealed|enum|fun|value|inner|annotation|expect|actual|external)\s+)*(?:class|interface|object)\s+(\w+)""",
+                """(?:/\*\*(\s*+)\*/\s*)?(?:@[\w.]+(?:\([^)]*\))?\s*)*(?:(?:public|internal|private|protected|final|open|abstract|data|sealed|enum|fun|value|inner|annotation|expect|actual|external)\s+)*(?:class|interface|object)\s+(\w+)""",
             )
             private val PROPERTY = Regex(
-                """/\*\*((?:(?!\*/)[\s\S])*)\*/\s*(?:@[\w.]+(?:\([^)]*\))?\s*)*(?:(?:public|internal|private|protected|open|override|const|lateinit)\s+)*(?:var|val)\s+(\w+)""",
+                """/\*\*(\s*+)\*/\s*(?:@[\w.]+(?:\([^)]*\))?\s*)*(?:(?:public|internal|private|protected|open|override|const|lateinit)\s+)*(?:var|val)\s+(\w+)""",
             )
 
             /** A KDoc before a name that ends its line or meets `,`, `;`, `(` or a brace: an enum's constant. */
             private val CONSTANT = Regex(
-                """/\*\*((?:(?!\*/)[\s\S])*)\*/\s*(?:@[\w.]+(?:\([^)]*\))?\s*)*(\w+)[ \t]*(?=[,;({}]|\r?\n|$)""",
+                """/\*\*(\s*+)\*/\s*(?:@[\w.]+(?:\([^)]*\))?\s*)*(\w+)[ \t]*(?=[,;({}]|\r?\n|$)""",
             )
 
             fun read(roots: List<Path>): Docs {
@@ -691,7 +692,7 @@ object GenerateViewContract {
 
             /** What is no code in a source: a KDoc, a comment, a text or a character. */
             private val NO_CODE = Regex(
-                """/\*[\s\S]*?\*/|//[^\n]*|${"\"\"\""}[\s\S]*?${"\"\"\""}"*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+'""",
+                """/\*[\s\S]*?\*/|//[^\n]*|${"\"\"\""}[\s\S]*?${"\"\"\""}"*|"[^"\\\n]*+(?:\\.[^"\\\n]*+)*+"|'[^'\\\n]*+(?:\\.[^'\\\n]*+)*+'""",
             )
 
             /**

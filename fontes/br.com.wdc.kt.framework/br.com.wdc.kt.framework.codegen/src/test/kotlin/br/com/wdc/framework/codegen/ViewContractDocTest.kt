@@ -1,9 +1,11 @@
 package br.com.wdc.framework.codegen
 
 import br.com.wdc.framework.codegen.sample.traps.LibraryScope
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.junit.jupiter.api.io.TempDir
 
 /** The KDoc of a class and of its properties, among comments and texts that look like declarations. */
 class ViewContractDocTest {
@@ -33,5 +35,18 @@ class ViewContractDocTest {
     fun aPropertyWithNoKDoc_takesNoneOfANestedOnesOrOfAText() {
         assertEquals(null, docs.of(library, "note"))
         assertEquals(null, docs.of(library, "CLASS_ID"))
+    }
+
+    @Test
+    fun aLongTextOrKDoc_isReadToo(@TempDir dir: Path) {
+        val long = "x ".repeat(50_000)
+        Files.writeString(
+            dir.resolve("LibraryScope.kt"),
+            "package ${library.java.packageName}\n\n/** $long */\nclass LibraryScope {\n" +
+                "    val text = \"$long\"\n\n    /** The title. */\n    val title = 1\n}\n",
+        )
+        val read = GenerateViewContract.Docs.read(listOf(dir))
+        assertEquals(long.trim(), read.of(library))
+        assertEquals("The title.", read.of(library, "title"))
     }
 }
