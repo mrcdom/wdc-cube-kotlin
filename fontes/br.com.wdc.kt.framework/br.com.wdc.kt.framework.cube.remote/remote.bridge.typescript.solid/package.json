@@ -55,8 +55,8 @@
   },
   "devDependencies": {
     "@types/node": "26.6.12",
-    "oxlint": "1.97.0",
-    "prettier": "^3.10.2",
+    "oxlint": "1.98.0",
+    "prettier": "^3.10.3",
     "solid-js": "2.0.6",
     "typescript": "7.1.2",
     "vitest": "5.1.2",

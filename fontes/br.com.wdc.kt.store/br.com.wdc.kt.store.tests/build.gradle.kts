@@ -67,7 +67,7 @@ tasks.withType<Test>().configureEach {
 // write down the classpaths the script needs.
 val pitest: Configuration by configurations.creating
 dependencies {
-    pitest("org.pitest:pitest-command-line:1.30.2")
+    pitest("org.pitest:pitest-command-line:1.31.0")
     pitest("org.pitest:pitest-junit5-plugin:1.2.3")
     pitest("org.junit.platform:junit-platform-launcher:${libs.versions.junit.jupiter.get()}")
 }
