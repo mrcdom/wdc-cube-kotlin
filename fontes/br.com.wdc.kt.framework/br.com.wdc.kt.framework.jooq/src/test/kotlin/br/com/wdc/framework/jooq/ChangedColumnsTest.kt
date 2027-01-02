@@ -99,6 +99,21 @@ abstract class ChangedColumnsTest(private val database: TestDatabase) {
         assertTrue(updates.isEmpty())
     }
 
+    private class Shelf(val id: Long, val books: Int = 0)
+
+    private class Library(val shelves: List<Shelf>? = null)
+
+    @Test
+    fun aRelation_isComparedByWhatTheUpdateWrites_itsIdsOrItsValues() {
+        fun columns(vararg now: Shelf) = ChangedColumns(
+            dsl, TITLE, Library(now.toList()), Library(listOf(Shelf(1), Shelf(2))), Library(emptyList()),
+        )
+        assertTrue(columns(Shelf(1), Shelf(2)).changed(Library::shelves), "as it is, it changed whenever it is read")
+        assertFalse(columns(Shelf(1), Shelf(2)).changed { it.shelves?.map(Shelf::id) })
+        assertTrue(columns(Shelf(2), Shelf(1)).changed { it.shelves?.map(Shelf::id) })
+        assertTrue(columns(Shelf(1, books = 9), Shelf(2)).changed { it.shelves?.map { s -> s.id to s.books } })
+    }
+
     @Test
     fun aFieldTheProjectionLeavesOut_isNotSet() {
         val newBean = stored().apply { name = "Dusk"; city = "Santos" }

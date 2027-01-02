@@ -26,15 +26,20 @@ interface CatalogMessage {
 object MessageArgs {
 
     /**
-     * A plain decimal, without exponent or trailing zeros (`1234.5`, `-3`, `12345678.5`, `0.0001`), as
-     * `BigDecimal(value.toString()).stripTrailingZeros().toPlainString()` writes it: the digits of the platform's
-     * shortest text of the number, its exponent moved into the point. A number that is not finite goes as its text and
-     * shows as it is.
+     * A number as the platforms write it, maybe with an exponent (`1E+3`): not `NaN` nor `Infinity`, nor an exponent
+     * that would make a text of thousands of zeros.
      */
-    fun number(value: Number): String = when (value) {
-        is Double -> if (value.isFinite()) plain(value.toString()) else value.toString()
-        is Float -> if (value.isFinite()) plain(value.toString()) else value.toString()
-        else -> value.toString()
+    private val DECIMAL = Regex("-?\\d+(\\.\\d+)?([eE][+-]?\\d{1,3})?")
+
+    /**
+     * A plain decimal, without exponent (`1234.5`, `-3`, `12345678.5`, `0.0001`): the digits of the number's text, its
+     * exponent moved into the point. A [Double] or a [Float] goes without the zeros that end its fraction (`3.0` is
+     * `3`); a `BigDecimal` keeps them, for they are its scale (`10.00`). A number that is not finite, or whose exponent
+     * has more than three digits, goes as its text and shows as it is.
+     */
+    fun number(value: Number): String {
+        val text = value.toString()
+        return if (DECIMAL.matches(text)) plain(text, trimmed = value is Double || value is Float) else text
     }
 
     /** A date: ISO (`2026-12-18`). */
@@ -44,7 +49,7 @@ object MessageArgs {
     fun dateTime(value: Instant): String = value.toString()
 
     /** A number's text, maybe with an exponent (`1.23456785E7`, `1.0E-4`, `1e+21`), as a plain decimal. */
-    private fun plain(text: String): String {
+    private fun plain(text: String, trimmed: Boolean): String {
         val e = text.indexOfFirst { it == 'E' || it == 'e' }
         val exponent = if (e < 0) 0 else text.substring(e + 1).removePrefix("+").toInt()
         val negative = text.startsWith("-")
@@ -58,9 +63,9 @@ object MessageArgs {
             else -> digits.substring(0, point) to digits.substring(point)
         }
         val w = whole.trimStart('0').ifEmpty { "0" }
-        val f = fraction.trimEnd('0')
+        val f = if (trimmed) fraction.trimEnd('0') else fraction
         val out = if (f.isEmpty()) w else "$w.$f"
-        return if (negative && out != "0") "-$out" else out
+        return if (negative && out.any { it in '1'..'9' }) "-$out" else out
     }
 }
 
@@ -210,7 +215,7 @@ class Messages(val language: Language) {
     fun dateText(value: String): String {
         val match = ISO_DATE.matchEntire(value) ?: return value
         val (year, month, day) = match.destructured.toList().map(String::toInt)
-        runCatching { LocalDate(year, month, day) }.getOrNull() ?: return value
+        if (runCatching { LocalDate(year, month, day) }.isFailure) return value
         return pattern(raw(MessageKeys.FormatDate), year, month, day, 0, 0, 0)
     }
 

@@ -36,6 +36,11 @@ import org.jooq.impl.DSL
  * answers whether it set its column, for what the update does after it (a cache dropped, the sessions ended);
  * [changed] asks the same of a field no column holds.
  *
+ * An entity has no `equals`, so a relation compared as it is has changed every time it is read again. Compare what the
+ * update writes: the ids, in an association (`columns.changed { it.authors?.map(Author::id) }`), and the values, in a
+ * list the entity owns (`{ it.items?.map { item -> item.productId to item.amount } }`), where the same item may have
+ * new ones.
+ *
  * A value is bound with its column's type, a day or a wall-clock time as it is ([Zoneless]) even when the column was
  * declared with jOOQ's own types, and a moment or a time of day cut at the digits its column keeps ([DataGuard.cut]):
  * `23:59:59.7` set in a `TIMESTAMP(0)` is written `23:59:59`, never rounded into the next day; bytes bind
