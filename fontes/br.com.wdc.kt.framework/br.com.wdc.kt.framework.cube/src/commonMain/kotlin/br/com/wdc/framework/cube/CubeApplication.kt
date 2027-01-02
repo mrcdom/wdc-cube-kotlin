@@ -127,6 +127,12 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
 
     internal fun getPresenter(placeId: Int): CubePresenter? = presenterMap[placeId]
 
+    /**
+     * The presenter alive at [place], or `null` when the application is not there: for an application, its test's
+     * included, that needs one of its presenters.
+     */
+    protected fun presenterAt(place: CubePlace): CubePresenter? = presenterMap[place.id]
+
     /** One action at a time ([runAction]). */
     private val actionMutex = Mutex()
 
@@ -383,6 +389,36 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
         }
         offTurnScope.launch { call() }
     }
+
+    /**
+     * Where [launchAction] runs what it is given: the [host][useHost]'s, or else a scope of the application's own, on
+     * [Dispatchers.Default], which [release] cancels. An application whose presenters run on a scope of their own
+     * answers it here.
+     */
+    protected open val launchScope: CoroutineScope get() = host?.launchScope ?: offTurnScope
+
+    /**
+     * Asks for [work] to run as an action of the application, from outside one, and outside a coroutine too — a timer,
+     * a listener, a notice from another server —: it waits for its turn ([runAction]), so it never runs in the middle
+     * of another action, nor of a navigation that runs as one. Whatever it fails with, an [Error] too, goes to
+     * [alertUnexpectedError]. The job ends with it; once the application is released, nothing runs.
+     */
+    fun launchAction(work: suspend () -> Unit): Job = launchScope.launch {
+        if (deliveriesStopped) return@launch
+        try {
+            runAction(work)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            alertUnexpectedError(LOG, "Launched action failed", e)
+        }
+    }
+
+    /**
+     * Starts a navigation nobody clicked for — the first one, an address the browser changed, the way to the login
+     * when the session is lost — as an action of the application: [launchAction], by the name of what it is for.
+     */
+    fun launchNavigation(navigate: suspend () -> Unit): Job = launchAction(navigate)
 
     @Volatile
     private var releaseListeners: List<(PresenterBase) -> Unit> = emptyList()

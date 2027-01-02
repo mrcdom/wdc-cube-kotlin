@@ -17,8 +17,8 @@ abstract class LibraryApplication : SessionApplication(PLACES, tokenKey = "auth.
         // what the application keeps of its user beyond id, name and roles, read with an action of its own
     }
 
-    override fun sessionEnded(how: SessionEnd) {
-        if (how == SessionEnd.LOST) launchNavigation { LoginKeys(this).flip() }
+    override suspend fun sessionEnded(how: SessionEnd) {
+        if (how == SessionEnd.LOST) LoginKeys(this).flip()
     }
 }
 ```

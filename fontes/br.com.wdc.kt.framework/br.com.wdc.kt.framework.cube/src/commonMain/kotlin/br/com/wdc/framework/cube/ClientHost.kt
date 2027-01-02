@@ -1,6 +1,7 @@
 package br.com.wdc.framework.cube
 
 import br.com.wdc.framework.commons.storage.ClientStorage
+import kotlinx.coroutines.CoroutineScope
 
 /**
  * Where an application's client is, for what only its host knows: where a load runs, how a file the user chose is
@@ -11,6 +12,12 @@ import br.com.wdc.framework.commons.storage.ClientStorage
 interface ClientHost {
     /** Starts a delivery's call off the turn of the actions ([CubeApplication.startOffTurn]). */
     fun startOffTurn(call: suspend () -> Unit)
+
+    /**
+     * Where the actions asked from outside a coroutine run ([CubeApplication.launchAction]); `null`, the default, for
+     * the application's own.
+     */
+    val launchScope: CoroutineScope? get() = null
 
     /** Reads a file the user chose from the client ([CubeApplication.requestClientFile]). */
     fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray

@@ -250,14 +250,17 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
      */
     protected open suspend fun sessionStarted(user: SessionUser) {}
 
-    /** The session ended, as [how] says; [user] is already `null`. Nothing unless overridden. */
-    protected open fun sessionEnded(how: SessionEnd) {}
+    /**
+     * The session ended, as [how] says; [user] is already `null`. It runs in the turn of what ended the session, so a
+     * session lost may go to the login right here. Nothing unless overridden.
+     */
+    protected open suspend fun sessionEnded(how: SessionEnd) {}
 
     /**
      * A renewal of the session answered [user], the one signed in, with the name and the roles they have now: in a
      * turn of the application's actions, after [SessionApplication.user] took it. Nothing unless overridden.
      */
-    protected open fun userRenewed(user: SessionUser) {}
+    protected open suspend fun userRenewed(user: SessionUser) {}
 
     // :: Internals
 
@@ -265,7 +268,7 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
      * The user a renewal answered becomes the application's, only when it is the signed-in user: a session replaced
      * meanwhile (another user's sign-in) does not touch it.
      */
-    private fun renewed(renewed: SessionUser) {
+    private suspend fun renewed(renewed: SessionUser) {
         val current = user ?: return
         if (current.id != renewed.id) return
         user = renewed
