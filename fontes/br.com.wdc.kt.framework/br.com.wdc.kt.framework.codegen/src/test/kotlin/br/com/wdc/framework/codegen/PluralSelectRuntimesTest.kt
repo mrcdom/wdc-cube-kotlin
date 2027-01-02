@@ -114,7 +114,12 @@ class PluralSelectRuntimesTest {
     fun kotlin_writesAnyNumber_withoutAnExponent() {
         assertEquals("1000", MessageArgs.number(BigDecimal("1E+3")))
         assertEquals("0.0000001", MessageArgs.number(BigDecimal("0.0000001")))
-        assertEquals("-1.5", MessageArgs.number(BigDecimal("-1.500")))
+        assertEquals("10.00", MessageArgs.number(BigDecimal("10.00")), "its scale")
+        assertEquals("1,234.50", Messages(Language.EN_US).numberText(MessageArgs.number(BigDecimal("1234.50"))))
+        assertEquals("0.0000000000", MessageArgs.number(BigDecimal("0E-10")))
+        assertEquals("1E+9999", MessageArgs.number(BigDecimal("1E+9999")))
+        assertEquals("3", MessageArgs.number(3.0))
+        assertEquals("0", MessageArgs.number(-0.0))
         assertEquals("12345678901234567890", MessageArgs.number(BigInteger("12345678901234567890")))
         assertEquals("-1200", MessageArgs.number(-1200L))
         assertEquals("NaN", MessageArgs.number(Double.NaN))

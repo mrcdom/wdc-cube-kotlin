@@ -5,7 +5,7 @@
 
 ## Context
 
-An entity had no `equals`: two instances read from the same row were different. `ChangedColumns.changed` compares a field's values with `equals`, so a relation read twice, with the same entities, always counted as a change. A repository that did not compare the ids by hand deleted and inserted again the rows of a relation nobody had touched.
+An entity had no `equals`: two instances read from the same row were different. `ChangedColumns.changed` compares a field's values with `equals` (an array by content), so a relation read twice, with the same entities, always counted as a change. A repository that did not compare the ids by hand deleted and inserted again the rows of a relation nobody had touched.
 
 In Kotlin an interface cannot define `equals`, so each entity would write its own, or extend a class that does.
 
