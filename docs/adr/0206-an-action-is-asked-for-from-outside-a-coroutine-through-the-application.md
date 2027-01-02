@@ -13,15 +13,16 @@ The hooks of a session had the same gap. `sessionEnded` runs in the turn of the 
 
 ## Decision
 
-- **`CubeApplication.launchAction(work)` runs `work` as an action of the application, from anywhere,** and answers its `Job`. It waits for its turn (`runAction`). What it fails with, an `Error` too, goes to `alertUnexpectedError`. Once the application is released, nothing runs. `launchNavigation` is the same function, by the name of its most common use.
-- **Where it runs is `CubeApplication.launchScope`.** By default it is the host's (`ClientHost.launchScope`), or else the application's own scope, which the release cancels. A remote session answers the scope its deliveries run in, for its actions block on the database, and that scope is cancelled with the session. The Store answers its `presenterScope`, as before.
-- **`SessionApplication.sessionEnded` and `userRenewed` are `suspend`.** They run in the turn of what ended or renewed the session, and may navigate there: `if (how == SessionEnd.LOST) LoginKeys(this).flip()`.
+- **`CubeApplication.launchAction(work)` runs `work` as an action of the application, from anywhere,** and answers its `Job`. It waits for its turn (`runAction`). What it fails with, an `Error` too, goes to `alertUnexpectedError`; a cancellation only ends it. Once the application is released, nothing starts, not even what was waiting for its turn. `launchNavigation` is the same function, by the name of its most common use.
+- **Where it runs is `CubeApplication.launchScope`.** By default it is the host's (`ClientHost.launchScope`), or else the application's own scope, which the release cancels. A remote session answers the scope its deliveries run in, for its actions block on the database, and that scope is cancelled with the session. The Store answers its `presenterScope`, as before, in a remote session too: there, its launched actions run on that one thread, and the release stops the ones that wait, not the one running.
+- **`SessionApplication.sessionEnded` and `userRenewed` are `suspend`.** They run in the turn of what ended or renewed the session. A lost session may go to the login right there: `if (how == SessionEnd.LOST) LoginKeys(this).flip()`. What fails in that hook is told to `alertUnexpectedError`, and the caller of the refused action is still answered the refusal. A renewal is different: the call that asked for it waits for `userRenewed` and fails with what it fails with, so a navigation there is better launched.
 
 ## Consequences
 
 - An override of either hook adds `suspend`.
+- `sessionEnded(UNDONE)` may come once the application is released, for a sign-in that opened too late: a hook navigates only for the ends it knows.
 - The Store still launches its way to the login, after the action that found the session lost.
-- `LaunchActionTest` shows the turn, the failures and the release; `SessionApplicationTest` shows a lost session going to the login from the hook.
+- `LaunchActionTest` shows the turn, the failures and the release; `SessionApplicationTest` shows a lost session going to the login from the hook, and a hook that fails.
 
 ## Alternatives considered
 

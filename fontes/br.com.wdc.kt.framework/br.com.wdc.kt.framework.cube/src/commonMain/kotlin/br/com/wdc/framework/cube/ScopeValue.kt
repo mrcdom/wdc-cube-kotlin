@@ -15,7 +15,8 @@ fun interface ScopeValue {
         /**
          * Writes [value] as a scope's field writes it: for a structure to write one of its own that is not plain — a
          * [Download], with its address where there is one, another structure, a day, a list of any. One that is no data
-         * (a presenter, a scope) is refused.
+         * (a presenter, a scope) is refused. A value that leads back to itself through a structure's own writing is not
+         * seen here: it never ends.
          */
         fun write(json: ExtensibleObjectOutput, value: Any?) = Scope.writeValue(json, value)
     }

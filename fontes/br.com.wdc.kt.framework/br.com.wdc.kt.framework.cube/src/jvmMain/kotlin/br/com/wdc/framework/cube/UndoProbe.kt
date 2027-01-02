@@ -50,9 +50,15 @@ class UndoProbe private constructor(private val app: CubeApplication) {
     /**
      * The trial alone, with no navigation after it: a navigation to [target] with [intent] runs whole, fails at its last
      * moment and is undone, and what did not come back is a [difference][differences]. For a test of what a failed
-     * navigation leaves as it was. In a turn of the actions, as the navigation it stands for.
+     * navigation leaves as it was. A navigation that fails by itself before that is undone as well, and is not told. In a
+     * turn of the actions, as the navigation it stands for.
      */
-    suspend fun beforeNavigation(target: CubePlace, intent: CubeIntent) = probe(target.path, intent)
+    suspend fun beforeNavigation(target: CubePlace, intent: CubeIntent) = try {
+        probe(target.path, intent)
+    } finally {
+        // no navigation follows to end what the trial began: whoever waits for the slot gives up here
+        app.abandonTrial()
+    }
 
     private suspend fun probe(steps: List<CubePlace>, intent: CubeIntent) {
         val ids = IdentityHashMap<Any, Int>()

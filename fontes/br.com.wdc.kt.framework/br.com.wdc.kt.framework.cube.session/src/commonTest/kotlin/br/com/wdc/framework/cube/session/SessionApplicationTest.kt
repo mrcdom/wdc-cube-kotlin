@@ -16,6 +16,7 @@ import br.com.wdc.framework.api.session.SessionStructs
 import br.com.wdc.framework.api.session.SessionStructs.SessionUser
 import br.com.wdc.framework.api.session.SessionStructs.SignedIn
 import br.com.wdc.framework.api.session.SignOut
+import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.framework.cube.EmptyScope
@@ -269,8 +270,28 @@ class SessionApplicationTest {
         val atLogin: Boolean get() = presenterAt(LOGIN) != null
 
         override suspend fun sessionEnded(how: SessionEnd) {
+            if (breaks) throw IllegalStateException("the login would not open")
             if (how == SessionEnd.LOST) flip(LOGIN)
         }
+
+        var breaks = false
+        val alerts = ArrayList<String>()
+
+        override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
+            alerts += "$message: ${e.message}"
+        }
+    }
+
+    @Test
+    fun aHookThatFails_isTold_andTheCallerIsStillAnsweredTheRefusal() = runTest {
+        val app = WithLogin(Server())
+        app.startSession(JDOE, null)
+        app.breaks = true
+
+        val refused = assertFailsWith<ApiException> { app.call(NotesQuery()) }
+
+        assertEquals(Api.Error.SESSION_EXPIRED, refused.error)
+        assertEquals(listOf("After the session was lost: the login would not open"), app.alerts)
     }
 
     @Test

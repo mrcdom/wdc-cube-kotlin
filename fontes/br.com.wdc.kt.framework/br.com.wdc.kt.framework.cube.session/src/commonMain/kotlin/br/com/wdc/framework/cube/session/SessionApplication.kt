@@ -238,7 +238,16 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
         run()
     } catch (refused: ApiException) {
         // what the user's state changes, it changes in a turn of the actions: a load off the turn calls here too
-        if (refused.error == Api.Error.SESSION_EXPIRED && !action.contract.public) runAction { sessionLost() }
+        if (refused.error == Api.Error.SESSION_EXPIRED && !action.contract.public) {
+            try {
+                runAction { sessionLost() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (failed: Exception) {
+                // the way to the login, say: told here, for the caller is answered the refusal, as [actions] promises
+                alertUnexpectedError(LOG, "After the session was lost", failed)
+            }
+        }
         throw refused
     }
 
@@ -252,13 +261,16 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
 
     /**
      * The session ended, as [how] says; [user] is already `null`. It runs in the turn of what ended the session, so a
-     * session lost may go to the login right here. Nothing unless overridden.
+     * session lost may go to the login right here. [SessionEnd.UNDONE] may come once the application is released, with
+     * no screen left to go to. Nothing unless overridden.
      */
     protected open suspend fun sessionEnded(how: SessionEnd) {}
 
     /**
      * A renewal of the session answered [user], the one signed in, with the name and the roles they have now: in a
-     * turn of the application's actions, after [SessionApplication.user] took it. Nothing unless overridden.
+     * turn of the application's actions, after [SessionApplication.user] took it. The call that
+     * asked for the renewal waits for it, and fails with what it fails with: a navigation is better launched
+     * ([launchNavigation]), to run after that call. Nothing unless overridden.
      */
     protected open suspend fun userRenewed(user: SessionUser) {}
 

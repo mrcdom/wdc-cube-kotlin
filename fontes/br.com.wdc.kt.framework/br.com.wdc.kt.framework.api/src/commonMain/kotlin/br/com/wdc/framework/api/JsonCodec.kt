@@ -155,7 +155,8 @@ object Codecs {
 
     /**
      * [nullable], except that an enum's name this side does not know ([enumOf]) reads as `null` too: a newer server may
-     * answer with an item an older client does not have. The nullable fields of a [JsonRecord] are read by it.
+     * answer with an item an older client does not have. The nullable fields of a [JsonRecord] are read by it. A codec that only
+     * delegates to [enumOf] (an enum's own companion) is not seen as one.
      */
     fun <T : Any> knownOrNull(codec: JsonCodec<T>): JsonCodec<T?> {
         if (codec !is EnumCodec<*>) return nullable(codec)

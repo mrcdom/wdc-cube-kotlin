@@ -46,10 +46,14 @@ object PlaceKeysCheck {
         val out = ArrayList<String>()
         val files = Files.walk(sources).use { all -> all.filter { it.isRegularFile() && it.name.endsWith(".kt") }.sorted().toList() }
         // a class that only ends in Keys (the names of what a client keeps, say) is no keys class
-        val classOf = files.filter { it.name.endsWith("Keys.kt") }.associateWith { classIn(it, loader) }
-            .filterValues { CubeKeys::class.java.isAssignableFrom(it) }
+        val (ofPlaces, others) = files.filter { it.name.endsWith("Keys.kt") }.map { it to classIn(it, loader) }
+            .partition { (_, type) -> CubeKeys::class.java.isAssignableFrom(type) }
+        val classOf = ofPlaces.toMap()
+        for ((_, type) in others) {
+            if (placeOf(type) != null) out += "${type.simpleName} declares a PLACE and does not extend CubeKeys"
+        }
         val keysFiles = classOf.keys
-        if (keysFiles.isEmpty()) return listOf("No keys class under $sources")
+        if (keysFiles.isEmpty()) return out + "No keys class under $sources"
 
         // the prefixes, and the names that start with them
         val prefixes = LinkedHashMap<Path, String>()

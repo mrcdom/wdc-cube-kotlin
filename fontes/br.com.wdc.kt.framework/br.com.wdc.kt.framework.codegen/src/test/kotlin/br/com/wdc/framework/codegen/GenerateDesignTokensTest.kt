@@ -112,7 +112,7 @@ class GenerateDesignTokensTest {
                 },
                 "ink": { "D@value": "#1D2A28" }
               },
-              "space": { "D@type": "dimension", "4": { "D@value": "4px" } }
+              "space": { "D@type": "dimension", "4": { "D@value": "4px" }, "2xl": { "D@value": "40px" }, "extra-wide": { "D@value": "60px" } }
             }
             """.trimIndent().replace("D@", "$"),
         )
@@ -128,6 +128,8 @@ class GenerateDesignTokensTest {
               --books-color-brand-soft-tint: #DCEFEC;
               --books-color-ink: #1D2A28;
               --books-space-4: 4px;
+              --books-space-2xl: 40px;
+              --books-space-extra-wide: 60px;
             }
 
             .dark {
@@ -141,7 +143,9 @@ class GenerateDesignTokensTest {
         assertTrue(kotlin.contains("const val Brand900: Long = 0xFF0B3D3AL"), kotlin)
         assertTrue(kotlin.contains("const val BrandSoftTint: Long = 0xFFDCEFECL"), kotlin)
         assertTrue(kotlin.contains("const val Space4: Int = 4"), "no name starts with a digit: $kotlin")
+        assertTrue(kotlin.contains("const val Space2xl: Int = 40") && kotlin.contains("const val ExtraWide: Int = 60"), kotlin)
         val typeScript = files.content("tokens.ts")
+        assertTrue(typeScript.contains("    4: 4,\n    '2xl': 40,\n    extraWide: 60,\n"), typeScript)
         assertTrue(typeScript.contains("    brand900: '#0B3D3A',\n    brandSoftTint: '#DCEFEC',\n    ink: "), typeScript)
     }
 
@@ -166,6 +170,18 @@ class GenerateDesignTokensTest {
         assertEquals(
             "Tokens with one name, brand900: [color.brand.900, color.brand900]",
             refusalOf("""{ "color": { "D@type": "color", "brand": { "900": { "D@value": "#0B3D3A" } }, "brand900": { "D@value": "#0B3D3A" } } }"""),
+        )
+        for ((first, second) in listOf("\"softTint\"" to "\"soft-tint\"", "\"ink\"" to "\"Ink\"", "\"4\"" to "\"color4\"")) {
+            val refused = refusalOf("""{ "color": { "D@type": "color", $first: { "D@value": "#0B3D3A" }, $second: { "D@value": "#0B3D3A" } } }""")!!
+            assertTrue(refused.startsWith("Tokens with one name, "), refused)
+        }
+        assertEquals(
+            "Tokens with one name, color-brand-x: [color.brand.x, colorBrand.x]",
+            refusalOf("""{ "color": { "D@type": "color", "brand": { "x": { "D@value": "#0B3D3A" } } }, "colorBrand": { "D@type": "color", "x": { "D@value": "#0B3D3A" } } }"""),
+        )
+        assertEquals(
+            "A token's name has letters, digits and single hyphens: color.a b",
+            refusalOf("""{ "color": { "D@type": "color", "a b": { "D@value": "#0B3D3A" } } }"""),
         )
         assertEquals("A token outside a group: ink", refusalOf("""{ "ink": { "D@type": "color", "D@value": "#0B3D3A" } }"""))
         assertEquals("A token without a value: color.ink", refusalOf("""{ "color": { "D@type": "color", "ink": {} } }"""))

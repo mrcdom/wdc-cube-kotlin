@@ -16,7 +16,8 @@ import kotlin.math.roundToInt
  * It writes, each target optional: a Kotlin object, in one or more packages, which every Kotlin view reads (Compose,
  * the native views, a Kotlin/JS client); a TypeScript constant; and CSS custom properties, in `:root`.
  *
- * Groups are the top-level keys of the file; a token is an object with `$value`, its `$type` its own or its group's.
+ * Groups are the top-level keys of the file, and may hold groups, whose names join the token's (`brand.900`); a token
+ * is an object with `$value`, its `$type` its own or the nearest group's. Two tokens never share a name in any output.
  * Colors are `#RRGGBB` or `#RRGGBBAA`; dimensions whole pixels (`<n>px`); font weights numbers; font families lists of
  * names.
  *
@@ -94,7 +95,10 @@ object GenerateDesignTokens {
         val kebab: String get() = "${kebab(group)}-${kebab(name.replace('.', '-'))}"
 
         /** Its name as a member of its group: `primaryLight`, `brand900`. */
-        val member: String get() = name.split('.').reduce { path, next -> path + pascal(next) }
+        val member: String get() = name.split('.', '-').reduce { path, next -> path + pascal(next) }
+
+        /** Its name in Kotlin, where none starts with a digit: `Brand900`, and `Space4` for `space.4`. */
+        internal val constant: String get() = pascal(member).let { if (it.first().isDigit()) pascal(group) + it else it }
     }
 
     /** Every file of the configured targets, by its path from the configuration's base. */
@@ -120,17 +124,39 @@ object GenerateDesignTokens {
     private fun read(file: Path): Map<String, List<Token>> {
         val root = JsonParser.parseString(file.readText()).asJsonObject
         val rootType = root.get("\$type")?.asString
-        return root.entrySet().filter { !it.key.startsWith("$") }.associate { (groupName, element) ->
+        val groups = root.entrySet().filter { !it.key.startsWith("$") }.associate { (groupName, element) ->
             val group = element as? JsonObject ?: error("$groupName is no group of tokens")
             check(!group.has("\$value")) { "A token outside a group: $groupName" }
             val tokens = ArrayList<Token>()
             flatten(groupName, "", group, rootType, tokens)
-            for ((member, same) in tokens.groupBy { it.member }) {
-                check(same.size == 1) { "Tokens with one name, $member: ${same.map { "$groupName.${it.name}" }}" }
-            }
             groupName to tokens
         }
+        requireNames(groups)
+        return groups
     }
+
+    /** Each output can write every name, and two tokens never share one: the last would win in silence, or not compile. */
+    private fun requireNames(groups: Map<String, List<Token>>) {
+        fun distinct(tokens: List<Token>, nameOf: (Token) -> String) {
+            for ((name, same) in tokens.groupBy(nameOf)) {
+                check(same.size == 1) { "Tokens with one name, $name: ${same.map { "${it.group}.${it.name}" }}" }
+            }
+        }
+        for ((name, same) in groups.keys.groupBy(::pascal)) check(same.size == 1) { "Groups with one name, $name: $same" }
+        for ((group, tokens) in groups) {
+            check(IDENTIFIER.matches(group)) { "A group's name is a letter, then letters and digits: $group" }
+            for (token in tokens) {
+                check(NAME.matches(token.name)) { "A token's name has letters, digits and single hyphens: $group.${token.name}" }
+            }
+            distinct(tokens) { it.member }
+            distinct(tokens) { it.constant }
+        }
+        distinct(groups.values.flatten()) { it.kebab }
+    }
+
+    private val IDENTIFIER = Regex("[A-Za-z][A-Za-z0-9]*")
+    private val NAME = Regex("[A-Za-z0-9]+([.-][A-Za-z0-9]+)*")
+    private val NUMBER = Regex("0|[1-9][0-9]*")
 
     /** Adds to [out] the tokens of [node], the group at [path] inside [group], and of the groups inside it. */
     private fun flatten(group: String, path: String, node: JsonObject, inheritedType: String?, out: MutableList<Token>) {
@@ -202,7 +228,9 @@ object GenerateDesignTokens {
         return text.removeSuffix("px").toInt()
     }
 
-    private fun family(value: JsonElement): List<String> = value.asJsonArray.map { it.asString }
+    private fun family(value: JsonElement): List<String> = value.asJsonArray.map { it.asString }.onEach {
+        require(it.isNotBlank() && it.none { c -> c == '"' || c == '\\' }) { "Not the name of a font: $it" }
+    }
 
     /** The names as CSS lists them: a keyword (`system-ui`, `sans-serif`) is none once quoted, so only what needs it is. */
     private fun cssFamily(names: List<String>): String =
@@ -236,8 +264,7 @@ object GenerateDesignTokens {
             if (index > 0) appendLine()
             appendLine("    object ${pascal(entry.key)} {")
             for (token in entry.value) {
-                // a name of Kotlin does not start with a digit: `space.4` is `Space.Space4`
-                val name = pascal(token.member).let { if (it.first().isDigit()) pascal(entry.key) + it else it }
+                val name = token.constant
                 val declaration = when (token.type) {
                     "color" -> "const val $name: Long = ${argb(token.value.asString)}"
                     "dimension" -> "const val $name: Int = ${px(token.value)}"
@@ -265,9 +292,11 @@ object GenerateDesignTokens {
                     "color" -> "'${cssColor(token.value.asString)}'"
                     "dimension" -> "${px(token.value)}"
                     "fontWeight" -> "${token.value.asInt}"
-                    else -> "'${cssFamily(family(token.value))}'"
+                    else -> "'${cssFamily(family(token.value)).replace("'", "\\'")}'"
                 }
-                appendLine("    ${token.member}: $value,")
+                // `2xl` is no name of TypeScript: a key that is neither a name nor a number goes as text
+                val key = token.member.let { if (IDENTIFIER.matches(it) || NUMBER.matches(it)) it else "'$it'" }
+                appendLine("    $key: $value,")
             }
             appendLine("  },")
         }

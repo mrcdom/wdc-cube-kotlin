@@ -350,4 +350,28 @@ class UndoProbeTest {
         assertEquals(2, probe.navigationsProbed)
         probe.assertUndoable()
     }
+
+    @Test
+    fun aRequestThatWaitsWhileATrialAloneRuns_givesUpWithIt() = runTest {
+        val app = App()
+        val probe = UndoProbe.install(app)
+        app.go("a")
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        app.gate = gate
+        val trial = launch { probe.beforeNavigation(PAGE, CubeIntent().apply { setParameter("p", "b") }) }
+        testScheduler.runCurrent()
+        var waited: Boolean? = null
+        val waiting = launch { waited = app.go("c") }
+        testScheduler.runCurrent()
+        app.gate = null
+        gate.complete(Unit)
+        trial.join()
+        testScheduler.advanceUntilIdle()
+        val ended = waiting.isCompleted
+        waiting.cancel()
+
+        assertTrue(ended, "nobody is left waiting")
+        assertEquals(false, waited)
+        assertTrue(app.go("d"))
+    }
 }

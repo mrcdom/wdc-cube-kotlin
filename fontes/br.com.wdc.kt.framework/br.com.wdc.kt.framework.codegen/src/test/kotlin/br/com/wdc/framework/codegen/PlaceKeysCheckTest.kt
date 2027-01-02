@@ -16,6 +16,15 @@ class PlaceKeysCheckTest {
     }
 
     @Test
+    fun aClassWithAPlaceThatDoesNotExtendCubeKeys_isAProblem() {
+        val lost = Path.of("src/test/kotlin/br/com/wdc/framework/codegen/sample/lost")
+        assertEquals(
+            listOf("LostKeys declares a PLACE and does not extend CubeKeys", "No keys class under $lost"),
+            PlaceKeysCheck.problems(lost, emptyList()),
+        )
+    }
+
+    @Test
     fun aFolderWithNoKeysClassOfAPlace_isAProblem() {
         val only = Path.of("src/test/kotlin/br/com/wdc/framework/codegen/sample/ids")
         assertEquals(listOf("No keys class under $only"), PlaceKeysCheck.problems(only, emptyList()))

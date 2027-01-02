@@ -401,12 +401,13 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
      * Asks for [work] to run as an action of the application, from outside one, and outside a coroutine too — a timer,
      * a listener, a notice from another server —: it waits for its turn ([runAction]), so it never runs in the middle
      * of another action, nor of a navigation that runs as one. Whatever it fails with, an [Error] too, goes to
-     * [alertUnexpectedError]. The job ends with it; once the application is released, nothing runs.
+     * [alertUnexpectedError]; a cancellation only ends it. The job ends with it. Once the application is released,
+     * nothing starts, not even what was waiting for its turn.
      */
     fun launchAction(work: suspend () -> Unit): Job = launchScope.launch {
         if (deliveriesStopped) return@launch
         try {
-            runAction(work)
+            runAction { if (!deliveriesStopped) work() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {

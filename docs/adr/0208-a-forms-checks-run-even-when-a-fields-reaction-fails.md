@@ -9,13 +9,13 @@ An input to a form field keeps the value, then runs the presenter's reaction (`o
 
 ## Decision
 
-**The checks run.** The reaction and the checks each have a guard of their own. A reaction that fails with an exception is told to the presenter (`onActionFailure`, which shows the unexpected-error alert), and the checks then run over the value the field holds.
+**The checks run.** The reaction and the checks each have a guard of their own. A reaction that fails with an exception is told to the presenter (`onActionFailure`, by default the application's `alertUnexpectedError`), and the checks then run over the value the field holds.
 
 ## Consequences
 
 - The marks always speak of the value on the screen: a field corrected by the user loses its mark even when the reaction fails.
 - A check may read something the failed reaction did not finish. It reads the scope as it is, as it does after a `submit()`.
-- An `Error` passes the guard, and the checks do not run.
+- An `Error` and a cancellation pass the guard, and the checks do not run; nor do they once the reaction left the screen, its presenter released.
 - `FormChecksTest` shows it.
 
 ## Alternatives considered
