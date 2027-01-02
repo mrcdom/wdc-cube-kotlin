@@ -98,7 +98,8 @@ class Delivery<T> internal constructor(
 
     /**
      * No answer of the starts so far is applied. While a navigation runs, even one of another coroutine, once it is
-     * accepted ([CubeApplication.afterCommit]): one that fails gives up no load.
+     * accepted ([CubeApplication.afterCommit]): one that fails gives up no load, whatever its presenters cancel as they
+     * leave.
      */
     fun cancel() = onceAccepted {
         // making the earlier starts stale is all it does
@@ -106,9 +107,11 @@ class Delivery<T> internal constructor(
 
     /**
      * Makes the earlier starts stale and runs [effect] with the token they give way to: at once, or when the
-     * navigation in progress is accepted, unless another start or cancel was asked after this one by then.
+     * navigation in progress is accepted, unless another start or cancel was asked after this one by then. Nothing on
+     * the way back of a failed navigation: what it made asks nothing of what stays, as it leaves.
      */
     private fun onceAccepted(effect: (token: Long) -> Unit) {
+        if (owner.app.navigation?.isGoingBack == true) return
         val token = asked.incrementAndFetch()
         owner.app.afterCommit {
             if (token == asked.load() && takeEffect(token)) effect(token)

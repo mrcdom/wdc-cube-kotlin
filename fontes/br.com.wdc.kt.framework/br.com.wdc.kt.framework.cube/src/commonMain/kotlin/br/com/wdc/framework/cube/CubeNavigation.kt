@@ -3,6 +3,7 @@ package br.com.wdc.framework.cube
 
 import br.com.wdc.framework.commons.concurrent.concurrentMutableMapOf
 import br.com.wdc.framework.commons.log.Log
+import kotlin.concurrent.Volatile
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
@@ -40,6 +41,14 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
 
     /** Going back, or running the effects: an effect asked for from here on runs at once. */
     private var effectsDone = false
+
+    /**
+     * It failed and is releasing what it made and giving the fields back: what its presenters ask as they leave is no
+     * part of any composition. Read from any thread; only that long, since a [Delivery] cannot tell who asks.
+     */
+    @Volatile
+    internal var isGoingBack = false
+        private set
 
     /** A probe's trial ([NavigationProbe]): everything but the commit, then undone as a failure would be. */
     internal var trial = false
@@ -222,6 +231,7 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
         // what waited for the commit never runs; an effect a release asks for from here on runs at once
         effectsDone = true
         effects.clear()
+        isGoingBack = true
         try {
             // the presenters made for the failed composition go first: what their release changes is undone too
             try {
@@ -237,6 +247,7 @@ internal class CubeNavigation<T : CubeApplication>(app: CubeApplication) {
                 joined(caught, undoFailed)
             }
         } finally {
+            isGoingBack = false
             try {
                 // a probe's trial publishes nothing: the navigation that follows it does
                 if (!trial) app.updateHistory()

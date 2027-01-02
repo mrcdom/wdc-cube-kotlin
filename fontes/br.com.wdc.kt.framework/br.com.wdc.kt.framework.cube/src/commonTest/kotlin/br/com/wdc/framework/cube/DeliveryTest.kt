@@ -245,6 +245,31 @@ class DeliveryTest {
         assertEquals(listOf("page 2"), app.list.scope.rows)
     }
 
+    /** A piece of the list that gives up the list's load, and asks for another, when it leaves. */
+    private class LeavingPart(private val list: ListPresenter, private val started: () -> Unit) :
+        ChildPresenter<App, ListPresenter, EmptyScope>(list, EmptyScope()) {
+        override fun release() {
+            list.load.cancel()
+            list.load.start { started(); listOf("what the part left") }
+        }
+    }
+
+    @Test
+    fun whatAFailedNavigationMade_givesUpNoLoad_norStartsOne_asItLeaves() = runTest {
+        val answer = CompletableDeferred<List<String>>()
+        val app = appWithALoadOnItsWay(answer)
+        var called = false
+
+        app.failToGo { list -> LeavingPart(list) { called = true } }
+        runCurrent()
+        assertFalse(called, "nothing started on the way back")
+        answer.complete(listOf("page 2"))
+        runCurrent()
+
+        assertEquals(listOf("page 2"), app.list.scope.rows)
+        assertEquals(0, app.deliveriesPending)
+    }
+
     @Test
     fun anAcceptedNavigationThatStartsTheSameDelivery_makesTheLoadOnItsWayStale() = runTest {
         val answer = CompletableDeferred<List<String>>()

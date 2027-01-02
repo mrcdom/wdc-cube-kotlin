@@ -1,7 +1,7 @@
 # 0201. A failed navigation leaves a load on its way, and the probe's trial leaves nothing
 
 - **Date:** 2027-01-01
-- **Status:** Accepted; amends [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md), [0050](0050-a-load-runs-off-the-turn-of-the-actions.md), [0131](0131-a-load-reports-how-far-it-got.md) and [0144](0144-an-address-may-take-the-place-of-the-entries-back-to-where-a-place-began.md); amended by [0202](0202-an-action-inside-a-navigation-publishes-no-address.md)
+- **Status:** Accepted; amends [0042](0042-what-a-failed-navigation-cannot-undo-waits-for-its-commit.md), [0050](0050-a-load-runs-off-the-turn-of-the-actions.md), [0131](0131-a-load-reports-how-far-it-got.md) and [0144](0144-an-address-may-take-the-place-of-the-entries-back-to-where-a-place-began.md); amended by [0202](0202-an-action-inside-a-navigation-publishes-no-address.md) and [0203](0203-the-way-back-of-a-failed-navigation-gives-up-no-load.md)
 
 ## Context
 
