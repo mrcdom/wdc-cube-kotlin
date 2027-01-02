@@ -2,7 +2,7 @@ package br.com.wdc.framework.api
 
 /**
  * A structure of an action whose [JsonCodec] is generated from its primary constructor, at compile time, by the
- * framework's symbol processor (`framework-api-processor`, run by KSP): plain Kotlin with no reflection, the same on
+ * framework's symbol processor (`framework-processor`, run by KSP): plain Kotlin with no reflection, the same on
  * every platform. The codec is an object of the class's package, named by the class's enclosing types and its own name
  * followed by `Codec` (`ProductStructs.ProductItem` → `ProductStructsProductItemCodec`), and the class's companion
  * hands it out, so the class is still its own codec:

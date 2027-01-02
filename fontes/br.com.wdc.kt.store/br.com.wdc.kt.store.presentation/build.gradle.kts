@@ -41,5 +41,5 @@ kotlin {
 
 dependencies {
     // writes the JSON of each @ScopeStruct, once, for every target (the root build wires the generated folder)
-    add("kspCommonMainMetadata", project(":framework-api-processor"))
+    add("kspCommonMainMetadata", project(":framework-processor"))
 }

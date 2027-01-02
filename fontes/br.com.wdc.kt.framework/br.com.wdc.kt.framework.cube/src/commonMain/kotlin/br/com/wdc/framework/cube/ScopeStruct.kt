@@ -2,7 +2,7 @@ package br.com.wdc.framework.cube
 
 /**
  * A structure of a scope whose JSON is generated from its primary constructor, at compile time, by the framework's
- * symbol processor (`framework-api-processor`, run by KSP): plain Kotlin with no reflection, the same on every
+ * symbol processor (`framework-processor`, run by KSP): plain Kotlin with no reflection, the same on every
  * platform. The generated code is an object of the class's package, named by the class's enclosing types and its own
  * name followed by `Json`, and the class writes itself through it:
  *

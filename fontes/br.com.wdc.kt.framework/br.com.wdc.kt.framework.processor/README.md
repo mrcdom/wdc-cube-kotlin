@@ -1,4 +1,4 @@
-# framework-api-processor
+# framework-processor
 
 The symbol processors (KSP) of the framework: one writes the codecs of the actions' structures, the other the JSON of [the scopes' structures](#the-structures-of-the-scopes).
 
@@ -17,7 +17,7 @@ data class ProductItem(
 
 The code is plain Kotlin, with no reflection: one `out.name(…)` per parameter of the primary constructor, in their order, and a `read` that takes them back through `CodecFields`, by name, with the refusals of `framework-api`. It compiles for every target, and it is generated, not committed.
 
-**Platforms:** JVM (it runs in the build). Published on Maven Central as `io.github.mrcdom.wdc.kt:framework-api-processor` (from 0.6.0). It depends on the KSP API only: it writes the names of the types of `framework-api` and `framework-cube`, not the types.
+**Platforms:** JVM (it runs in the build). Published on Maven Central as `io.github.mrcdom.wdc.kt:framework-processor` (from 0.6.0). It depends on the KSP API only: it writes the names of the types of `framework-api` and `framework-cube`, not the types.
 
 ## The rules
 
@@ -60,11 +60,11 @@ plugins {
 }
 
 dependencies {
-    add("kspCommonMainMetadata", project(":framework-api-processor"))
+    add("kspCommonMainMetadata", project(":framework-processor"))
 }
 ```
 
-A JVM module takes it as `ksp(project(":framework-api-processor"))`, or `kspTest(…)` for its tests' structures (`kspTestFixtures(…)` for those of its test fixtures, as in `framework-api-server`). KSP has no run for `commonTest`: a structure declared in the common tests keeps a codec written by hand.
+A JVM module takes it as `ksp(project(":framework-processor"))`, or `kspTest(…)` for its tests' structures (`kspTestFixtures(…)` for those of its test fixtures, as in `framework-api-server`). KSP has no run for `commonTest`: a structure declared in the common tests keeps a codec written by hand.
 
 ## Tests
 
@@ -75,13 +75,13 @@ A JVM module takes it as `ksp(project(":framework-api-processor"))`, or `kspTest
 ## Files
 
 ```
-src/main/kotlin/br/com/wdc/framework/api/processor/
+src/main/kotlin/br/com/wdc/framework/processor/
 ├── JsonRecordProcessor.kt    # JsonRecordProcessorProvider, JsonRecordProcessor
 ├── ScopeStructProcessor.kt   # ScopeStructProcessorProvider, ScopeStructProcessor
 └── Symbols.kt                # What both read of the symbols, and how they write a name
 src/main/resources/META-INF/services/
 └── com.google.devtools.ksp.processing.SymbolProcessorProvider
-src/test/kotlin/br/com/wdc/framework/api/processor/
+src/test/kotlin/br/com/wdc/framework/processor/
 ├── JsonRecordProcessorTest.kt
 └── ScopeStructProcessorTest.kt
 ```

@@ -14,7 +14,7 @@ dependencies {
     implementation(libs.kotlin.reflect)
 
     // the JSON of the sample application's structures
-    kspTest(project(":framework-api-processor"))
+    kspTest(project(":framework-processor"))
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.h2)

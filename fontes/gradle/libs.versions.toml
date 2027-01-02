@@ -25,9 +25,9 @@ okhttp = "5.5.1"
 compose-multiplatform = "1.13.0"
 maven-publish = "0.37.0"
 dokka = "2.3.1"
-# the symbol processor that writes the codecs of the actions' structures (framework-api-processor)
+# the symbol processors that write the codecs of the actions' structures and the JSON of the scopes' (framework-processor)
 ksp = "2.3.16"
-# compiles Kotlin in a test, with KSP, for the tests of framework-api-processor
+# compiles Kotlin in a test, with KSP, for the tests of framework-processor
 kctfork = "0.16.0"
 
 [libraries]

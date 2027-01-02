@@ -1,4 +1,4 @@
-package br.com.wdc.framework.api.processor
+package br.com.wdc.framework.processor
 
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSClassDeclaration

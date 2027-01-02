@@ -1,4 +1,4 @@
-package br.com.wdc.framework.api.processor
+package br.com.wdc.framework.processor
 
 import com.google.devtools.ksp.getAllSuperTypes
 import com.google.devtools.ksp.getDeclaredFunctions

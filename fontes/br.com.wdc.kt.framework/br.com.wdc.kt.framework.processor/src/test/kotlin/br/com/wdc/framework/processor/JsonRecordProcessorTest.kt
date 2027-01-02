@@ -1,4 +1,4 @@
-package br.com.wdc.framework.api.processor
+package br.com.wdc.framework.processor
 
 import br.com.wdc.framework.api.Api
 import br.com.wdc.framework.api.ApiException

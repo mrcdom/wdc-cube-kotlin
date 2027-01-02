@@ -91,7 +91,7 @@ subprojects {
     }
 
     // A multiplatform module that runs a symbol processor on its common code (`kspCommonMainMetadata`: the codecs of
-    // its actions' structures, by framework-api-processor) generates it once, into the common source set, so every
+    // the actions' structures and the JSON of the scopes', by framework-processor) generates it once, into the common source set, so every
     // target compiles the same code, the common metadata included. The generated folder is a plain path, not the KSP
     // task's output (that task reads the common sources, and would read its own output), so the tasks that read the
     // common sources wait for it by name.
@@ -132,7 +132,7 @@ val publishedModules = mapOf(
     "framework-cube-test" to "The client of a Cube MVP application under test: off-turn calls run or held, the history it publishes, in-memory storages, a fixed clock and locale, view mocks and dialogs",
     "framework-cube-session" to "A Cube MVP application with a signed-in user: the sign-in, its resume by a persistent token, its renewal and its end, with the hooks an application uses",
     "framework-api" to "The actions' contract for Kotlin Multiplatform: REST routes, codecs without reflection, declared errors, outcomes with timing, the runner over HTTP, the sign-in's SCRAM-SHA-256, the session actions and the client's session",
-    "framework-api-processor" to "The symbol processor (KSP) that writes the JSON codec of each structure of an action marked @JsonRecord, from its constructor, for every Kotlin Multiplatform target",
+    "framework-processor" to "The symbol processors (KSP) that write, from its constructor, the JSON codec of each structure of an action marked @JsonRecord and the JSON of each structure of a scope marked @ScopeStruct, for every Kotlin Multiplatform target",
     "framework-api-server" to "The server side of the actions: registry, invoker (caller, transaction, errors), the in-process runner, and the dispatcher of their HTTP requests with no web server of its own (writes carried out once, tasks, the OpenAPI document)",
     "framework-auth" to "The server side of the sign-in and the sessions: SCRAM challenges, JWT access tokens, refresh and persistent tokens, sign-in throttling, the session actions and the migration of their tables",
     "framework-domain" to "Data access contracts for Kotlin Multiplatform: repository, criteria, projection and transactions",

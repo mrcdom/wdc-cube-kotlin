@@ -49,5 +49,5 @@ kotlin {
 
 dependencies {
     // the codecs of the orders' structures (@JsonRecord), generated into the common code
-    add("kspCommonMainMetadata", project(":framework-api-processor"))
+    add("kspCommonMainMetadata", project(":framework-processor"))
 }
