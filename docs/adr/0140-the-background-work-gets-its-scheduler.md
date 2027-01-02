@@ -1,7 +1,7 @@
 # 0140. The background work gets its scheduler
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amended by [0165](0165-a-task-learns-it-is-no-longer-wanted-and-a-cancelled-one-leaves-the-queue.md) (a cancelled task leaves the queue at once); the registry's `start(scheduler)` became `init(scheduler, cleanUp)`, which pushes its stop on a `Defer` ([0185](0185-the-backend-starts-in-the-reference-shape.md)); the expiry interval is fixed at 30 seconds, by [ADR 0194](0194-the-registry-checks-the-expired-sessions-every-30-seconds.md)
+- **Status:** Accepted; amended by [0165](0165-a-task-learns-it-is-no-longer-wanted-and-a-cancelled-one-leaves-the-queue.md) (a cancelled task leaves the queue at once); the registry's `start(scheduler)` became `init(scheduler, cleanUp)`, which pushes its stop on a `Defer` ([0185](0185-the-backend-starts-with-one-clean-up.md)); the expiry interval is fixed at 30 seconds, by [ADR 0194](0194-the-registry-checks-the-expired-sessions-every-30-seconds.md)
 
 ## Context
 

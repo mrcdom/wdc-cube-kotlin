@@ -5,7 +5,7 @@
 
 ## Context
 
-The web clients' watch scripts rebuild a client and the open page has to reload; load tests need a known database at the start and the server's heap before and after each round. The reference implementation of this design has endpoints for these, registered only in a development mode; the backend had none.
+The web clients' watch scripts rebuild a client and the open page has to reload; load tests need a known database at the start and the server's heap before and after each round. The backend had no endpoint for these, and they must not exist in production.
 
 ## Decision
 

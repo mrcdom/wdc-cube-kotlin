@@ -9,7 +9,7 @@ It has five responsibilities:
 - **Landing page** (`/` and `/index.html`) — a card per deployed context, in order, each linking its `index.html` and showing the description the context gives in its `context.html`; its texts are the catalog's (`landing.*` of `:store-i18n`), in the language the request's `Accept-Language` names first (`LandingPageController`, with the design tokens of `resources/landing/tokens.css`)
 - **Instance mesh** (`/cluster`, WebSocket) — only with `cluster.peers`: tells the other instances of a session that ended, a user whose sessions were ended (their remote views are signed out everywhere), a product image that changed, a remote view session that moved (`ClusterMesh`) — [several instances](../../../docs/running-several-instances.md)
 
-On startup (`BackendServer`, with its `BusinessContext` and the remote host's `RemoteHostBootstrap`), it builds the connection pool, creates the missing tables and runs the migrations. Everything it starts is pushed on one clean-up, which the shutdown hook runs, also after a start that failed ([ADR 0185](../../../docs/adr/0185-the-backend-starts-in-the-reference-shape.md)). It does not start without `security.jwt.secret` (see Configuration).
+On startup (`BackendServer`, with its `BusinessContext` and the remote host's `RemoteHostBootstrap`), it builds the connection pool, creates the missing tables and runs the migrations. Everything it starts is pushed on one clean-up, which the shutdown hook runs, also after a start that failed ([ADR 0185](../../../docs/adr/0185-the-backend-starts-with-one-clean-up.md)). It does not start with a `security.jwt.secret` that is too short (see Configuration).
 
 ```bash
 cd fontes && ./gradlew :backend:run

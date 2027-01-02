@@ -43,7 +43,7 @@ val updated = columns.execute(EN_PRODUCT.ID.eq(id)) // false, and no UPDATE, whe
 - Each `set` answers whether it set its column; `changed(field)` asks the same of a field no column holds. What the update does after it reads those answers.
 - `execute(where)` answers whether a row changed; with no column set it runs nothing and answers `false`. `isEmpty` says whether one was set.
 
-The columns are kept in a map and the `UPDATE` is made only at `execute`, so no first `.set(ID, id)` opens it. It goes through the `DSLContext`'s listeners like any other statement, the `DataGuard` among them. What the repository passes as the projection and the old state stays its own: without a projection, its default one (with the image, or the password, which a read leaves out); with neither, the empty entity as the old state, so that only the fields with a value go in. The four Store repositories are written with it, as the reference.
+The columns are kept in a map and the `UPDATE` is made only at `execute`, so no first `.set(ID, id)` opens it. It goes through the `DSLContext`'s listeners like any other statement, the `DataGuard` among them. What the repository passes as the projection and the old state stays its own: without a projection, its default one (with the image, or the password, which a read leaves out); with neither, the empty entity as the old state, so that only the fields with a value go in. The four Store repositories are written with it.
 
 ## Consequences
 

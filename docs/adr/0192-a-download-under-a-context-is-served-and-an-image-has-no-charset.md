@@ -5,7 +5,7 @@
 
 ## Context
 
-Two answers of the full backend were not what its routes meant, and the reference implementation of this design answers them the same way:
+Two answers of the full backend were not what its routes meant:
 
 - The single-page fallback let only a root `/dispatcher` through. A remote page's download under its context, `GET /<context>/dispatcher/<route>/download/<n>`, which `DownloadController` serves, was redirected (302) to `/<context>/index.html`, so a page served under a context could not download what its session offered.
 - The server's default content type is JSON (`config.http.defaultContentType`), and the web server adds its charset to the type a route sets: the product image was served as `image/png;charset=utf-8`. The route's own test runs on a server without that default, and did not see it.

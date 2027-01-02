@@ -5,7 +5,7 @@
 
 ## Context
 
-A page may load scripts, styles and fonts from a CDN. The reference implementation of this design serves them through the backend, fetched once and kept on disk, so a page works offline after the first load and the browser talks to one origin; the backend had no such route.
+A page may load scripts, styles and fonts from a CDN. Each load then depends on that CDN, and the browser talks to another origin. Served through the backend, fetched once and kept on disk, they work offline after the first load and come from one origin; the backend had no such route.
 
 ## Decision
 

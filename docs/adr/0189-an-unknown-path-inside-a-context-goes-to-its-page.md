@@ -5,7 +5,7 @@
 
 ## Context
 
-The server's last filter sent every path no route had, outside the API, the health checks, `/metrics`, the socket and the deployed contexts, back to the landing page (`/`). A path inside a deployed context that is no file of it, such as an address a single-page client keeps in its history, was answered 404 by the context's files. The reference implementation of this design does the opposite: it leaves an unknown path at the root alone, and sends an unknown path inside a context to that context's page.
+The server's last filter sent every path no route had, outside the API, the health checks, `/metrics`, the socket and the deployed contexts, back to the landing page (`/`). A path inside a deployed context that is no file of it, such as an address a single-page client keeps in its history, was answered 404 by the context's files. It was the wrong way around: the client that knows such an address is the context's page, and the landing page hid a mistyped address at the root.
 
 ## Decision
 

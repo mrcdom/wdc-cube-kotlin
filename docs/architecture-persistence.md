@@ -379,7 +379,7 @@ The backend runs on **H2** (default: a file in the data directory) or on **Postg
 
 The keys live in the `[database]` section of `config/application.toml` (or of `application.local.toml`, read over it), in the backend's working directory: `url`, `username`, `password`, `schema` (PostgreSQL only), `reset`, `logSql`, and `pool.*`. All of them, with their defaults, are in [`application.example.toml`](../fontes/work/config/application.example.toml).
 
-The startup order (`BackendServer`, then `BusinessContext` with the remote host, `RemoteHostBootstrap`, [ADR 0185](adr/0185-the-backend-starts-in-the-reference-shape.md)):
+The startup order (`BackendServer`, then `BusinessContext` with the remote host, `RemoteHostBootstrap`, [ADR 0185](adr/0185-the-backend-starts-with-one-clean-up.md)):
 
 1. Working directory (required: `--workdir=<folder>` or `STORE_WORKDIR`; without it the backend prints why and exits with code 2), logging (`LogBootstrap`: `config/logback.xml`, or the console only without it), and configuration (`config/application.toml`, with an optional `application.local.toml` over it, whose reading makes `data/`, `log/` and `tmp/`; `StoreConfig.config`); then the JWT secret, checked before the database is opened, cryptography and the scheduled executor.
 2. `SqlDataSourceSupport` builds the pool.
