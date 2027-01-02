@@ -87,6 +87,14 @@ class SessionApplicationTest {
         val host = TestHost(this)
         val hooks = ArrayList<String>()
 
+        /** What [userRenewed] fails with, when it does. */
+        var renewedFails: Exception? = null
+        val alerts = ArrayList<Throwable>()
+
+        override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
+            alerts += e
+        }
+
         override val runner: ActionRunner = server
 
         init {
@@ -103,6 +111,7 @@ class SessionApplicationTest {
 
         override suspend fun userRenewed(user: SessionUser) {
             hooks += "renewed ${user.name} ${user.roles}"
+            renewedFails?.let { throw it }
         }
 
         fun token(): String? = clientPersistentStore().secure().get(TOKEN_KEY)
@@ -204,6 +213,21 @@ class SessionApplicationTest {
 
         assertEquals(RENAMED, app.user)
         assertEquals(listOf("started John Doe", "renewed Johnny Doe [CUSTOMER, MANAGER]"), app.hooks)
+    }
+
+    @Test
+    fun aRenewalWhoseHookFails_isARenewal_andTheFailureIsTold() = runTest {
+        val app = App(Server())
+        app.keepToken("persistent")
+        app.resumeSession()
+        val failure = IllegalStateException("the menu could not be drawn")
+        app.renewedFails = failure
+
+        assertTrue(app.session.renew("access"))
+
+        assertEquals("access-2", app.session.accessToken)
+        assertEquals(RENAMED, app.user)
+        assertEquals(listOf<Throwable>(failure), app.alerts)
     }
 
     @Test
