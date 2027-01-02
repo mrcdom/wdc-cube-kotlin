@@ -1,15 +1,15 @@
 package br.com.wdc.framework.cube
 
 import br.com.wdc.framework.commons.log.Log
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 
 /** The undo probe tries each navigation, undoes it, and reports what did not come back as it was. */
 class UndoProbeTest {
@@ -334,5 +334,44 @@ class UndoProbeTest {
         var lines: List<String> by prop(emptyList())
         var tags: Set<String> by prop(setOf("x", "y"))
         var counts: Map<String, Int> by prop(mapOf("x" to 1, "y" to 2))
+    }
+
+    @Test
+    fun theTrialAlone_failsANavigationAtItsLastMoment_andLeavesTheScreenAsItWas() = runTest {
+        val app = App()
+        val probe = UndoProbe.install(app)
+        app.go("a")
+        val published = app.published.size
+
+        app.runAction { probe.beforeNavigation(PAGE, CubeIntent().apply { setParameter("p", "b") }) }
+
+        assertEquals("a", app.page.scope.shown)
+        assertEquals(published, app.published.size)
+        assertEquals(2, probe.navigationsProbed)
+        probe.assertUndoable()
+    }
+
+    @Test
+    fun aRequestThatWaitsWhileATrialAloneRuns_givesUpWithIt() = runTest {
+        val app = App()
+        val probe = UndoProbe.install(app)
+        app.go("a")
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        app.gate = gate
+        val trial = launch { probe.beforeNavigation(PAGE, CubeIntent().apply { setParameter("p", "b") }) }
+        testScheduler.runCurrent()
+        var waited: Boolean? = null
+        val waiting = launch { waited = app.go("c") }
+        testScheduler.runCurrent()
+        app.gate = null
+        gate.complete(Unit)
+        trial.join()
+        testScheduler.advanceUntilIdle()
+        val ended = waiting.isCompleted
+        waiting.cancel()
+
+        assertTrue(ended, "nobody is left waiting")
+        assertEquals(false, waited)
+        assertTrue(app.go("d"))
     }
 }

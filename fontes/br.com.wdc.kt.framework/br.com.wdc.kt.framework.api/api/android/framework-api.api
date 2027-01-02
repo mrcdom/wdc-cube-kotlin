@@ -301,6 +301,7 @@ public final class br/com/wdc/framework/api/Codecs {
 	public final fun getSTRING ()Lbr/com/wdc/framework/api/JsonCodec;
 	public final fun getVOID ()Lbr/com/wdc/framework/api/JsonCodec;
 	public final fun isNull (Lbr/com/wdc/framework/commons/serialization/ExtensibleObjectInput;)Z
+	public final fun knownOrNull (Lbr/com/wdc/framework/api/JsonCodec;)Lbr/com/wdc/framework/api/JsonCodec;
 	public final fun listOf (Lbr/com/wdc/framework/api/JsonCodec;)Lbr/com/wdc/framework/api/JsonCodec;
 	public final fun listOf (Lbr/com/wdc/framework/api/JsonCodec;Ljava/lang/String;Ljava/lang/String;)Lbr/com/wdc/framework/api/JsonCodec;
 	public final fun nullable (Lbr/com/wdc/framework/api/JsonCodec;)Lbr/com/wdc/framework/api/JsonCodec;
@@ -345,6 +346,7 @@ public abstract interface class br/com/wdc/framework/api/JsonCodec {
 
 public abstract interface annotation class br/com/wdc/framework/api/JsonField : java/lang/annotation/Annotation {
 	public abstract fun name ()Ljava/lang/String;
+	public abstract fun nullable ()Z
 	public abstract fun omitNull ()Z
 	public abstract fun required ()Z
 }
@@ -365,12 +367,14 @@ public final class br/com/wdc/framework/api/ParamType {
 	public static final field Companion Lbr/com/wdc/framework/api/ParamType$Companion;
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public final fun getEnumNames ()Ljava/util/List;
 	public final fun getPattern ()Ljava/lang/String;
 	public final fun getSchemaFormat ()Ljava/lang/String;
 	public final fun getSchemaType ()Ljava/lang/String;
 }
 
 public final class br/com/wdc/framework/api/ParamType$Companion {
+	public final fun enumOf (Ljava/util/List;)Lbr/com/wdc/framework/api/ParamType;
 	public final fun getBOOLEAN ()Lbr/com/wdc/framework/api/ParamType;
 	public final fun getDOUBLE ()Lbr/com/wdc/framework/api/ParamType;
 	public final fun getINT ()Lbr/com/wdc/framework/api/ParamType;

@@ -17,6 +17,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /**
@@ -62,7 +64,9 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
      * What runs the presenters' actions, through [runner]. An action that is not public and is still refused for its
      * session (the server would not renew it, or ended it meanwhile) loses the session ([sessionLost], in a turn of
      * the actions) before the refusal, the [ApiException] `api.SESSION_EXPIRED`, reaches its caller: no way of
-     * calling skips it, a delivery's included. Any other failure is the caller's, as it came.
+     * calling skips it, a delivery's included. Any other failure is the caller's, as it came. A hook that fails
+     * meanwhile ([sessionEnded], [userRenewed]) is told to [alertUnexpectedError]: the caller is still answered what its
+     * action answered.
      */
     val actions: ActionRunner = object : ActionRunner {
         override suspend fun <O> run(action: ApiAction<O>): O = guarded(action) { runner.run(action) }
@@ -238,8 +242,21 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
         run()
     } catch (refused: ApiException) {
         // what the user's state changes, it changes in a turn of the actions: a load off the turn calls here too
-        if (refused.error == Api.Error.SESSION_EXPIRED && !action.contract.public) runAction { sessionLost() }
+        if (refused.error == Api.Error.SESSION_EXPIRED && !action.contract.public) {
+            tellingFailure("After the session was lost") { runAction { sessionLost() } }
+        }
         throw refused
+    }
+
+    /** Runs a hook in the middle of an action of someone else, whose answer its failure must not replace: it is told. */
+    private suspend fun tellingFailure(whenItFailed: String, hook: suspend () -> Unit) {
+        try {
+            hook()
+        } catch (failed: Exception) {
+            // a cancellation is the caller's only when the caller was cancelled: a timeout of the hook's own is a failure
+            currentCoroutineContext().ensureActive()
+            alertUnexpectedError(LOG, whenItFailed, failed)
+        }
     }
 
     // :: Hooks
@@ -250,14 +267,20 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
      */
     protected open suspend fun sessionStarted(user: SessionUser) {}
 
-    /** The session ended, as [how] says; [user] is already `null`. Nothing unless overridden. */
-    protected open fun sessionEnded(how: SessionEnd) {}
+    /**
+     * The session ended, as [how] says; [user] is already `null`. It runs in the turn of what ended the session, so a
+     * session lost may go to the login right here. [SessionEnd.UNDONE] may come once the application is released, with
+     * no screen left to go to. Nothing unless overridden.
+     */
+    protected open suspend fun sessionEnded(how: SessionEnd) {}
 
     /**
      * A renewal of the session answered [user], the one signed in, with the name and the roles they have now: in a
-     * turn of the application's actions, after [SessionApplication.user] took it. Nothing unless overridden.
+     * turn of the application's actions, after [SessionApplication.user] took it. The call that asked for the renewal
+     * waits for it, then goes on with the new session, even when this fails: a navigation is better launched
+     * ([launchNavigation]), to run after that call. Nothing unless overridden.
      */
-    protected open fun userRenewed(user: SessionUser) {}
+    protected open suspend fun userRenewed(user: SessionUser) {}
 
     // :: Internals
 
@@ -265,11 +288,11 @@ abstract class SessionApplication(places: List<CubePlace>, private val tokenKey:
      * The user a renewal answered becomes the application's, only when it is the signed-in user: a session replaced
      * meanwhile (another user's sign-in) does not touch it.
      */
-    private fun renewed(renewed: SessionUser) {
+    private suspend fun renewed(renewed: SessionUser) {
         val current = user ?: return
         if (current.id != renewed.id) return
         user = renewed
-        userRenewed(renewed)
+        tellingFailure("After the session was renewed") { userRenewed(renewed) }
     }
 
     /** Forgets the persistent token here, and ends the session with it on the server ([UserSession.signOut]). */

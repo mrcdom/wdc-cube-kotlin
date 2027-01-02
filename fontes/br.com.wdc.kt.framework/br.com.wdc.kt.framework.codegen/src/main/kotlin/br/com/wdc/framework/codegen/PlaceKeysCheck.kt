@@ -13,7 +13,8 @@ import kotlin.streams.toList
 
 /**
  * What a test checks of a presentation's keys classes (`XxxKeys`, each the only one that knows the names of its place
- * in the intent), found by their sources, since a scan of the classpath would not see the ones never loaded:
+ * in the intent: a class of a `XxxKeys.kt` that extends [CubeKeys]), found by their sources, since a scan of the
+ * classpath would not see the ones never loaded:
  *
  * - each declares a `PREFIX` of two lowercase letters, its own, and every name it declares starts with it; no name is
  *   in its tables (`P`, `A`) twice;
@@ -44,8 +45,15 @@ object PlaceKeysCheck {
     fun problems(sources: Path, places: Collection<CubePlace>, loader: ClassLoader = PlaceKeysCheck::class.java.classLoader): List<String> {
         val out = ArrayList<String>()
         val files = Files.walk(sources).use { all -> all.filter { it.isRegularFile() && it.name.endsWith(".kt") }.sorted().toList() }
-        val keysFiles = files.filter { it.name.endsWith("Keys.kt") }
-        if (keysFiles.isEmpty()) return listOf("No keys class under $sources")
+        // a class that only ends in Keys (the names of what a client keeps, say) is no keys class
+        val (ofPlaces, others) = files.filter { it.name.endsWith("Keys.kt") }.map { it to classIn(it, loader) }
+            .partition { (_, type) -> CubeKeys::class.java.isAssignableFrom(type) }
+        val classOf = ofPlaces.toMap()
+        for ((_, type) in others) {
+            if (placeOf(type) != null) out += "${type.simpleName} declares a PLACE and does not extend CubeKeys"
+        }
+        val keysFiles = classOf.keys
+        if (keysFiles.isEmpty()) return out + "No keys class under $sources"
 
         // the prefixes, and the names that start with them
         val prefixes = LinkedHashMap<Path, String>()
@@ -68,7 +76,7 @@ object PlaceKeysCheck {
         for (file in files) {
             for (match in ACCESS.findAll(file.readText())) {
                 val (method, kind, name) = match.destructured
-                if (!file.name.endsWith("Keys.kt")) {
+                if (file !in keysFiles) {
                     out += "${file.name}: $method(${name.trim()}): only the keys read or write the intent by name"
                     continue
                 }
@@ -81,15 +89,8 @@ object PlaceKeysCheck {
         }
 
         // the classes: their tables, and the tree of their places
-        val classes = keysFiles.map { file ->
-            val pkg = PACKAGE.find(file.readText())?.groupValues?.get(1)
-            Class.forName(if (pkg == null) file.nameWithoutExtension else "$pkg.${file.nameWithoutExtension}", false, loader)
-        }
+        val classes = classOf.values
         for (keys in classes) {
-            if (!CubeKeys::class.java.isAssignableFrom(keys)) {
-                out += "${keys.simpleName} does not extend CubeKeys"
-                continue
-            }
             for (table in listOf("P", "A")) {
                 // Kotlin compiles `private object P` and `private object A` as nested classes, each name a static field
                 val declared = keys.declaredClasses.firstOrNull { it.simpleName == table } ?: continue
@@ -101,7 +102,7 @@ object PlaceKeysCheck {
             }
         }
         val placeOf = LinkedHashMap<Class<*>, CubePlace>()
-        for (keys in classes.filter { CubeKeys::class.java.isAssignableFrom(it) }) {
+        for (keys in classes) {
             val place = placeOf(keys)
             if (place == null) out += "${keys.simpleName} declares no PLACE" else placeOf[keys] = place
         }
@@ -118,6 +119,12 @@ object PlaceKeysCheck {
             }
         }
         return out
+    }
+
+    /** The class [file] is named after. */
+    private fun classIn(file: Path, loader: ClassLoader): Class<*> {
+        val pkg = PACKAGE.find(file.readText())?.groupValues?.get(1)
+        return Class.forName(if (pkg == null) file.nameWithoutExtension else "$pkg.${file.nameWithoutExtension}", false, loader)
     }
 
     /** The `PLACE` a keys class declares in its companion (Kotlin keeps it in a static field of the class). */

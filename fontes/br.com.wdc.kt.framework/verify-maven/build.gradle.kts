@@ -28,7 +28,7 @@ dependencies {
     implementation(framework("migration"))
     implementation(framework("persistence"))
     implementation(framework("rest"))
-    ksp(framework("api-processor"))
+    ksp(framework("processor"))
 
     testImplementation(framework("cube-test"))
     testImplementation(libs.kotlin.test.junit5)

@@ -30,10 +30,10 @@ abstract class br.com.wdc.framework.cube.session/SessionApplication : br.com.wdc
     final suspend fun undoSignIn() // br.com.wdc.framework.cube.session/SessionApplication.undoSignIn|undoSignIn(){}[0]
     open fun release() // br.com.wdc.framework.cube.session/SessionApplication.release|release(){}[0]
     open fun releaseSignOutScope(): kotlinx.coroutines/CoroutineScope // br.com.wdc.framework.cube.session/SessionApplication.releaseSignOutScope|releaseSignOutScope(){}[0]
-    open fun sessionEnded(br.com.wdc.framework.cube.session/SessionApplication.SessionEnd) // br.com.wdc.framework.cube.session/SessionApplication.sessionEnded|sessionEnded(br.com.wdc.framework.cube.session.SessionApplication.SessionEnd){}[0]
-    open fun userRenewed(br.com.wdc.framework.api.session/SessionStructs.SessionUser) // br.com.wdc.framework.cube.session/SessionApplication.userRenewed|userRenewed(br.com.wdc.framework.api.session.SessionStructs.SessionUser){}[0]
+    open suspend fun sessionEnded(br.com.wdc.framework.cube.session/SessionApplication.SessionEnd) // br.com.wdc.framework.cube.session/SessionApplication.sessionEnded|sessionEnded(br.com.wdc.framework.cube.session.SessionApplication.SessionEnd){}[0]
     open suspend fun sessionStarted(br.com.wdc.framework.api.session/SessionStructs.SessionUser) // br.com.wdc.framework.cube.session/SessionApplication.sessionStarted|sessionStarted(br.com.wdc.framework.api.session.SessionStructs.SessionUser){}[0]
     open suspend fun startSession(br.com.wdc.framework.api.session/SessionStructs.SessionUser, kotlin/String?) // br.com.wdc.framework.cube.session/SessionApplication.startSession|startSession(br.com.wdc.framework.api.session.SessionStructs.SessionUser;kotlin.String?){}[0]
+    open suspend fun userRenewed(br.com.wdc.framework.api.session/SessionStructs.SessionUser) // br.com.wdc.framework.cube.session/SessionApplication.userRenewed|userRenewed(br.com.wdc.framework.api.session.SessionStructs.SessionUser){}[0]
 
     final enum class SessionEnd : kotlin/Enum<br.com.wdc.framework.cube.session/SessionApplication.SessionEnd> { // br.com.wdc.framework.cube.session/SessionApplication.SessionEnd|null[0]
         enum entry LOST // br.com.wdc.framework.cube.session/SessionApplication.SessionEnd.LOST|null[0]

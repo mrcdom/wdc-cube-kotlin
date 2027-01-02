@@ -3,18 +3,16 @@ package br.com.wdc.framework.codegen.sample.campaign
 import br.com.wdc.framework.commons.serialization.ExtensibleObjectOutput
 import br.com.wdc.framework.cube.FormParam
 import br.com.wdc.framework.cube.Scope
+import br.com.wdc.framework.cube.ScopeStruct
 import br.com.wdc.framework.cube.ScopeValue
 
 /** A sample application: its package holds the scopes of the contract [CampaignScope] is tested with. */
 class CampaignApp
 
 /** A text as the sample's scopes carry it. */
+@ScopeStruct
 data class CampaignText(val key: String) : ScopeValue {
-    override fun writeJson(json: ExtensibleObjectOutput) {
-        json.beginObject()
-        json.name("key").value(key)
-        json.endObject()
-    }
+    override fun writeJson(json: ExtensibleObjectOutput) = CampaignTextJson.write(json, this)
 }
 
 /** Where a campaign stands. */
@@ -28,6 +26,7 @@ enum class CampaignStatus {
 }
 
 /** A campaign as a row shows it. */
+@ScopeStruct
 data class CampaignRow(val name: String, val status: CampaignStatus?, val channel: Channel?) : ScopeValue {
 
     /** How a campaign reaches its readers. */
@@ -37,13 +36,7 @@ data class CampaignRow(val name: String, val status: CampaignStatus?, val channe
         SMS,
     }
 
-    override fun writeJson(json: ExtensibleObjectOutput) {
-        json.beginObject()
-        json.name("name").value(name)
-        if (status != null) json.name("status").value(status.name)
-        if (channel != null) json.name("channel").value(channel.name)
-        json.endObject()
-    }
+    override fun writeJson(json: ExtensibleObjectOutput) = CampaignRowJson.write(json, this)
 }
 
 /** The campaigns, filtered by their status. */

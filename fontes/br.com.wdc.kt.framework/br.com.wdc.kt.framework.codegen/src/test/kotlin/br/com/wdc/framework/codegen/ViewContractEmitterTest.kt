@@ -29,4 +29,16 @@ class ViewContractEmitterTest {
         assertTrue(emitter.contains("  constructor(_view: { readonly vsid: string }) {}\n"), emitter)
         assertFalse(emitter.contains("private"), emitter)
     }
+
+    @Test
+    fun theBridge_isImportedFromWhereTheClientSays() {
+        fun unit(config: GenerateViewContract.Config) = GenerateViewContract.render(
+            config.withApplication(IdsApp::class).withMessageType(String::class).withTypeScript(Path.of("ts")),
+        ).content("ts/archive/CampaignScope.ts")
+        val byDefault = unit(GenerateViewContract.Config(Path.of("")))
+        assertTrue(byDefault.contains("import bridge from 'wdc-cube-kotlin-remote-bridge-react'\n"), byDefault)
+        val own = unit(GenerateViewContract.Config(Path.of("")).withBridgeImport("@root/bridge"))
+        assertTrue(own.contains("import bridge from '@root/bridge'\n"), own)
+        assertFalse(own.contains("remote-bridge-react"), own)
+    }
 }

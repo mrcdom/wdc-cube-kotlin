@@ -1,7 +1,7 @@
 # 0086. The remote views' contract is generated from the scopes
 
 - **Date:** 2026-12-23
-- **Status:** Accepted. Amends [0062](0062-a-value-set-again-equal-is-no-change-and-a-field-is-drawn-again-alone.md), [0073](0073-events-are-declared-by-the-scope.md); amended by [0127](0127-a-view-is-registered-and-bound-by-its-scopes-emitter.md) (the emitter declares its scope's state) and [0149](0149-a-scopes-enum-keeps-its-constants-in-the-view-contract.md) (an enum is a type of the contract); amended by [0198](0198-what-a-presenter-keeps-for-itself-is-its-own-state.md) (every field of a scope goes, and what is no data is refused); amended by [0205](0205-the-contract-gives-each-scopes-id-apart-from-its-emitter.md) (each scope's id apart from its emitter, in TypeScript)
+- **Status:** Accepted. Amends [0062](0062-a-value-set-again-equal-is-no-change-and-a-field-is-drawn-again-alone.md), [0073](0073-events-are-declared-by-the-scope.md); amended by [0127](0127-a-view-is-registered-and-bound-by-its-scopes-emitter.md) (the emitter declares its scope's state) and [0149](0149-a-scopes-enum-keeps-its-constants-in-the-view-contract.md) (an enum is a type of the contract); amended by [0198](0198-what-a-presenter-keeps-for-itself-is-its-own-state.md) (every field of a scope goes, and what is no data is refused); amended by [0205](0205-the-contract-gives-each-scopes-id-apart-from-its-emitter.md) (each scope's id apart from its emitter, in TypeScript); amended by [0209](0209-the-json-of-a-scopes-structure-is-generated-from-its-constructor.md) (a structure's JSON is generated from its constructor, and the check against the contract is the framework's)
 
 ## Context
 

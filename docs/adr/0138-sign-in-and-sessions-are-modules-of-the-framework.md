@@ -1,7 +1,7 @@
 # 0138. Sign-in and sessions are modules of the framework
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amended by [0164](0164-every-action-of-a-session-application-sees-the-session-lost.md) (the session is lost in the application's `actions`, over the platform's `runner`, not in `call`). Completes [0080](0080-the-sign-in-service-is-the-frameworks.md), and changes how the Store hands out its address-signing key. Amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md): the session's actions and `UserSession` are the framework's, and `SignedIn` no longer carries `intentSignKey`.
+- **Status:** Accepted; amended by [0164](0164-every-action-of-a-session-application-sees-the-session-lost.md) (the session is lost in the application's `actions`, over the platform's `runner`, not in `call`). Completes [0080](0080-the-sign-in-service-is-the-frameworks.md), and changes how the Store hands out its address-signing key. Amends [0046](0046-the-sign-in-is-an-action-and-every-app-holds-an-api-session.md): the session's actions and `UserSession` are the framework's, and `SignedIn` no longer carries `intentSignKey`. Amended by [0206](0206-an-action-is-asked-for-from-outside-a-coroutine-through-the-application.md): `sessionEnded` and `userRenewed` are `suspend`.
 
 ## Context
 

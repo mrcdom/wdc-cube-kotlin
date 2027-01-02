@@ -25,7 +25,7 @@ A package per subject holds its actions and its `XxxStructs` (the error enum and
 
 A product's image is read by no action: a page points an `<img>` at `GET /image/product/{productId}.png`, served by the backend's `ImageController` ([`:backend`](../br.com.wdc.kt.store.backend/README.md#product-images)).
 
-`StoreApi.ALL` lists them, for the server to serve and to check it does each. Each structure an action sends or answers is a `@JsonRecord`: its codec is generated from its constructor by [`framework-api-processor`](../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.api.processor/README.md) (KSP, run once on the common code), and its companion hands it out. A field missing or of another kind is `api.INVALID_INPUT`, named by the structure (`@JsonRecord(what = "a line of the checkout")`).
+`StoreApi.ALL` lists them, for the server to serve and to check it does each. Each structure an action sends or answers is a `@JsonRecord`: its codec is generated from its constructor by [`framework-processor`](../../br.com.wdc.kt.framework/br.com.wdc.kt.framework.processor/README.md) (KSP, run once on the common code), and its companion hands it out. A field missing or of another kind is `api.INVALID_INPUT`, named by the structure (`@JsonRecord(what = "a line of the checkout")`).
 
 ```kotlin
 // in a presenter of :store-presentation

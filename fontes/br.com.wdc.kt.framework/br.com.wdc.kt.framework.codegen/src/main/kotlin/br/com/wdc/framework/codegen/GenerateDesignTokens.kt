@@ -16,7 +16,8 @@ import kotlin.math.roundToInt
  * It writes, each target optional: a Kotlin object, in one or more packages, which every Kotlin view reads (Compose,
  * the native views, a Kotlin/JS client); a TypeScript constant; and CSS custom properties, in `:root`.
  *
- * Groups are the top-level keys of the file; a token is an object with `$value`, its `$type` its own or its group's.
+ * Groups are the top-level keys of the file, and may hold groups, whose names join the token's (`brand.900`); a token
+ * is an object with `$value`, its `$type` its own or the nearest group's. Two tokens never share a name in any output.
  * Colors are `#RRGGBB` or `#RRGGBBAA`; dimensions whole pixels (`<n>px`); font weights numbers; font families lists of
  * names.
  *
@@ -85,10 +86,19 @@ object GenerateDesignTokens {
         val modesBySelector: Map<String, String> get() = modes
     }
 
-    /** One token: its group, its name, its type and its value. */
+    /**
+     * One token: its group (the outermost), its name inside it, its type and its value. A token of a group inside that
+     * one has the path to it in its name: `brand.900`.
+     */
     class Token(val group: String, val name: String, val type: String, val value: JsonElement) {
-        /** `color-primary-light`. */
-        val kebab: String get() = "${kebab(group)}-${kebab(name)}"
+        /** `color-primary-light`, `color-brand-900`. */
+        val kebab: String get() = "${kebab(group)}-${kebab(name.replace('.', '-'))}"
+
+        /** Its name as a member of its group: `primaryLight`, `brand900`. */
+        val member: String get() = camel(name)
+
+        /** Its name in Kotlin, where none starts with a digit: `Brand900`, and `Space4` for `space.4`. */
+        internal val constant: String get() = pascal(member).let { if (it.first().isDigit()) objectOf(group) + it else it }
     }
 
     /** Every file of the configured targets, by its path from the configuration's base. */
@@ -110,16 +120,64 @@ object GenerateDesignTokens {
 
     // :: Reading
 
+    /** The tokens by their outermost group; a group inside another one adds its name to its tokens'. */
     private fun read(file: Path): Map<String, List<Token>> {
         val root = JsonParser.parseString(file.readText()).asJsonObject
-        return root.entrySet().filter { !it.key.startsWith("$") }.associate { (groupName, element) ->
-            val group = element.asJsonObject
-            val groupType = group.get("\$type")?.asString
-            groupName to group.entrySet().filter { !it.key.startsWith("$") }.map { (name, tokenElement) ->
-                val token = tokenElement as? JsonObject ?: error("$groupName.$name is no token")
-                val type = token.get("\$type")?.asString ?: groupType ?: error("A token without a type: $groupName.$name")
-                Token(groupName, name, type, token.get("\$value") ?: error("A token without a value: $groupName.$name")).also(::checkValue)
+        val rootType = root.get("\$type")?.asString
+        val groups = root.entrySet().filter { !it.key.startsWith("$") }.associate { (groupName, element) ->
+            val group = element as? JsonObject ?: error("$groupName is no group of tokens")
+            check(!group.has("\$value")) { "A token outside a group: $groupName" }
+            val tokens = ArrayList<Token>()
+            flatten(groupName, "", group, rootType, tokens)
+            groupName to tokens
+        }
+        requireNames(groups)
+        return groups
+    }
+
+    /** Each output can write every name, and two tokens never share one: the last would win in silence, or not compile. */
+    private fun requireNames(groups: Map<String, List<Token>>) {
+        fun distinct(tokens: List<Token>, nameOf: (Token) -> String) {
+            for ((name, same) in tokens.groupBy(nameOf)) {
+                check(same.size == 1) { "Tokens with one name, $name: ${same.map { "${it.group}.${it.name}" }}" }
             }
+        }
+        for ((name, same) in groups.keys.groupBy(::objectOf)) check(same.size == 1) { "Groups with one name, $name: $same" }
+        for ((group, tokens) in groups) {
+            check(group.first().isLetter() && NAME.matches(group) && '.' !in group) {
+                "A group's name is a letter, then letters, digits and single hyphens: $group"
+            }
+            check(objectOf(group) !in KOTLIN_TYPES) { "A group named $group would hide a type its tokens have in Kotlin" }
+            for (token in tokens) {
+                check(NAME.matches(token.name)) { "A token's name has letters, digits and single hyphens: $group.${token.name}" }
+            }
+            distinct(tokens) { it.member }
+            distinct(tokens) { it.constant }
+        }
+        distinct(groups.values.flatten()) { it.kebab }
+    }
+
+    /** The types of the tokens in the Kotlin object, where a group is an object too. */
+    private val KOTLIN_TYPES = setOf("Int", "Long", "List")
+    private val IDENTIFIER = Regex("[A-Za-z][A-Za-z0-9]*")
+    private val NAME = Regex("[A-Za-z0-9]+([.-][A-Za-z0-9]+)*")
+    private val NUMBER = Regex("0|[1-9][0-9]*")
+
+    /** Adds to [out] the tokens of [node], the group at [path] inside [group], and of the groups inside it. */
+    private fun flatten(group: String, path: String, node: JsonObject, inheritedType: String?, out: MutableList<Token>) {
+        val groupType = node.get("\$type")?.asString ?: inheritedType
+        for ((key, element) in node.entrySet()) {
+            if (key.startsWith("$")) continue
+            val name = path + key
+            val child = element as? JsonObject ?: error("$group.$name is no token")
+            val value = child.get("\$value")
+            if (value == null) {
+                check(child.entrySet().any { !it.key.startsWith("$") }) { "A token without a value: $group.$name" }
+                flatten(group, "$name.", child, groupType, out)
+                continue
+            }
+            val type = child.get("\$type")?.asString ?: groupType ?: error("A token without a type: $group.$name")
+            out += Token(group, name, type, value).also(::checkValue)
         }
     }
 
@@ -175,12 +233,23 @@ object GenerateDesignTokens {
         return text.removeSuffix("px").toInt()
     }
 
-    private fun family(value: JsonElement): List<String> = value.asJsonArray.map { it.asString }
+    private fun family(value: JsonElement): List<String> = value.asJsonArray.map { it.asString }.onEach {
+        require(it.isNotBlank() && it.none { c -> c == '"' || c == '\\' }) { "Not the name of a font: $it" }
+    }
 
+    /** The names as CSS lists them: a keyword (`system-ui`, `sans-serif`) is none once quoted, so only what needs it is. */
     private fun cssFamily(names: List<String>): String =
-        names.joinToString(", ") { if (it.contains('-') && it.endsWith("serif")) it else "'$it'" }
+        names.joinToString(", ") { if (CSS_IDENTIFIER.matches(it)) it else "\"$it\"" }
+
+    private val CSS_IDENTIFIER = Regex("-?[A-Za-z_][A-Za-z0-9_-]*")
 
     private fun pascal(name: String): String = name.replaceFirstChar { it.uppercase() }
+
+    /** `brand.900` and `bath-grooming` as one name: `brand900`, `bathGrooming`. */
+    private fun camel(name: String): String = name.split('.', '-').reduce { path, next -> path + pascal(next) }
+
+    /** A group's object in Kotlin. */
+    private fun objectOf(group: String): String = pascal(camel(group))
 
     private fun kebab(name: String): String = name.replace(Regex("([a-z0-9])([A-Z])"), "$1-$2").lowercase()
 
@@ -204,13 +273,14 @@ object GenerateDesignTokens {
         appendLine("object ${config.objectName} {")
         for ((index, entry) in groups.entries.withIndex()) {
             if (index > 0) appendLine()
-            appendLine("    object ${pascal(entry.key)} {")
+            appendLine("    object ${objectOf(entry.key)} {")
             for (token in entry.value) {
+                val name = token.constant
                 val declaration = when (token.type) {
-                    "color" -> "const val ${pascal(token.name)}: Long = ${argb(token.value.asString)}"
-                    "dimension" -> "const val ${pascal(token.name)}: Int = ${px(token.value)}"
-                    "fontWeight" -> "const val ${pascal(token.name)}: Int = ${token.value.asInt}"
-                    else -> "val ${pascal(token.name)}: List<String> = listOf(${family(token.value).joinToString(", ") { "\"$it\"" }})"
+                    "color" -> "const val $name: Long = ${argb(token.value.asString)}"
+                    "dimension" -> "const val $name: Int = ${px(token.value)}"
+                    "fontWeight" -> "const val $name: Int = ${token.value.asInt}"
+                    else -> "val $name: List<String> = listOf(${family(token.value).joinToString(", ") { "\"$it\"" }})"
                 }
                 appendLine("        $declaration")
             }
@@ -227,15 +297,17 @@ object GenerateDesignTokens {
         appendLine("/** ${config.title}, the same for every view technology. Dimensions in px. */")
         appendLine("export const ${config.objectName} = {")
         for ((group, tokens) in groups) {
-            appendLine("  $group: {")
+            appendLine("  ${camel(group)}: {")
             for (token in tokens) {
                 val value = when (token.type) {
                     "color" -> "'${cssColor(token.value.asString)}'"
                     "dimension" -> "${px(token.value)}"
                     "fontWeight" -> "${token.value.asInt}"
-                    else -> "\"${cssFamily(family(token.value))}\""
+                    else -> "'${cssFamily(family(token.value)).replace("'", "\\'")}'"
                 }
-                appendLine("    ${token.name}: $value,")
+                // `2xl` is no name of TypeScript: a key that is neither a name nor a number goes as text
+                val key = token.member.let { if (IDENTIFIER.matches(it) || NUMBER.matches(it)) it else "'$it'" }
+                appendLine("    $key: $value,")
             }
             appendLine("  },")
         }

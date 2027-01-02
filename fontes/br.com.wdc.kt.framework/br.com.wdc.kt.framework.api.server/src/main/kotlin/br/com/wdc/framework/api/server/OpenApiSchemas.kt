@@ -116,7 +116,10 @@ internal class OpenApiSchemas {
             val properties = LinkedHashMap<String, Any?>()
             val required = ArrayList<String>()
             for (field in fieldsOf(type)) {
-                properties[jsonName(field)] = documented(schemaOf(field.genericType, bindings), field.getAnnotation(ApiDoc::class.java))
+                val property = documented(schemaOf(field.genericType, bindings), field.getAnnotation(ApiDoc::class.java))
+                // `null` is a value of its own, told from an empty list ([JsonField.nullable])
+                properties[jsonName(field)] =
+                    if (field.getAnnotation(JsonField::class.java)?.nullable == true) property + ("nullable" to true) else property
                 // what the codec refuses when it is missing ([JsonField.required])
                 if (field.getAnnotation(JsonField::class.java)?.required == true) required += jsonName(field)
             }

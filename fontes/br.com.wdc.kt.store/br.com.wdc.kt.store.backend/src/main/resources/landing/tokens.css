@@ -51,5 +51,5 @@
   --store-font-weight-regular: 400;
   --store-font-weight-medium: 500;
   --store-font-weight-bold: 700;
-  --store-font-family-base: 'Roboto', 'Helvetica', 'Arial', sans-serif;
+  --store-font-family-base: Roboto, Helvetica, Arial, sans-serif;
 }

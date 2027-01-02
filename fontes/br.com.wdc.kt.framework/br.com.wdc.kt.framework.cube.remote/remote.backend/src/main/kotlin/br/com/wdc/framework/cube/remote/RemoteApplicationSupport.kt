@@ -420,6 +420,9 @@ class RemoteApplicationSupport(
             offTurn.launch { call() }
         }
 
+        /** The actions block on the database: with the calls of the deliveries, and cancelled with the session. */
+        override val launchScope: CoroutineScope get() = offTurn
+
         override fun requestClientFile(file: ChosenFile, limit: Long, head: Boolean): suspend () -> ByteArray =
             this@RemoteApplicationSupport.requestClientFile(file, limit, head)
 

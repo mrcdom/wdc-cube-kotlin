@@ -45,6 +45,7 @@ public final class br/com/wdc/framework/cube/test/TestHost : br/com/wdc/framewor
 	public fun decipherClientValue (Ljava/lang/String;)Ljava/lang/String;
 	public fun deliveriesSettled ()V
 	public final fun getHeldCount ()I
+	public fun getLaunchScope ()Lkotlinx/coroutines/CoroutineScope;
 	public final fun history ()Lbr/com/wdc/framework/cube/test/TestHistory;
 	public final fun hold ()V
 	public fun persistentStore ()Lbr/com/wdc/framework/commons/storage/ClientStorage;

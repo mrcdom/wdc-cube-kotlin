@@ -127,6 +127,12 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
 
     internal fun getPresenter(placeId: Int): CubePresenter? = presenterMap[placeId]
 
+    /**
+     * The presenter alive at [place], or `null` when the application is not there: for an application, its test's
+     * included, that needs one of its presenters.
+     */
+    protected fun presenterAt(place: CubePlace): CubePresenter? = presenterMap[place.id]
+
     /** One action at a time ([runAction]). */
     private val actionMutex = Mutex()
 
@@ -334,6 +340,10 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
     @Volatile
     private var deliveriesStopped = false
 
+    /** Set as [release] begins, before the presenters go: no launched action starts from then on. */
+    @Volatile
+    private var releasing = false
+
     /** The calls off the turn running now, in whatever scope [startOffTurn] launched them: [release] cancels them. */
     private val callsRunning = concurrentMutableMapOf<Job, Unit>()
 
@@ -383,6 +393,37 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
         }
         offTurnScope.launch { call() }
     }
+
+    /**
+     * Where [launchAction] runs what it is given: the [host][useHost]'s, or else a scope of the application's own, on
+     * [Dispatchers.Default], which [release] cancels. An application whose presenters run on a scope of their own
+     * answers it here.
+     */
+    protected open val launchScope: CoroutineScope get() = host?.launchScope ?: offTurnScope
+
+    /**
+     * Asks for [work] to run as an action of the application, from outside one, and outside a coroutine too — a timer,
+     * a listener, a notice from another server —: it waits for its turn ([runAction]), so it never runs in the middle
+     * of another action, nor of a navigation that runs as one. Whatever it fails with, an [Error] too, goes to
+     * [alertUnexpectedError]; a cancellation only ends it. The job ends with it. Once the application is released,
+     * nothing starts, not even what was waiting for its turn.
+     */
+    fun launchAction(work: suspend () -> Unit): Job = launchScope.launch {
+        if (releasing) return@launch
+        try {
+            runAction { if (!releasing) work() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            alertUnexpectedError(LOG, "Launched action failed", e)
+        }
+    }
+
+    /**
+     * Starts a navigation nobody clicked for — the first one, an address the browser changed, the way to the login
+     * when the session is lost — as an action of the application: [launchAction], by the name of what it is for.
+     */
+    fun launchNavigation(navigate: suspend () -> Unit): Job = launchAction(navigate)
 
     @Volatile
     private var releaseListeners: List<(PresenterBase) -> Unit> = emptyList()
@@ -468,6 +509,7 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
     }
 
     open fun release() {
+        releasing = true
         // the application is left with none at once, as a commit does; then the ones it had are released, leaves first
         val released = presenterMap
         presenterMap = concurrentMutableMapOf()

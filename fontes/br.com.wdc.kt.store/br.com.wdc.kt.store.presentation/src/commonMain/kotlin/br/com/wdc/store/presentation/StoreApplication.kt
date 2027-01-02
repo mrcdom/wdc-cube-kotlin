@@ -136,14 +136,6 @@ abstract class StoreApplication : SessionApplication(PLACES, StorageKeys.AUTH_TO
         if (e.message.isNullOrBlank()) message else "$message: ${e.message}"
 
     /**
-     * Starts a navigation nobody clicked for — the first one, an address the browser changed, the way to the login
-     * when the session is lost — in [presenterScope], as an action of the application: it waits for the one in
-     * progress instead of navigating in the middle of it. Whatever it fails with, an [Error] too, becomes the
-     * unexpected-error alert. Every entry point starts its navigations through here.
-     */
-    fun launchNavigation(navigate: suspend () -> Unit): Job = launchAction(navigate)
-
-    /**
      * A load off the turn ([br.com.wdc.framework.cube.Delivery]) runs where the [host][clientHost] runs it (a remote
      * session's I/O threads: its actions block on the database there), or else on [presenterScope], like everything
      * else here.
@@ -157,25 +149,8 @@ abstract class StoreApplication : SessionApplication(PLACES, StorageKeys.AUTH_TO
         }
     }
 
-    /**
-     * Runs [work] as an action of the application, from outside one — a timer, a listener —: one at a time with the
-     * others, and so never in the middle of a navigation that runs as an action (the guarded actions,
-     * [launchNavigation]), which a failure would undo along with what [work] changed.
-     * A failure is shown as the unexpected-error alert.
-     */
-    fun launchAction(work: suspend () -> Unit): Job = presenterScope.launch {
-        try {
-            runAction(work)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            alertUnexpectedError(
-                logger = LOG,
-                message = "Launched action failed",
-                e = e,
-            )
-        }
-    }
+    /** The actions nobody clicked for (the first navigation, an address the browser changed) run with the presenters. */
+    override val launchScope: CoroutineScope get() = presenterScope
 
     companion object {
         private val LOG = Log.getLogger("StoreApplication")
@@ -253,7 +228,7 @@ abstract class StoreApplication : SessionApplication(PLACES, StorageKeys.AUTH_TO
      * stays, for the same user to find after signing in; lost, the user goes to the login, with a word on why, after
      * the action that found it out.
      */
-    override fun sessionEnded(how: SessionEnd) {
+    override suspend fun sessionEnded(how: SessionEnd) {
         subject = null
         intentSignKey = null
         when (how) {
@@ -267,7 +242,7 @@ abstract class StoreApplication : SessionApplication(PLACES, StorageKeys.AUTH_TO
      * A renewal brought the user as they are now, their name and their roles: the screens greet them so and offer
      * what the roles allow, only when it is the subject's.
      */
-    override fun userRenewed(user: SessionUser) {
+    override suspend fun userRenewed(user: SessionUser) {
         subject?.takeIf { it.id == user.id }?.let {
             it.nickName = user.name
             it.roles = user.roles.toSet()

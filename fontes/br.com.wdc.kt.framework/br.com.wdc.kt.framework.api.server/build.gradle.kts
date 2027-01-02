@@ -15,7 +15,7 @@ dependencies {
     testFixturesApi(project(":framework-api-sample"))
 
     // the codecs of the fixtures' structures (@JsonRecord): ItemImport, which the tests of framework-rest call too
-    kspTestFixtures(project(":framework-api-processor"))
+    kspTestFixtures(project(":framework-processor"))
 
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.junit.jupiter)

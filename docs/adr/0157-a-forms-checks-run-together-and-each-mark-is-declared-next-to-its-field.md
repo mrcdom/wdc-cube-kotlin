@@ -1,7 +1,7 @@
 # 0157. A form's checks run together, and each mark is declared next to its field
 
 - **Date:** 2026-12-30
-- **Status:** Accepted; amended by [0198](0198-what-a-presenter-keeps-for-itself-is-its-own-state.md) (`submitted` and `changed` are the presenter's own state)
+- **Status:** Accepted; amended by [0198](0198-what-a-presenter-keeps-for-itself-is-its-own-state.md) (`submitted` and `changed` are the presenter's own state). Added to by [0208](0208-a-forms-checks-run-even-when-a-fields-reaction-fails.md): the checks run even when the reaction fails.
 
 ## Context
 

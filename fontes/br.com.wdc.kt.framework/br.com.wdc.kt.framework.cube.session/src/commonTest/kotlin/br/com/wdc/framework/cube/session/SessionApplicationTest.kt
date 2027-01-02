@@ -16,6 +16,7 @@ import br.com.wdc.framework.api.session.SessionStructs
 import br.com.wdc.framework.api.session.SessionStructs.SessionUser
 import br.com.wdc.framework.api.session.SessionStructs.SignedIn
 import br.com.wdc.framework.api.session.SignOut
+import br.com.wdc.framework.commons.log.Log
 import br.com.wdc.framework.cube.AbstractCubePresenter
 import br.com.wdc.framework.cube.CubePlace
 import br.com.wdc.framework.cube.EmptyScope
@@ -23,10 +24,13 @@ import br.com.wdc.framework.cube.test.TestHost
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 
 /** The cycle of a session: what the application keeps, what the client keeps, what the server is told, the hooks. */
 class SessionApplicationTest {
@@ -83,6 +87,14 @@ class SessionApplicationTest {
         val host = TestHost(this)
         val hooks = ArrayList<String>()
 
+        /** What [userRenewed] fails with, when it does. */
+        var renewedFails: Exception? = null
+        val alerts = ArrayList<Throwable>()
+
+        override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
+            alerts += e
+        }
+
         override val runner: ActionRunner = server
 
         init {
@@ -93,12 +105,13 @@ class SessionApplicationTest {
             hooks += "started ${user.name}"
         }
 
-        override fun sessionEnded(how: SessionEnd) {
+        override suspend fun sessionEnded(how: SessionEnd) {
             hooks += "ended $how" + if (user == null) "" else " with a user"
         }
 
-        override fun userRenewed(user: SessionUser) {
+        override suspend fun userRenewed(user: SessionUser) {
             hooks += "renewed ${user.name} ${user.roles}"
+            renewedFails?.let { throw it }
         }
 
         fun token(): String? = clientPersistentStore().secure().get(TOKEN_KEY)
@@ -114,6 +127,8 @@ class SessionApplicationTest {
         val RENAMED = SessionUser(1, "Johnny Doe", listOf("CUSTOMER", "MANAGER"))
         val NO_TIME = ApiTiming(Duration.ZERO, Duration.ZERO)
         val ROOT = CubePlace.root("root") { app: App -> Root(app) }
+        val FRONT = CubePlace.root("front") { app: WithLogin -> Front(app) }
+        val LOGIN = FRONT.child("login") { app: WithLogin -> Front(app) }
 
         fun signedIn(persistentToken: String? = null) =
             SignedIn(JDOE, "access", "refresh", "2026-12-26T12:00:00Z", persistentToken = persistentToken)
@@ -201,6 +216,21 @@ class SessionApplicationTest {
     }
 
     @Test
+    fun aRenewalWhoseHookFails_isARenewal_andTheFailureIsTold() = runTest {
+        val app = App(Server())
+        app.keepToken("persistent")
+        app.resumeSession()
+        val failure = IllegalStateException("the menu could not be drawn")
+        app.renewedFails = failure
+
+        assertTrue(app.session.renew("access"))
+
+        assertEquals("access-2", app.session.accessToken)
+        assertEquals(RENAMED, app.user)
+        assertEquals(listOf<Throwable>(failure), app.alerts)
+    }
+
+    @Test
     fun anActionRefusedForTheSession_losesIt_whateverTheWayItIsCalled() = runTest {
         val app = App(Server())
         app.startSession(JDOE, null)
@@ -251,5 +281,67 @@ class SessionApplicationTest {
         assertNull(app.token(), "no client is left to keep it")
         assertEquals(emptyList(), app.hooks)
         assertEquals(listOf("SignOut"), server.calls)
+    }
+
+    private class Front(app: WithLogin) : AbstractCubePresenter<WithLogin, EmptyScope>(app, EmptyScope())
+
+    /** Goes to the login as the session is lost, in the hook itself. */
+    private class WithLogin(server: Server) : SessionApplication(listOf(FRONT, LOGIN), TOKEN_KEY) {
+        override val runner: ActionRunner = server
+
+        init {
+            useHost(TestHost(this))
+        }
+
+        val atLogin: Boolean get() = presenterAt(LOGIN) != null
+
+        override suspend fun sessionEnded(how: SessionEnd) {
+            if (breaks) throw IllegalStateException("the login would not open")
+            if (stalls) withTimeout(10) { awaitCancellation() }
+            if (how == SessionEnd.LOST) flip(LOGIN)
+        }
+
+        var breaks = false
+        var stalls = false
+        val alerts = ArrayList<String>()
+
+        override fun alertUnexpectedError(logger: Log, message: String, e: Throwable) {
+            alerts += "$message: ${e.message}"
+        }
+    }
+
+    @Test
+    fun aHookThatFails_isTold_andTheCallerIsStillAnsweredTheRefusal() = runTest {
+        val app = WithLogin(Server())
+        app.startSession(JDOE, null)
+        app.breaks = true
+
+        val refused = assertFailsWith<ApiException> { app.call(NotesQuery()) }
+
+        assertEquals(Api.Error.SESSION_EXPIRED, refused.error)
+        assertEquals(listOf("After the session was lost: the login would not open"), app.alerts)
+    }
+
+    @Test
+    fun aHookWhoseOwnTimeoutEnds_failsAsAnyOther() = runTest {
+        val app = WithLogin(Server())
+        app.startSession(JDOE, null)
+        app.stalls = true
+
+        val refused = assertFailsWith<ApiException> { app.call(NotesQuery()) }
+
+        assertEquals(Api.Error.SESSION_EXPIRED, refused.error)
+        assertEquals(1, app.alerts.size)
+    }
+
+    @Test
+    fun aLostSession_goesToTheLogin_fromTheHookItself() = runTest {
+        val app = WithLogin(Server())
+        app.startSession(JDOE, null)
+        assertFalse(app.atLogin)
+
+        assertFailsWith<ApiException> { app.call(NotesQuery()) }
+
+        assertTrue(app.atLogin)
     }
 }

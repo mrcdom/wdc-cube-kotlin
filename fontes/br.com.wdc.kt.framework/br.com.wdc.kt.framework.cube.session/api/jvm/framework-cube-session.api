@@ -13,12 +13,12 @@ public abstract class br/com/wdc/framework/cube/session/SessionApplication : br/
 	public fun release ()V
 	protected fun releaseSignOutScope ()Lkotlinx/coroutines/CoroutineScope;
 	public final fun resumeSession (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	protected fun sessionEnded (Lbr/com/wdc/framework/cube/session/SessionApplication$SessionEnd;)V
+	protected fun sessionEnded (Lbr/com/wdc/framework/cube/session/SessionApplication$SessionEnd;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun sessionLost (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	protected fun sessionStarted (Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun startSession (Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun undoSignIn (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	protected fun userRenewed (Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;)V
+	protected fun userRenewed (Lbr/com/wdc/framework/api/session/SessionStructs$SessionUser;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class br/com/wdc/framework/cube/session/SessionApplication$Companion {
