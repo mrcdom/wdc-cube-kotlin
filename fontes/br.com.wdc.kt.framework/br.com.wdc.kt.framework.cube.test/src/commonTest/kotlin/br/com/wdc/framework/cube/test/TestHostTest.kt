@@ -56,10 +56,14 @@ class TestHostTest {
         }
 
         override suspend fun applyParameters(intent: CubeIntent, initialization: Boolean, deepest: Boolean): Boolean {
+            if (app.actsWhileArriving) onNothing()
             val id = NoteKeys(app, intent).noteId
             scope.id = id
             load.start { "note $id" }
             title.start { "title $id" }
+            if (app.actsWhileArriving) onNothing()
+            if (app.failsToArrive) throw IllegalStateException("the navigation failed")
+            if (id == app.redirectsFrom) onGoToTheNext()
             return true
         }
 
@@ -123,6 +127,8 @@ class TestHostTest {
 
         val onNothing = action {}
 
+        private val onGoToTheNext = action { NoteKeys(app).apply { noteId = scope.id!! + 1 }.flip() }
+
         val onLoadWhatBreaksAndFail = action {
             broken.start { "x" }
             throw NotImplementedError("the action broke")
@@ -161,6 +167,13 @@ class TestHostTest {
         var note: NotePresenter? = null
         var notes: NotesPresenter? = null
 
+        /** The note runs actions of its own inside `applyParameters`. */
+        var actsWhileArriving = false
+        var failsToArrive = false
+
+        /** The note that leads to the next one, in an action of its own inside `applyParameters`. */
+        var redirectsFrom: Long? = null
+
         /** What an action waits for, letting the others run. */
         val asked = CompletableDeferred<Unit>()
 
@@ -190,6 +203,33 @@ class TestHostTest {
         assertEquals("note 3", app.note?.scope?.text)
         assertEquals(listOf(noteAddress(3)), app.host.history().entries)
         assertEquals(emptyList(), app.host.history().changes, "nothing was published but the start")
+    }
+
+    @Test
+    fun anActionInsideANavigation_publishesNothing_theNavigationDoes() = runTest {
+        val app = NotesApp()
+        app.actsWhileArriving = true
+        app.host.startAt(noteAddress(1))
+        NoteKeys(app).apply { noteId = 2L }.flip()
+        NoteKeys(app).apply { noteId = 3L }.flipReplacing()
+
+        assertEquals(
+            listOf(Change(Step.PUSH, noteAddress(2)), Change(Step.REPLACE, noteAddress(3))),
+            app.host.history().changes,
+        )
+    }
+
+    @Test
+    fun anActionInsideANavigationThatFails_leavesNothingInTheHistory() = runTest {
+        val app = NotesApp()
+        app.host.startAt(noteAddress(1))
+        app.actsWhileArriving = true
+        app.failsToArrive = true
+
+        assertFailsWith<IllegalStateException> { NoteKeys(app).apply { noteId = 2L }.flip() }
+
+        assertEquals(listOf(noteAddress(1)), app.host.history().entries)
+        assertEquals(emptyList(), app.host.history().changes)
     }
 
     @Test

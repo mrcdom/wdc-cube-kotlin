@@ -648,6 +648,15 @@ abstract class CubeApplication(places: List<CubePlace> = emptyList()) {
         done?.complete(false)
     }
 
+    /**
+     * An action ended: publishes the address, which it may have changed. An action that ran inside a navigation, before
+     * its composition was accepted (a presenter's own, in `applyParameters`), publishes nothing: what it would publish
+     * is half made, and the navigation publishes when it ends, accepted or undone.
+     */
+    internal suspend fun actionEnded() {
+        if (!CubeNavigation.isComposing(this)) updateHistory()
+    }
+
     /** Publishes the address of what the application shows, where its [host][useHost] keeps one; nothing by default. */
     open fun updateHistory() {
         host?.updateHistory()

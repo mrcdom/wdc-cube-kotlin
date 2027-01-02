@@ -17,6 +17,22 @@ class HistoryUnderAProbeTest {
         assertEquals(travel(NotesApp()), travel(probed))
     }
 
+    @Test
+    fun theHistoryUnderAnUndoProbe_isTheSame_whenTheNavigationRunsAnAction() = runTest {
+        val plain = NotesApp().apply { actsWhileArriving = true }
+        val probed = NotesApp().apply { actsWhileArriving = true }.also { UndoProbe.install(it) }
+
+        assertEquals(travel(plain), travel(probed))
+    }
+
+    @Test
+    fun theHistoryUnderAnUndoProbe_isTheSame_whenAnActionInsideTheNavigationRedirectsIt() = runTest {
+        val plain = NotesApp().apply { redirectsFrom = 2L }
+        val probed = NotesApp().apply { redirectsFrom = 2L }.also { UndoProbe.install(it) }
+
+        assertEquals(travel(plain), travel(probed))
+    }
+
     /** Opens notes, goes back, and deletes one from a dialog: what each publication did, then the entries. */
     private suspend fun travel(app: NotesApp): List<Any> {
         app.host.startAt("notes")

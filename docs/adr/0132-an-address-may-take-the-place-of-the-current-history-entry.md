@@ -1,7 +1,7 @@
 # 0132. An address may take the place of the current history entry
 
 - **Date:** 2026-12-26
-- **Status:** Accepted. Amends [0084](0084-an-actions-progress-goes-at-once-with-the-address.md). Amended by [0144](0144-an-address-may-take-the-place-of-the-entries-back-to-where-a-place-began.md): the application may name a place whose entries just before the current one go too (`flipReplacing(upTo)`, `"uriReplaceUnder"`), each entry keeps the addresses before it in `history.state.trail`, in place of `before`, and a step back ends at its `popstate`, the newest address that came meanwhile written where it lands. Amended by [0169](0169-small-forms-settled-by-the-review-of-the-deviations.md): every bridge hears Back and Forward through `popstate`; the Kotlin/JS one no longer reads them at `hashchange`.
+- **Status:** Accepted. Amends [0084](0084-an-actions-progress-goes-at-once-with-the-address.md). Amended by [0144](0144-an-address-may-take-the-place-of-the-entries-back-to-where-a-place-began.md): the application may name a place whose entries just before the current one go too (`flipReplacing(upTo)`, `"uriReplaceUnder"`), each entry keeps the addresses before it in `history.state.trail`, in place of `before`, and a step back ends at its `popstate`, the newest address that came meanwhile written where it lands. Amended by [0169](0169-small-forms-settled-by-the-review-of-the-deviations.md): every bridge hears Back and Forward through `popstate`; the Kotlin/JS one no longer reads them at `hashchange`. Amended by [0202](0202-an-action-inside-a-navigation-publishes-no-address.md): an action inside a navigation no longer takes the mark.
 
 ## Context
 

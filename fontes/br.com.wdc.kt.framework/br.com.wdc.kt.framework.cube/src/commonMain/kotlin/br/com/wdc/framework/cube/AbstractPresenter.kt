@@ -18,7 +18,8 @@ import kotlinx.coroutines.CancellationException
  * from the form data a remote view sends ([FormParam]). The presenter binds each once, in its constructor
  * (`scope.onBuy.bind { onBuy() }`, the member extensions below), and its guard runs the body. The guard catches whatever the body did not handle and hands it to [onActionFailure] (by default
  * [CubeApplication.alertUnexpectedError]); at the end, failing or not, the application republishes the address
- * ([CubeApplication.updateHistory]), since the action may have changed what the presenters publish. Expected failures
+ * ([CubeApplication.updateHistory]), since the action may have changed what the presenters publish; inside a navigation,
+ * the navigation does when it ends. Expected failures
  * (an invalid item, an offline database) stay in the body, which turns them into messages of its own. The actions of
  * an application run one at a time ([CubeApplication.runAction]), even when one of them waits on I/O.
  * An event of a scope inside the presenter's (a segment, a row) is bound the same way: `row.onRemove.bind { … }`. A
@@ -296,7 +297,7 @@ abstract class AbstractPresenter<A : CubeApplication, S : Scope>(
         } catch (e: Exception) {
             onActionFailure(e)
         } finally {
-            app.updateHistory()
+            app.actionEnded()
         }
     }
 }

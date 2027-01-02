@@ -151,7 +151,7 @@ class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scop
      */
     private suspend fun answered(entry: Entry, answer: suspend () -> Unit) = app.runAction {
         if (queue.firstOrNull() !== entry) {
-            app.updateHistory()
+            app.actionEnded()
             return@runAction
         }
         queue.removeFirst()
@@ -168,7 +168,7 @@ class Dialogs<M : Any>(private val app: CubeApplication, private val show: (Scop
                 joined(e, cleared)
             }
         }
-        if (entry.owner.isReleased) app.updateHistory() else entry.owner.guard(answer)
+        if (entry.owner.isReleased) app.actionEnded() else entry.owner.guard(answer)
     }
 
     private fun dropAll(owner: PresenterBase) {

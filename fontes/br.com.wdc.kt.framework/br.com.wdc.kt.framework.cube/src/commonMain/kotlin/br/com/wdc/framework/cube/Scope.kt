@@ -788,7 +788,7 @@ abstract class Scope {
                 } catch (e: Exception) {
                     app.alertUnexpectedError(log, "During the input of ${owner::class.simpleName}.$name", e)
                 } finally {
-                    app.updateHistory()
+                    app.actionEnded()
                 }
             }
         }
